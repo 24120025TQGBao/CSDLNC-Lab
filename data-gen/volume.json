@@ -1,0 +1,18 @@
+{
+  "as_of": "2026-12-12",
+  "future_pt_days": 14,
+  "branches": 12,
+  "smoke": {
+    "members": 120,
+    "gym_visits_per_day": 45,
+    "visit_days": 10
+  },
+  "benchmark": {
+    "members": 80000,
+    "gym_visits_per_day": 20000,
+    "minimum_pt_packages": 5300,
+    "peak_arrival_share": 0.62,
+    "min_visit_minutes": 60,
+    "max_visit_minutes": 80
+  }
+}

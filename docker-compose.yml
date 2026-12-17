@@ -1,0 +1,58 @@
+services:
+  db:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fitlife-sql
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_AGENT_ENABLED: "true"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env or environment}"
+    ports:
+      - "${MSSQL_PORT:-1433}:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+      - ./db:/workspace/db:ro
+      - ./data-gen:/workspace/data-gen:ro
+      - ./docker:/workspace/docker:ro
+      - ./seed-data:/seed:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "SQLCMDPASSWORD=\"$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -Q \"SELECT 1\" > /dev/null 2>&1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fitlife-sql-init
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      MSSQL_HOST: "db"
+      MSSQL_PORT: "1433"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env or environment}"
+      FITLIFE_DB: "${FITLIFE_DB:-FitLifeHub}"
+      FITLIFE_PARTITIONED_DB: "${FITLIFE_PARTITIONED_DB:-FitLifeHubPartitioned}"
+      FITLIFE_INIT_PARTITIONED: "${FITLIFE_INIT_PARTITIONED:-true}"
+      FITLIFE_SEED_SUBDIR: "${FITLIFE_SEED_SUBDIR:-}"
+      FITLIFE_AS_OF: "${FITLIFE_AS_OF:-2026-12-12}"
+    volumes:
+      - ./db:/workspace/db:ro
+      - ./data-gen:/workspace/data-gen:ro
+      - ./docker:/workspace/docker:ro
+      - ./seed-data:/seed:ro
+    entrypoint: ["/workspace/docker/init-db.sh"]
+
+volumes:
+  mssql_data:
