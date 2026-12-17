@@ -15,29 +15,29 @@ This document describes the physical database schema implemented in [db/01_schem
 
 | Table | Primary Key | Purpose | Key Constraints / Rules |
 |---|---|---|---|
-| `HOI_VIEN` | `MaHV CHAR(10)` | Member profiles, points, 12-month spend cache, tier | `DiemHienCo >= 0`, `ChiTieu12Thang >= 0`, `HangHoiVien IN ('Silver','Gold','Platinum')`, `TrangThai IN ('Đang hoạt động','Bị khóa','Ngừng sử dụng')`, `CCCD` 12 ASCII digits, filtered unique `UX_HOI_VIEN_CCCD` |
-| `DICH_VU` | `MaDV VARCHAR(20)` | Service catalog (`GYM`, `YOGA`, `GROUPX`, `PT`, `SPA`) | Non-empty `MaDV`, `TenDV` |
-| `SAN_PHAM` | `MaSP CHAR(7)` | Retail product catalog | `GiaBan > 0`, `TrangThai IN ('Đang bán','Ngừng kinh doanh')` |
-| `CHI_NHANH` | `MaCN VARCHAR(20)` | Branch metadata, hours, capacity, manager FK | `GioMoCua < GioDongCua`, `SucChua > 0`, `TrangThai IN ('Đang hoạt động','Tạm ngưng','Đóng cửa')`, nullable `MaNVQuanLy -> NHAN_VIEN(MaNV)` |
-| `NHAN_VIEN` | `MaNV CHAR(7)` | Staff profiles and current branch | `SDT` 10 ASCII digits starting with `0`, `ChucVu IN ('HLV','Lễ tân','Quản lý chi nhánh','Nhân viên bán hàng')`, `LuongCoBan > 0`, `TrangThaiLamViec IN ('Đang làm','Đã nghỉ')`, nullable `ChiNhanhHienTai -> CHI_NHANH(MaCN)` |
-| `GOI_DICH_VU` | `MaGoi VARCHAR(20)` | Service package catalog | `ThoiHanThang IN (3,6,12)`, `SoBuoi IS NULL OR SoBuoi > 0`, `GiaTien > 0`, `TrangThai IN ('Đang bán','Ngừng bán')`, FK `MaDV -> DICH_VU(MaDV)` |
-| `CHI_NHANH_DICH_VU` | `(MaCN, MaDV)` | Services offered by each branch | FKs to `CHI_NHANH` and `DICH_VU` |
-| `CONG_QUET` | `(MaCN, MaThietBi)` | Gate scanner devices mapped to a branch service | Composite FK `(MaCN, MaDV) -> CHI_NHANH_DICH_VU(MaCN, MaDV)`; no `PT` gates |
-| `TON_KHO` | `(MaCN, MaSP)` | Retail stock per branch and product | `SoLuongTon >= 0`, FKs to `CHI_NHANH` and `SAN_PHAM` |
-| `LICH_SU_CONG_TAC` | `MaDot VARCHAR(20)` | Staff branch assignment intervals `[TuLuc, DenLuc)` | `DenLuc IS NULL OR DenLuc > TuLuc`, `UQ_LICH_SU_CONG_TAC_NhanVienTuLuc (MaNV, TuLuc)`, filtered unique `UX_LICH_SU_CONG_TAC_DotMo` |
+| `HOI_VIEN` | `MaHV CHAR(10)` | Member profiles, points, 12-month spend cache, tier | `DiemHienCo >= 0`, `ChiTieu12Thang DECIMAL(12,2) >= 0`, `HangHoiVien VARCHAR(8) IN ('Silver','Gold','Platinum')`, `TrangThai IN ('Đang hoạt động','Bị khóa','Ngừng sử dụng')`, `CCCD` 12 ASCII digits, filtered unique `UX_HOI_VIEN_CCCD` |
+| `DICH_VU` | `MaDV VARCHAR(10)` | Service catalog (`GYM`, `YOGA`, `GROUPX`, `PT`, `SPA`) | Non-empty `MaDV`, `TenDV` |
+| `SAN_PHAM` | `MaSP CHAR(7)` | Retail product catalog | `GiaBan INT > 0`, `TrangThai IN ('Đang bán','Ngừng kinh doanh')` |
+| `CHI_NHANH` | `MaCN CHAR(4)` | Branch metadata, hours, capacity, manager FK | `GioMoCua < GioDongCua`, `SucChua SMALLINT > 0`, `TrangThai IN ('Đang hoạt động','Tạm ngưng','Đóng cửa')`, nullable `MaNVQuanLy CHAR(7) -> NHAN_VIEN(MaNV)` |
+| `NHAN_VIEN` | `MaNV CHAR(7)` | Staff profiles and current branch | `SDT` 10 ASCII digits starting with `0`, `ChucVu IN ('HLV','Lễ tân','Quản lý chi nhánh','Nhân viên bán hàng')`, `LuongCoBan INT > 0`, `TrangThaiLamViec` + `ChiNhanhHienTai CHAR(4)` cross-column CHECK (BR 61) |
+| `GOI_DICH_VU` | `MaGoi VARCHAR(10)` | Service package catalog | `ThoiHanThang TINYINT IN (3,6,12)`, `SoBuoi SMALLINT IS NULL OR > 0`, `GiaTien INT > 0`, `TrangThai IN ('Đang bán','Ngừng bán')`, FK `MaDV -> DICH_VU(MaDV)` |
+| `CHI_NHANH_DICH_VU` | `(MaCN CHAR(4), MaDV VARCHAR(10))` | Services offered by each branch | FKs to `CHI_NHANH` and `DICH_VU` |
+| `CONG_QUET` | `(MaCN CHAR(4), MaThietBi CHAR(6))` | Gate scanner devices mapped to a branch service | Composite FK `(MaCN, MaDV) -> CHI_NHANH_DICH_VU(MaCN, MaDV)`; no `PT` gates |
+| `TON_KHO` | `(MaCN CHAR(4), MaSP CHAR(7))` | Retail stock per branch and product | `SoLuongTon >= 0`, FKs to `CHI_NHANH` and `SAN_PHAM` |
+| `LICH_SU_CONG_TAC` | `MaDot CHAR(8)` | Staff branch assignment intervals `[TuLuc, DenLuc)` | `DenLuc IS NULL OR DenLuc > TuLuc`, `UQ_LICH_SU_CONG_TAC_NhanVienTuLuc (MaNV, TuLuc)`, filtered unique `UX_LICH_SU_CONG_TAC_DotMo` |
 
 ### Transactional & Summary Tables
 
 | Table | Primary Key | Purpose | Key Constraints / Rules |
 |---|---|---|---|
-| `HOA_DON` | `MaHD VARCHAR(20)` | Invoices (retail and/or packages, member or walk-in) | `TrangThai IN ('Chờ thanh toán','Đã thanh toán','Đã hủy')`, `HinhThucThanhToan IN ('Tiền mặt','VNPay','Thẻ')`, `NgayThanhToan >= NgayLap`, `NgayHuy >= NgayLap` and `>= NgayThanhToan`, `0 <= GiamGia <= TongTien` |
-| `CHI_TIET_HOA_DON` | `(MaHD, MaDong)` | Invoice line items (XOR product vs package) | `LoaiDong = 'SP'` (`MaSP NOT NULL`, `MaGoi NULL`) or `LoaiDong = 'GOI'` (`MaGoi NOT NULL`, `MaSP NULL`, `SoLuong = 1`), `DonGiaChot > 0`, `0 <= GiamGiaDong <= SoLuong * DonGiaChot`, `UQ_CHI_TIET_HOA_DON_DongGoi (MaHD, MaDong, MaGoi)` |
-| `GOI_DA_MUA` | `MaGoiDaMua VARCHAR(20)` | Purchased package entitlements (1 per `GOI` invoice line) | `UQ_GOI_DA_MUA_DongNguon (MaHD, MaDong)`, composite FK `(MaHD, MaDong, MaGoi) -> CHI_TIET_HOA_DON(MaHD, MaDong, MaGoi)`, `SoBuoiConLai >= 0`, `NgayHetHan > NgayKichHoat`, `TrangThai IN ('Chưa kích hoạt','Đang hiệu lực','Hết hạn','Đã hủy')` |
+| `HOA_DON` | `MaHD CHAR(10)` | Invoices (retail and/or packages, member or walk-in) | `TrangThai IN ('Chờ thanh toán','Đã thanh toán','Đã hủy')`, `HinhThucThanhToan IN ('Tiền mặt','VNPay','Thẻ')`, `NgayThanhToan >= NgayLap`, `NgayHuy >= NgayLap` and `>= NgayThanhToan`, `0 <= GiamGia <= TongTien` (`DECIMAL(12,2)`) |
+| `CHI_TIET_HOA_DON` | `(MaHD CHAR(10), MaDong SMALLINT)` | Invoice line items (XOR product vs package) | `LoaiDong = 'SP'` (`MaSP NOT NULL`, `MaGoi NULL`) or `LoaiDong = 'GOI'` (`MaGoi NOT NULL`, `MaSP NULL`, `SoLuong = 1`), `DonGiaChot INT > 0`, `0 <= GiamGiaDong <= SoLuong * DonGiaChot`, `UQ_CHI_TIET_HOA_DON_DongGoi (MaHD, MaDong, MaGoi)` |
+| `GOI_DA_MUA` | `MaGoiDaMua CHAR(10)` | Purchased package entitlements (1 per `GOI` invoice line) | `UQ_GOI_DA_MUA_DongNguon (MaHD, MaDong)`, composite FK `(MaHD, MaDong, MaGoi) -> CHI_TIET_HOA_DON(MaHD, MaDong, MaGoi)`, `SoBuoiConLai SMALLINT >= 0`, `NgayHetHan > NgayKichHoat`, `TrangThai IN ('Chưa kích hoạt','Đang hiệu lực','Hết hạn','Đã hủy')` |
 | `LICH_SU_DIEM` | `MaGD CHAR(10)` | Signed loyalty point ledger | `Loai IN ('Tích điểm','Dùng điểm','Hoàn do hủy','Trừ do hủy','Điều chỉnh')`, `UQ_LICH_SU_DIEM_MaYeuCau (MaYeuCau)` for idempotency |
-| `CHECK_IN` | `MaCheckIn VARCHAR(20)` (NONCLUSTERED) | Gate check-in / check-out log | Unique clustered index `CX_CHECK_IN_ThoiGianVao (ThoiGianVao, MaCheckIn)`, `ThoiGianRa IS NULL OR ThoiGianRa >= ThoiGianVao`, composite FK `(MaCN, MaThietBi) -> CONG_QUET(MaCN, MaThietBi)`, filtered unique `UX_CHECK_IN_LuotMo` |
-| `LICH_HEN_PT` | `MaLichHen VARCHAR(20)` | 60-minute top-of-hour 1-on-1 PT appointments | `DATEPART(minute, NgayGioTap) = 0 AND DATEPART(second, NgayGioTap) = 0`, `TrangThai IN ('Đã đặt','Đã hoàn thành','Hủy')`, `DanhGia BETWEEN 1 AND 5` only when completed, `ThoiDiemHuy` required iff canceled, filtered uniques `UX_LICH_HEN_PT_CaHLV` & `UX_LICH_HEN_PT_CaHoiVien` |
-| `TH_DOANH_THU_NGAY` | `(Ngay, MaCN)` | Daily branch net revenue and invoice count summary | Signed postings (`+` on payment date, `-` on cancellation date); negative daily totals allowed |
-| `TH_CHI_TIEU_NGAY` | `(MaHV, Ngay)` | Daily member eligible spend summary (by payment date) | `TongChiTieuHopLe >= 0`; supports rolling 12-month tier review (KB9) |
+| `CHECK_IN` | `MaCheckIn CHAR(10)` (NONCLUSTERED) | Gate check-in / check-out log | Unique clustered index `CX_CHECK_IN_ThoiGianVao (ThoiGianVao, MaCheckIn)` (16B fixed key), `ThoiGianRa IS NULL OR ThoiGianRa >= ThoiGianVao`, composite FK `(MaCN, MaThietBi) -> CONG_QUET(MaCN, MaThietBi)`, filtered unique `UX_CHECK_IN_LuotMo` |
+| `LICH_HEN_PT` | `MaLichHen CHAR(10)` | 60-minute top-of-hour 1-on-1 PT appointments | `DATEPART(minute, NgayGioTap) = 0 AND DATEPART(second, NgayGioTap) = 0`, `TrangThai IN ('Đã đặt','Đã hoàn thành','Hủy')`, `DanhGia TINYINT BETWEEN 1 AND 5` only when completed, `ThoiDiemHuy` required iff canceled, filtered uniques `UX_LICH_HEN_PT_CaHLV` & `UX_LICH_HEN_PT_CaHoiVien` |
+| `TH_DOANH_THU_NGAY` | `(Ngay DATE, MaCN CHAR(4))` | Daily branch net revenue and invoice count summary | Signed postings (`DECIMAL(12,2)`, `+` on payment date, `-` on cancellation date); negative daily totals allowed |
+| `TH_CHI_TIEU_NGAY` | `(MaHV CHAR(10), Ngay DATE)` | Daily member eligible spend summary (by payment date) | `TongChiTieuHopLe DECIMAL(12,2) >= 0`; supports rolling 12-month tier review (KB9) |
 
 ## 3. Business-Rule Indexes (Baseline & Tuned)
 

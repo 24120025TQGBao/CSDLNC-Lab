@@ -186,7 +186,7 @@ class Dataset:
         self.files[table].writerow(row)
         self.counts[table] += 1
 
-    def code(self, table, prefix, digits=10):
+    def code(self, table, prefix, digits=8):
         return f"{prefix}{self.counts[table] + 1:0{digits}d}"
 
     def name(self):
@@ -216,10 +216,10 @@ class Dataset:
                 self.write("NHAN_VIEN", employee, self.name(), f"090{index:02d}{position:05d}", role,
                            12_000_000 if role == LITERAL["RoleTrainer"] else 10_000_000, current, LITERAL["EmployeeWorking"])
                 effective = at(transfer_day, 0) if transfer_day else None
-                self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT"), employee,
+                self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT", 6), employee,
                            branch, at(self.start, 0), effective)
                 if transfer_day:
-                    self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT"), employee,
+                    self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT", 6), employee,
                                current, effective, None)
                     self.trainer_transfers[employee] = (branch, current, transfer_day)
                 if role == LITERAL["RoleManager"]:
@@ -237,12 +237,12 @@ class Dataset:
             employee = self.code("NHAN_VIEN", "NV", 5)
             self.write("NHAN_VIEN", employee, self.name(), f"09099{idx:05d}", role,
                        11_000_000, None, LITERAL["EmployeeLeft"])
-            self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT"), employee,
+            self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT", 6), employee,
                        branch, at(self.start, 0), resigned_at)
         idle_pt = self.code("NHAN_VIEN", "NV", 5)
         self.write("NHAN_VIEN", idle_pt, self.name(), "0909900099", LITERAL["RoleTrainer"],
                    12_000_000, self.branches[0], LITERAL["EmployeeWorking"])
-        self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT"), idle_pt,
+        self.write("LICH_SU_CONG_TAC", self.code("LICH_SU_CONG_TAC", "CT", 6), idle_pt,
                    self.branches[0], at(self.start, 0), None)
 
     def trainers_at(self, branch, day):
@@ -291,7 +291,7 @@ class Dataset:
             elif paid:
                 package_net += amount - reduction
                 service, _, duration, sessions, _, _ = PACKAGES[item]
-                package = Package(f"GM{len(self.packages) + 1:010d}", item, invoice, line,
+                package = Package(f"GM{len(self.packages) + 1:08d}", item, invoice, line,
                                   branch if service in {LITERAL["ServicePt"], LITERAL["ServiceSpa"]} else None, when, sessions)
                 if service == LITERAL["ServiceSpa"] and sessions is not None:
                     package.expiry = add_months(when, duration)

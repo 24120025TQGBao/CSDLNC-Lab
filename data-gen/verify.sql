@@ -28,8 +28,8 @@ IF EXISTS (
     SELECT 1
     FROM dbo.HOA_DON AS h
     OUTER APPLY (
-        SELECT COUNT(*) AS SoDong, SUM(d.SoLuong * d.DonGiaChot) AS TongTien,
-               SUM(d.GiamGiaDong) AS GiamGia
+        SELECT COUNT(*) AS SoDong, SUM(CAST(d.SoLuong AS bigint) * d.DonGiaChot) AS TongTien,
+               SUM(CAST(d.GiamGiaDong AS bigint)) AS GiamGia
         FROM dbo.CHI_TIET_HOA_DON AS d WHERE d.MaHD = h.MaHD
     ) AS totals
     WHERE totals.SoDong = 0 OR h.TongTien <> totals.TongTien OR h.GiamGia <> totals.GiamGia
@@ -77,8 +77,8 @@ IF EXISTS (
     THROW 50104, 'Daily eligible spending differs from paid, uncanceled invoices.', 1;
 
 SELECT MaHD,
-       SUM(CASE WHEN LoaiDong = '$(LineProduct)' THEN SoLuong * DonGiaChot - GiamGiaDong ELSE 0 END) AS DoanhThuSP,
-       SUM(CASE WHEN LoaiDong = '$(LinePackage)' THEN SoLuong * DonGiaChot - GiamGiaDong ELSE 0 END) AS DoanhThuGoi
+       SUM(CASE WHEN LoaiDong = '$(LineProduct)' THEN CAST(SoLuong AS bigint) * DonGiaChot - GiamGiaDong ELSE 0 END) AS DoanhThuSP,
+       SUM(CASE WHEN LoaiDong = '$(LinePackage)' THEN CAST(SoLuong AS bigint) * DonGiaChot - GiamGiaDong ELSE 0 END) AS DoanhThuGoi
 INTO #InvoiceRevenue
 FROM dbo.CHI_TIET_HOA_DON GROUP BY MaHD;
 WITH postings AS (
