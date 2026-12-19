@@ -2,7 +2,8 @@
 -- =====================================================================
 -- Phân hệ Bán lẻ, Tồn kho, Hóa đơn - Điểm thưởng (BL-TV) - Người phụ trách: Dung
 -- FL-03 (KB7) usp_ThanhToanHoaDon
--- (FL-04 KB8 và FL-12 KB9 sẽ bổ sung vào file này.)
+-- FL-04 (KB8) usp_HuyHoaDonDaThanhToan
+-- (FL-12 KB9 sẽ bổ sung vào file này.)
 --
 -- Chạy bằng sqlcmd từ thư mục gốc repo (cần :r db/constants.sql), ví dụ:
 --   sqlcmd ... -d FitLifeHub -i db/02_procs_banle.sql
@@ -14,7 +15,7 @@
 --   * Sinh mã mới bằng SEQUENCE: seq_MaGD (GDxxxxxxxx), seq_MaGoiDaMua (GMxxxxxxxx).
 --   * MaYeuCau của bút toán điểm suy ra từ MaHD: 'TT-<MaHD>-DUNG', 'TT-<MaHD>-TICH'
 --     (KB8 sẽ dùng 'HUY-<MaHD>-HOAN', 'HUY-<MaHD>-THUHOI'). UNIQUE(MaYeuCau) chặn ghi lặp.
---   * Applock 'FitLife_XetHangHangDem': KB7/KB8 giữ Shared, KB9 giữ    Exclusive
+--   * Applock 'FitLife_XetHangHangDem': KB7/KB8 giữ Shared, KB9 giữ Exclusive
 --     để tạm ngưng ghi bán lẻ khi xét hạng hàng loạt (demo-contract).
 --
 -- Mã lỗi:
@@ -29,6 +30,13 @@
 --   51009 Chi nhánh bán không cung cấp dịch vụ PT/Spa của gói
 --   51010 Thời điểm thanh toán trước NgayLap
 --   51011 Đang chạy xét hạng hằng đêm, thử lại sau
+--   51021 Hóa đơn đã hủy trước đó (không đảo lần hai, BR23)
+--   51022 Hóa đơn chưa thanh toán (hủy hóa đơn chờ là thao tác khác)
+--   51023 Người hủy không phải Quản lý đang làm tại chi nhánh của hóa đơn (BR22)
+--   51024 Quá hạn 7 ngày kể từ NgayThanhToan (BR22, tính cả đúng mốc)
+--   51025 Thời điểm hủy trước thời điểm thanh toán
+--   51026 Gói của hóa đơn đã có check-in hoặc buổi PT đã hoàn thành (BR22)
+--   51027 Số liệu tổng hợp/tồn kho của hóa đơn không còn khớp, cần đối soát
 -- =====================================================================
 SET ANSI_NULLS ON;
 SET ANSI_PADDING ON;
@@ -320,5 +328,186 @@ BEGIN
     GROUP BY h.MaHD, h.TrangThai, h.HinhThucThanhToan, h.NgayThanhToan, h.TongTien, h.GiamGia, hv.DiemHienCo, hv.HangHoiVien;
 
     RETURN CASE WHEN @DaXuLyTruocDo = 1 THEN 1 ELSE 0 END;
+END;
+GO
+
+-- =====================================================================
+-- KB8 / FL-04. Hủy hóa đơn ĐÃ THANH TOÁN trong 7 ngày, đảo nghiệp vụ trong MỘT giao dịch.
+-- Thứ tự khóa (docs/demo-contract.md): applock(S) -> HOA_DON -> HOI_VIEN -> TON_KHO (MaSP tăng dần)
+--   -> GOI_DA_MUA (MaGoiDaMua tăng dần, khóa hết trước khi kiểm tra sử dụng) -> CHECK_IN (đọc)
+--   -> LICH_HEN_PT -> LICH_SU_DIEM -> TH_CHI_TIEU_NGAY -> TH_DOANH_THU_NGAY.
+-- NHAN_VIEN chỉ đọc tham chiếu (RCSI) để kiểm tra quyền Quản lý.
+-- Doanh thu ghi âm vào NGÀY HỦY tại chi nhánh hóa đơn; chi tiêu hội viên giảm ở NGÀY THANH TOÁN GỐC (BR25).
+-- Không hạ hạng ngay: để KB9 xét lại ban đêm (BR32).
+-- =====================================================================
+CREATE OR ALTER PROCEDURE dbo.usp_HuyHoaDonDaThanhToan
+    @MaHD CHAR(10),
+    @MaNVQuanLy CHAR(7),
+    @ThoiDiem DATETIME2(0) = NULL,
+    @TraKetQua BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Now DATETIME2(0) = COALESCE(@ThoiDiem, SYSDATETIME());
+    DECLARE @NgayHuy DATE = CONVERT(date, @Now);
+    DECLARE @MaCN CHAR(4), @MaHV CHAR(10), @TrangThai NVARCHAR(20), @NgayThanhToan DATETIME2(0), @NgayTT DATE;
+    DECLARE @ThucThu BIGINT, @DTSP BIGINT, @DTGoi BIGINT;
+    DECLARE @DiemHienCo INT = 0, @DiemDaDung INT = 0, @DiemDaTich INT = 0, @ThuHoi INT = 0;
+    DECLARE @MaSP CHAR(7), @SL INT, @MaGDM CHAR(10), @lock INT, @msg NVARCHAR(400);
+    DECLARE @Goi TABLE (MaGoiDaMua CHAR(10) PRIMARY KEY, SoBuoiHoan INT NOT NULL DEFAULT 0);
+
+    BEGIN TRANSACTION;
+
+    EXEC @lock = sys.sp_getapplock @Resource = N'FitLife_XetHangHangDem', @LockMode = N'Shared',
+                                   @LockOwner = N'Transaction', @LockTimeout = 5000;
+    IF @lock < 0
+        THROW 51011, N'Đang chạy xét hạng hằng đêm, vui lòng thử lại sau.', 1;
+
+    -- (1) Khóa hóa đơn, kiểm tra trạng thái, quyền và hạn 7 ngày.
+    SELECT @MaCN = MaCN, @MaHV = MaHV, @TrangThai = TrangThai, @NgayThanhToan = NgayThanhToan
+    FROM dbo.HOA_DON WITH (UPDLOCK, HOLDLOCK)
+    WHERE MaHD = @MaHD;
+
+    IF @TrangThai IS NULL
+        THROW 51001, N'Hóa đơn không tồn tại.', 1;
+    IF @TrangThai = N'$(Canceled)'
+        THROW 51021, N'Hóa đơn đã được hủy trước đó.', 1;
+    IF @TrangThai <> N'$(InvoicePaid)'
+        THROW 51022, N'Hóa đơn chưa thanh toán, không dùng thủ tục hủy hóa đơn đã thanh toán.', 1;
+    IF NOT EXISTS (
+        SELECT 1 FROM dbo.NHAN_VIEN
+        WHERE MaNV = @MaNVQuanLy AND ChucVu = N'$(RoleManager)'
+          AND TrangThaiLamViec = N'$(EmployeeWorking)' AND ChiNhanhHienTai = @MaCN)
+        THROW 51023, N'Chỉ Quản lý đang làm tại chi nhánh của hóa đơn mới được hủy.', 1;
+    IF @Now < @NgayThanhToan
+        THROW 51025, N'Thời điểm hủy trước thời điểm thanh toán.', 1;
+    IF @Now > DATEADD(day, 7, @NgayThanhToan)
+        THROW 51024, N'Đã quá 7 ngày kể từ lúc thanh toán, không được hủy.', 1;
+
+    SET @NgayTT = CONVERT(date, @NgayThanhToan);
+
+    -- Giá trị dòng đã chốt lúc thanh toán (BR3: giữ nguyên đơn giá, giảm giá khi hủy).
+    SELECT @ThucThu = SUM(CAST(SoLuong AS BIGINT) * DonGiaChot - GiamGiaDong),
+           @DTSP = SUM(CASE WHEN LoaiDong = '$(LineProduct)' THEN CAST(SoLuong AS BIGINT) * DonGiaChot - GiamGiaDong ELSE 0 END),
+           @DTGoi = SUM(CASE WHEN LoaiDong = '$(LinePackage)' THEN CAST(SoLuong AS BIGINT) * DonGiaChot - GiamGiaDong ELSE 0 END)
+    FROM dbo.CHI_TIET_HOA_DON
+    WHERE MaHD = @MaHD;
+
+    -- (2) Khóa hội viên trước tồn kho và gói.
+    IF @MaHV IS NOT NULL
+        SELECT @DiemHienCo = DiemHienCo FROM dbo.HOI_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaHV = @MaHV;
+
+    -- (3) Khóa từng gói nguồn theo MaGoiDaMua tăng dần, giữ đến hết giao dịch.
+    INSERT @Goi (MaGoiDaMua) SELECT MaGoiDaMua FROM dbo.GOI_DA_MUA WHERE MaHD = @MaHD;
+    SET @MaGDM = '';
+    WHILE 1 = 1
+    BEGIN
+        SELECT TOP (1) @MaGDM = MaGoiDaMua FROM @Goi WHERE MaGoiDaMua > @MaGDM ORDER BY MaGoiDaMua;
+        IF @@ROWCOUNT = 0 BREAK;
+        SELECT @msg = TrangThai FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK) WHERE MaGoiDaMua = @MaGDM;
+    END;
+
+    -- (4) Đã khóa mọi gói: kiểm tra sử dụng. Check-in mới phải chờ khóa gói nên không lọt.
+    IF EXISTS (SELECT 1 FROM dbo.CHECK_IN AS c JOIN @Goi AS g ON g.MaGoiDaMua = c.MaGoiDaMua)
+    OR EXISTS (SELECT 1 FROM dbo.LICH_HEN_PT AS l JOIN @Goi AS g ON g.MaGoiDaMua = l.MaGoiDaMua
+               WHERE l.TrangThai = N'$(PtCompleted)')
+        THROW 51026, N'Gói của hóa đơn đã được sử dụng (có check-in hoặc buổi PT đã hoàn thành), không được hủy.', 1;
+
+    -- (5) Hoàn tồn theo MaSP tăng dần (cùng thứ tự với KB7).
+    SET @MaSP = '';
+    WHILE 1 = 1
+    BEGIN
+        SELECT TOP (1) @MaSP = MaSP, @SL = SUM(SoLuong)
+        FROM dbo.CHI_TIET_HOA_DON
+        WHERE MaHD = @MaHD AND LoaiDong = '$(LineProduct)' AND MaSP > @MaSP
+        GROUP BY MaSP
+        ORDER BY MaSP;
+        IF @@ROWCOUNT = 0 BREAK;
+
+        UPDATE dbo.TON_KHO SET SoLuongTon = SoLuongTon + @SL WHERE MaCN = @MaCN AND MaSP = @MaSP;
+        IF @@ROWCOUNT = 0
+        BEGIN
+            SET @msg = CONCAT(N'Không tìm thấy dòng tồn kho ', @MaCN, N'/', @MaSP, N' để hoàn.');
+            THROW 51027, @msg, 1;
+        END;
+    END;
+
+    -- (6) Hủy lịch PT đang đặt của các gói và hoàn buổi (BR56: hủy do hủy hóa đơn được hoàn), rồi hủy gói.
+    DECLARE @LichHuy TABLE (MaGoiDaMua CHAR(10) NOT NULL);
+    UPDATE l
+    SET TrangThai = N'$(PtCanceled)', ThoiDiemHuy = @Now
+    OUTPUT inserted.MaGoiDaMua INTO @LichHuy (MaGoiDaMua)
+    FROM dbo.LICH_HEN_PT AS l
+    JOIN @Goi AS g ON g.MaGoiDaMua = l.MaGoiDaMua
+    WHERE l.TrangThai = N'$(PtBooked)';
+
+    UPDATE g
+    SET SoBuoiHoan = x.SoLich
+    FROM @Goi AS g
+    JOIN (SELECT MaGoiDaMua, COUNT(*) AS SoLich FROM @LichHuy GROUP BY MaGoiDaMua) AS x
+      ON x.MaGoiDaMua = g.MaGoiDaMua;
+
+    UPDATE p
+    SET TrangThai = N'$(Canceled)',
+        SoBuoiConLai = CASE WHEN p.SoBuoiConLai IS NULL THEN NULL ELSE p.SoBuoiConLai + g.SoBuoiHoan END
+    FROM dbo.GOI_DA_MUA AS p
+    JOIN @Goi AS g ON g.MaGoiDaMua = p.MaGoiDaMua;
+
+    -- (7) Điểm và chi tiêu (chỉ hóa đơn hội viên).
+    IF @MaHV IS NOT NULL
+    BEGIN
+        SELECT @DiemDaDung = COALESCE(-SUM(CASE WHEN Loai = N'$(PointUse)' THEN SoDiem END), 0),
+               @DiemDaTich = COALESCE(SUM(CASE WHEN Loai = N'$(PointEarn)' THEN SoDiem END), 0)
+        FROM dbo.LICH_SU_DIEM
+        WHERE MaHD = @MaHD;
+
+        -- Hoàn điểm đã dùng trước, rồi thu hồi điểm đã tích tối đa bằng số dư sau hoàn (BR23, không ghi nợ).
+        SET @ThuHoi = CASE WHEN @DiemDaTich < @DiemHienCo + @DiemDaDung THEN @DiemDaTich ELSE @DiemHienCo + @DiemDaDung END;
+
+        IF @DiemDaDung > 0
+            INSERT dbo.LICH_SU_DIEM (MaGD, MaHV, MaHD, Loai, SoDiem, ThoiDiem, MaYeuCau)
+            VALUES ('GD' + RIGHT('00000000' + CAST(NEXT VALUE FOR dbo.seq_MaGD AS VARCHAR(10)), 8),
+                    @MaHV, @MaHD, N'$(PointRefund)', @DiemDaDung, @Now, 'HUY-' + @MaHD + '-HOAN');
+        IF @ThuHoi > 0
+            INSERT dbo.LICH_SU_DIEM (MaGD, MaHV, MaHD, Loai, SoDiem, ThoiDiem, MaYeuCau)
+            VALUES ('GD' + RIGHT('00000000' + CAST(NEXT VALUE FOR dbo.seq_MaGD AS VARCHAR(10)), 8),
+                    @MaHV, @MaHD, N'$(PointRevoke)', -@ThuHoi, @Now, 'HUY-' + @MaHD + '-THUHOI');
+
+        -- Cache 12 tháng chỉ giảm nếu ngày thanh toán gốc còn trong kỳ (DATEADD(month,-12,D), D] (BR25, BR30).
+        UPDATE dbo.HOI_VIEN
+        SET DiemHienCo = DiemHienCo + @DiemDaDung - @ThuHoi,
+            ChiTieu12Thang = ChiTieu12Thang
+                - CASE WHEN @NgayTT > DATEADD(month, -12, @NgayHuy) THEN @ThucThu ELSE 0 END
+        WHERE MaHV = @MaHV;
+
+        UPDATE dbo.TH_CHI_TIEU_NGAY WITH (UPDLOCK, HOLDLOCK)
+        SET TongChiTieuHopLe = TongChiTieuHopLe - @ThucThu
+        WHERE MaHV = @MaHV AND Ngay = @NgayTT AND TongChiTieuHopLe >= @ThucThu;
+        IF @@ROWCOUNT = 0 AND @ThucThu > 0
+            THROW 51027, N'Không tìm thấy chi tiêu ngày thanh toán gốc đủ để trừ, cần đối soát.', 1;
+    END;
+
+    -- (8) Doanh thu: bút toán âm vào ngày hủy, chi nhánh hóa đơn (dòng có thể âm).
+    UPDATE dbo.TH_DOANH_THU_NGAY WITH (UPDLOCK, HOLDLOCK)
+    SET DoanhThuSP = DoanhThuSP - @DTSP, DoanhThuGoi = DoanhThuGoi - @DTGoi, SoHoaDon = SoHoaDon - 1
+    WHERE Ngay = @NgayHuy AND MaCN = @MaCN;
+    IF @@ROWCOUNT = 0
+        INSERT dbo.TH_DOANH_THU_NGAY (Ngay, MaCN, DoanhThuSP, DoanhThuGoi, SoHoaDon)
+        VALUES (@NgayHuy, @MaCN, -@DTSP, -@DTGoi, -1);
+
+    -- (9) Chốt hủy, giữ nguyên NgayThanhToan gốc.
+    UPDATE dbo.HOA_DON SET TrangThai = N'$(Canceled)', NgayHuy = @Now WHERE MaHD = @MaHD;
+
+    COMMIT TRANSACTION;
+
+    IF @TraKetQua = 1
+        SELECT h.MaHD, h.TrangThai, h.NgayThanhToan, h.NgayHuy, h.TongTien - h.GiamGia AS GiaTriHoan,
+               @DiemDaDung AS DiemHoan, @ThuHoi AS DiemThuHoi, @DiemDaTich - @ThuHoi AS DiemKhongThuHoiDuoc,
+               (SELECT COUNT(*) FROM @Goi) AS SoGoiHuy, (SELECT SUM(SoBuoiHoan) FROM @Goi) AS SoLichPTHuy,
+               hv.DiemHienCo, hv.HangHoiVien, hv.ChiTieu12Thang
+        FROM dbo.HOA_DON AS h LEFT JOIN dbo.HOI_VIEN AS hv ON hv.MaHV = h.MaHV
+        WHERE h.MaHD = @MaHD;
 END;
 GO
