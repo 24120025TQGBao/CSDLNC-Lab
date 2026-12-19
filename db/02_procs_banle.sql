@@ -37,6 +37,8 @@
 --   51025 Thời điểm hủy trước thời điểm thanh toán
 --   51026 Gói của hóa đơn đã có check-in hoặc buổi PT đã hoàn thành (BR22)
 --   51027 Số liệu tổng hợp/tồn kho của hóa đơn không còn khớp, cần đối soát
+--   51031 KB9 không lấy được khóa độc quyền xét hạng (còn giao dịch bán lẻ đang chạy quá lâu)
+--   51032 Tham số KB9 không hợp lệ
 -- =====================================================================
 SET ANSI_NULLS ON;
 SET ANSI_PADDING ON;
@@ -509,5 +511,138 @@ BEGIN
                hv.DiemHienCo, hv.HangHoiVien, hv.ChiTieu12Thang
         FROM dbo.HOA_DON AS h LEFT JOIN dbo.HOI_VIEN AS hv ON hv.MaHV = h.MaHV
         WHERE h.MaHD = @MaHD;
+END;
+GO
+
+-- =====================================================================
+-- KB9 / FL-12. Xét lại hạng hằng đêm (BR30, BR31, BR32).
+-- Cửa sổ chi tiêu tại ngày D: (DATEADD(month, -12, D), D] theo ngày thanh toán gốc (BR30).
+-- Tính lại ChiTieu12Thang từ TH_CHI_TIEU_NGAY và đặt hạng theo ngưỡng 20tr/50tr (BR31),
+-- gồm cả HẠ hạng (BR32) và sửa sai lệch cache.
+-- Giữ applock 'FitLife_XetHangHangDem' ở chế độ Exclusive suốt lần chạy: KB7/KB8 xin Shared
+-- nên bán lẻ tạm ngưng (báo 51011 cho quầy thử lại) trong lúc cập nhật hàng loạt.
+-- Cập nhật theo LÔ MaHV (mặc định 5.000 dòng/lô, dưới ngưỡng leo thang khóa ~5.000)
+-- để mỗi giao dịch ngắn, nhật ký nhỏ, không khóa cả bảng HOI_VIEN.
+-- =====================================================================
+CREATE OR ALTER PROCEDURE dbo.usp_XetHangHangDem
+    @Ngay DATE = NULL,
+    @KichThuocLo INT = 5000,
+    @ChoKhoaMs INT = 300000,
+    @TraKetQua BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @D DATE = COALESCE(@Ngay, CONVERT(date, SYSDATETIME()));
+    DECLARE @TuNgay DATE = DATEADD(month, -12, @D);   -- loại trừ: Ngay > @TuNgay
+    DECLARE @BatDau DATETIME2(3) = SYSDATETIME();
+    DECLARE @lock INT, @Tu CHAR(10) = '', @Den CHAR(10), @SoLo INT = 0;
+    DECLARE @Doi TABLE (MaHV CHAR(10) PRIMARY KEY, HangCu VARCHAR(8) NOT NULL, HangMoi VARCHAR(8) NOT NULL,
+                        ChiTieuCu DECIMAL(12,2) NOT NULL, ChiTieuMoi DECIMAL(12,2) NOT NULL);
+
+    IF @KichThuocLo IS NULL OR @KichThuocLo < 1 OR @ChoKhoaMs IS NULL OR @ChoKhoaMs < 0
+        THROW 51032, N'Tham số KB9 không hợp lệ.', 1;
+
+    -- Khóa độc quyền ở mức phiên, giữ qua nhiều giao dịch lô.
+    EXEC @lock = sys.sp_getapplock @Resource = N'FitLife_XetHangHangDem', @LockMode = N'Exclusive',
+                                   @LockOwner = N'Session', @LockTimeout = @ChoKhoaMs;
+    IF @lock < 0
+        THROW 51031, N'Không lấy được khóa xét hạng: còn giao dịch bán lẻ đang chạy.', 1;
+
+    BEGIN TRY
+        -- (1) Tổng chi tiêu trong cửa sổ, đọc một lần (bán lẻ đã dừng nên số liệu đứng yên).
+        CREATE TABLE #CT (MaHV CHAR(10) COLLATE DATABASE_DEFAULT PRIMARY KEY, ChiTieu DECIMAL(12,2) NOT NULL);
+        INSERT #CT (MaHV, ChiTieu)
+        SELECT MaHV, SUM(TongChiTieuHopLe)
+        FROM dbo.TH_CHI_TIEU_NGAY
+        WHERE Ngay > @TuNgay AND Ngay <= @D
+        GROUP BY MaHV;
+
+        -- (2) Cập nhật từng lô theo khóa chính MaHV.
+        WHILE 1 = 1
+        BEGIN
+            SET @Den = NULL;
+            SELECT @Den = MAX(MaHV)
+            FROM (SELECT TOP (@KichThuocLo) MaHV FROM dbo.HOI_VIEN WHERE MaHV > @Tu ORDER BY MaHV) AS lo;
+            IF @Den IS NULL BREAK;
+
+            BEGIN TRANSACTION;
+            UPDATE h
+            SET ChiTieu12Thang = x.ChiTieuMoi,
+                HangHoiVien = x.HangMoi
+            OUTPUT inserted.MaHV, deleted.HangHoiVien, inserted.HangHoiVien,
+                   deleted.ChiTieu12Thang, inserted.ChiTieu12Thang
+            INTO @Doi (MaHV, HangCu, HangMoi, ChiTieuCu, ChiTieuMoi)
+            FROM dbo.HOI_VIEN AS h
+            CROSS APPLY (SELECT COALESCE((SELECT c.ChiTieu FROM #CT AS c WHERE c.MaHV = h.MaHV), 0) AS ChiTieuMoi) AS v
+            CROSS APPLY (SELECT v.ChiTieuMoi,
+                                CASE WHEN v.ChiTieuMoi >= 50000000 THEN '$(TierPlatinum)'
+                                     WHEN v.ChiTieuMoi >= 20000000 THEN '$(TierGold)'
+                                     ELSE '$(TierSilver)' END AS HangMoi) AS x
+            WHERE h.MaHV > @Tu AND h.MaHV <= @Den
+              AND (h.ChiTieu12Thang <> x.ChiTieuMoi OR h.HangHoiVien <> x.HangMoi);
+            COMMIT TRANSACTION;
+
+            SET @Tu = @Den;
+            SET @SoLo += 1;
+        END;
+
+        EXEC sys.sp_releaseapplock @Resource = N'FitLife_XetHangHangDem', @LockOwner = N'Session';
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        IF APPLOCK_MODE('public', N'FitLife_XetHangHangDem', 'Session') <> 'NoLock'
+            EXEC sys.sp_releaseapplock @Resource = N'FitLife_XetHangHangDem', @LockOwner = N'Session';
+        THROW;
+    END CATCH;
+
+    IF @TraKetQua = 1
+        SELECT @D AS NgayXet, DATEADD(day, 1, @TuNgay) AS CuaSoTu, @D AS CuaSoDen,
+               (SELECT COUNT(*) FROM dbo.HOI_VIEN) AS SoHoiVien, @SoLo AS SoLo,
+               COUNT(*) AS SoHoiVienDoi,
+               COALESCE(SUM(CASE WHEN ChiTieuCu <> ChiTieuMoi THEN 1 ELSE 0 END), 0) AS SoDoiChiTieu,
+               COALESCE(SUM(CASE WHEN (CASE HangMoi WHEN '$(TierPlatinum)' THEN 3 WHEN '$(TierGold)' THEN 2 ELSE 1 END)
+                           < (CASE HangCu WHEN '$(TierPlatinum)' THEN 3 WHEN '$(TierGold)' THEN 2 ELSE 1 END) THEN 1 ELSE 0 END), 0) AS SoHaHang,
+               COALESCE(SUM(CASE WHEN (CASE HangMoi WHEN '$(TierPlatinum)' THEN 3 WHEN '$(TierGold)' THEN 2 ELSE 1 END)
+                           > (CASE HangCu WHEN '$(TierPlatinum)' THEN 3 WHEN '$(TierGold)' THEN 2 ELSE 1 END) THEN 1 ELSE 0 END), 0) AS SoNangHang,
+               DATEDIFF(millisecond, @BatDau, SYSDATETIME()) AS ThoiGianMs
+        FROM @Doi;
+END;
+GO
+
+-- =====================================================================
+-- KB9 cách B (đối chứng, CHỈ ĐỌC): tính chi tiêu 12 tháng trực tiếp từ HOA_DON đã thanh toán
+-- chưa hủy, không dùng bảng tổng hợp. Dùng để (a) đo so sánh chi phí với cách A ở Mốc 2,
+-- (b) đối soát cache/hạng sau KB9. Trả số hội viên lệch và tối đa 20 dòng lệch đầu tiên.
+-- =====================================================================
+CREATE OR ALTER PROCEDURE dbo.usp_DoiSoatHangTuHoaDon
+    @Ngay DATE = NULL,
+    @ChiDem BIT = 0      -- 1: chỉ trả 1 tập kết quả (số lệch), dùng được với INSERT ... EXEC
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @D DATE = COALESCE(@Ngay, CONVERT(date, SYSDATETIME()));
+    DECLARE @TuNgay DATE = DATEADD(month, -12, @D);
+
+    WITH ct AS (
+        SELECT MaHV, SUM(TongTien - GiamGia) AS ChiTieu
+        FROM dbo.HOA_DON
+        WHERE TrangThai = N'$(InvoicePaid)' AND MaHV IS NOT NULL
+          AND NgayThanhToan >= DATEADD(day, 1, @TuNgay) AND NgayThanhToan < DATEADD(day, 1, @D)
+        GROUP BY MaHV
+    ), lech AS (
+        SELECT h.MaHV, h.ChiTieu12Thang, COALESCE(ct.ChiTieu, 0) AS ChiTieuTuHoaDon, h.HangHoiVien,
+               CASE WHEN COALESCE(ct.ChiTieu, 0) >= 50000000 THEN '$(TierPlatinum)'
+                    WHEN COALESCE(ct.ChiTieu, 0) >= 20000000 THEN '$(TierGold)'
+                    ELSE '$(TierSilver)' END AS HangTuHoaDon
+        FROM dbo.HOI_VIEN AS h LEFT JOIN ct ON ct.MaHV = h.MaHV
+    )
+    SELECT * INTO #Lech FROM lech
+    WHERE ChiTieu12Thang <> ChiTieuTuHoaDon OR HangHoiVien <> HangTuHoaDon;
+
+    SELECT @D AS NgayXet, COUNT(*) AS SoHoiVienLech FROM #Lech;
+    IF @ChiDem = 0
+        SELECT TOP (20) * FROM #Lech ORDER BY MaHV;
 END;
 GO
