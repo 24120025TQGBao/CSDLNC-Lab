@@ -1,12 +1,4 @@
 :r db/constants.sql
--- =====================================================================
--- Tác vụ SQL Server Agent cho KB9 (FL-12): xét hạng hằng đêm lúc 02:00.
--- Chạy file này trong CSDL cần lập lịch (FitLifeHub hoặc FitLifeHubPartitioned);
--- mỗi CSDL có một job riêng tên 'FitLife_KB9_XetHang_<tên DB>'.
--- docker-compose đã bật MSSQL_AGENT_ENABLED=true.
--- @Ngay để NULL: lúc 02:00 ngày D, cửa sổ là (D - 12 tháng, D] (BR30), ngày D chưa có bán hàng,
--- nên cache đúng kỳ trước khi quầy mở cửa và KB7 xét nâng hạng trong ngày.
--- =====================================================================
 SET NOCOUNT ON;
 GO
 DECLARE @db SYSNAME = DB_NAME();
@@ -29,12 +21,12 @@ EXEC msdb.dbo.sp_add_jobstep
      @database_name = @db,
      @command = N'EXEC dbo.usp_XetHangHangDem @TraKetQua = 0;',
      @retry_attempts = 3,
-     @retry_interval = 5;   -- phút; ví dụ lỗi 51031 khi còn giao dịch bán lẻ chạy quá lâu
+     @retry_interval = 5;
 
 EXEC msdb.dbo.sp_add_jobschedule
      @job_id = @jobId,
      @name = N'Hang ngay 02:00',
-     @freq_type = 4,          -- hằng ngày
+     @freq_type = 4,
      @freq_interval = 1,
      @active_start_time = 020000;
 

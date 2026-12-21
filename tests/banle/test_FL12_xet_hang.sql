@@ -1,10 +1,4 @@
 :r db/constants.sql
--- =====================================================================
--- Test FL-12 (KB9) usp_XetHangHangDem trên bộ dữ liệu smoke.
--- CHẠY TRÊN BẢN SAO MỚI KHÔI PHỤC (FitLifeHub_Test).
---   sqlcmd ... -d FitLifeHub_Test -i tests/banle/test_FL12_xet_hang.sql
--- Kiểm tra theo BR30 (cửa sổ (D-12 tháng, D]), BR31 (ngưỡng 20tr/50tr), BR32 (hạ hạng ở job đêm).
--- =====================================================================
 SET NOCOUNT ON;
 SET XACT_ABORT OFF;
 SET QUOTED_IDENTIFIER ON;
@@ -15,7 +9,6 @@ IF OBJECT_ID('tempdb..#KQ') IS NOT NULL DROP TABLE #KQ;
 CREATE TABLE #KQ (STT INT IDENTITY PRIMARY KEY, Ca NVARCHAR(120), KetQua NVARCHAR(10), GhiChu NVARCHAR(1000));
 GO
 
--- Thủ tục kiểm tra: mọi hội viên phải có cache và hạng đúng công thức tại ngày @D.
 CREATE OR ALTER PROCEDURE dbo.tst_KiemHang @Ca NVARCHAR(120), @D DATE, @GhiChu NVARCHAR(500) = NULL
 AS
 BEGIN
@@ -34,7 +27,6 @@ BEGIN
 END;
 GO
 
--- Bảo đảm SEQUENCE đã ở trên mã lớn nhất của dữ liệu seed (X04 gọi KB8 ghi LICH_SU_DIEM).
 EXEC dbo.usp_DongBoMaBanLe;
 GO
 
@@ -43,7 +35,6 @@ CREATE TABLE #R (NgayXet DATE, CuaSoTu DATE, CuaSoDen DATE, SoHoiVien INT, SoLo 
                  SoDoiChiTieu INT, SoHaHang INT, SoNangHang INT, ThoiGianMs INT);
 GO
 
--- X01: Chạy KB9 tại 12/12/2026, lô nhỏ 37 dòng để đi qua nhiều lô (smoke có 120 hội viên).
 DECLARE @g NVARCHAR(500);
 BEGIN TRY
     INSERT #R EXEC dbo.usp_XetHangHangDem @Ngay = '2026-12-12', @KichThuocLo = 37;
@@ -60,7 +51,6 @@ IF APPLOCK_MODE('public', N'FitLife_XetHangHangDem', 'Session') <> 'NoLock'
     INSERT #KQ VALUES (N'X01c Nhả applock', N'LỖI', N'Applock vẫn còn giữ sau khi KB9 xong.');
 GO
 
--- X02: Chạy lại cùng ngày: không có thay đổi (idempotent).
 DELETE #R;
 INSERT #R EXEC dbo.usp_XetHangHangDem @Ngay = '2026-12-12';
 INSERT #KQ (Ca, KetQua, GhiChu)
@@ -68,7 +58,6 @@ SELECT N'X02 Chạy lặp cùng ngày không đổi gì', CASE WHEN SoHoiVienDoi
        CONCAT(N'đổi=', SoHoiVienDoi) FROM #R;
 GO
 
--- X03: Đối chứng cách B (tính từ hóa đơn) khớp cách A.
 DECLARE @t TABLE (NgayXet DATE, SoHoiVienLech INT);
 INSERT @t EXEC dbo.usp_DoiSoatHangTuHoaDon @Ngay = '2026-12-12', @ChiDem = 1;
 INSERT #KQ (Ca, KetQua, GhiChu)
@@ -76,8 +65,6 @@ SELECT N'X03 Đối chứng từ HOA_DON', CASE WHEN SoHoiVienLech = 0 THEN N'Đ
        CONCAT(N'lệch=', SoHoiVienLech) FROM @t;
 GO
 
--- X04: Hủy hóa đơn (KB8) làm tụt dưới ngưỡng: KB8 giữ hạng, KB9 đêm sau mới hạ (BR32).
---   Chọn hội viên Gold/Platinum có hóa đơn còn trong hạn 7 ngày, hủy được mà hủy xong thì xuống dưới ngưỡng hạng hiện tại.
 DECLARE @hd CHAR(10), @hv CHAR(10), @hang0 VARCHAR(8), @nv CHAR(7);
 SELECT TOP (1) @hd = h.MaHD, @hv = h.MaHV, @hang0 = hv.HangHoiVien
 FROM dbo.HOA_DON AS h
@@ -119,7 +106,6 @@ BEGIN
 END;
 GO
 
--- X05: Dời mốc 6 tháng: chi tiêu cũ rơi khỏi cửa sổ, KB9 hạ hạng hàng loạt và vẫn đúng công thức.
 DELETE #R;
 INSERT #R EXEC dbo.usp_XetHangHangDem @Ngay = '2027-06-12', @KichThuocLo = 50;
 DECLARE @g NVARCHAR(500);
@@ -129,7 +115,6 @@ IF (SELECT SoHaHang FROM #R) = 0
     INSERT #KQ VALUES (N'X05b Có hạ hạng khi dời mốc', N'LỖI', N'Mong có ít nhất 1 hội viên bị hạ.');
 GO
 
--- X06: Tham số sai -> 51032.
 BEGIN TRY
     EXEC dbo.usp_XetHangHangDem @Ngay = '2026-12-12', @KichThuocLo = 0;
     INSERT #KQ VALUES (N'X06 Tham số sai', N'LỖI', N'Không báo lỗi.');
@@ -139,7 +124,6 @@ BEGIN CATCH
 END CATCH;
 GO
 
--- Đưa cache về đúng ngày 12/12 để DB test dùng tiếp được.
 EXEC dbo.usp_XetHangHangDem @Ngay = '2026-12-12', @TraKetQua = 0;
 DROP PROCEDURE dbo.tst_KiemHang;
 SELECT STT, Ca, KetQua, GhiChu FROM #KQ ORDER BY STT;

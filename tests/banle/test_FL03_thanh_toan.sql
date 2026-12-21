@@ -1,11 +1,4 @@
 :r db/constants.sql
--- =====================================================================
--- Test FL-03 (KB7) usp_ThanhToanHoaDon trên bộ dữ liệu smoke.
--- CHẠY TRÊN BẢN SAO (FitLifeHub_Test), vì test thanh toán thật các hóa đơn.
---   sqlcmd ... -d FitLifeHub_Test -i tests/banle/test_FL03_thanh_toan.sql
--- Trong SSMS: bật Query > SQLCMD Mode, mở file từ thư mục gốc repo.
--- Kết quả: bảng cuối cùng liệt kê từng ca ĐẠT / LỖI / BỎ QUA.
--- =====================================================================
 SET NOCOUNT ON;
 SET XACT_ABORT OFF;
 SET QUOTED_IDENTIFIER ON;
@@ -16,10 +9,6 @@ IF OBJECT_ID('tempdb..#KQ') IS NOT NULL DROP TABLE #KQ;
 CREATE TABLE #KQ (STT INT IDENTITY PRIMARY KEY, Ca NVARCHAR(120), KetQua NVARCHAR(10), GhiChu NVARCHAR(1000));
 GO
 
--- Chạy 1 lần thanh toán, chụp trạng thái trước/sau và kiểm tra.
---   @LoiMongDoi = 0  : mong thanh toán thành công
---   @LoiMongDoi = -1 : mong là lần gọi lặp (RETURN 1, không ghi gì thêm)
---   @LoiMongDoi > 0  : mong báo đúng mã lỗi đó và không có thay đổi nào
 CREATE PROCEDURE #ChayThanhToan
     @Ca NVARCHAR(120), @MaHD CHAR(10), @DiemDung INT = 0, @LoiMongDoi INT = 0,
     @HinhThuc NVARCHAR(20) = N'Tiền mặt'
@@ -56,7 +45,6 @@ BEGIN
         IF XACT_STATE() <> 0 ROLLBACK;
     END CATCH;
 
-    -- Trạng thái sau
     DECLARE @TT1 NVARCHAR(20), @Diem1 INT, @CT1 DECIMAL(12,2), @Hang1 VARCHAR(8), @CTN1 DECIMAL(12,2) = 0,
             @DTSP1 DECIMAL(12,2) = 0, @DTG1 DECIMAL(12,2) = 0, @SoHD1 INT = 0, @LSD1 INT, @GDM1 INT,
             @GiamDong1 BIGINT, @TonDoi INT;
@@ -72,7 +60,6 @@ BEGIN
 
     IF @LoiMongDoi <> 0
     BEGIN
-        -- Lỗi mong đợi hoặc gọi lặp: không được thay đổi gì.
         SELECT @TonDoi = COUNT(*) FROM #Ton0 AS a JOIN dbo.TON_KHO AS b ON b.MaCN = a.MaCN AND b.MaSP = a.MaSP
         WHERE a.SoLuongTon <> b.SoLuongTon;
         IF @LoiMongDoi > 0 AND @err <> @LoiMongDoi
@@ -114,7 +101,6 @@ BEGIN
         IF @GiamDongTong <> @GiamHangMin + CAST(@DiemDung AS BIGINT) * 1000
             SET @loi += CONCAT(N'Tổng giảm ', @GiamDongTong, N' <> ưu đãi hạng ', @GiamHangMin, N' + điểm ', @DiemDung * 1000, N'. ');
 
-        -- Tồn kho: mỗi MaSP của hóa đơn giảm đúng tổng số lượng, các dòng khác không đổi.
         SELECT @TonDoi = COUNT(*)
         FROM #Ton0 AS a
         JOIN dbo.TON_KHO AS b ON b.MaCN = a.MaCN AND b.MaSP = a.MaSP
@@ -124,7 +110,6 @@ BEGIN
         WHERE b.SoLuongTon <> a.SoLuongTon - ISNULL(c.SL, 0);
         IF @TonDoi > 0 SET @loi += N'Tồn kho không giảm đúng. ';
 
-        -- Gói đã mua
         IF @GDM1 - @GDM0 <> @SoGoi SET @loi += CONCAT(N'Số gói tạo ', @GDM1 - @GDM0, N' <> số dòng gói ', @SoGoi, N'. ');
         IF EXISTS (SELECT 1 FROM dbo.GOI_DA_MUA AS p JOIN dbo.GOI_DICH_VU AS g ON g.MaGoi = p.MaGoi
                    WHERE p.MaHD = @MaHD AND (
@@ -136,11 +121,9 @@ BEGIN
                       OR (NOT (g.MaDV = '$(ServiceSpa)' AND g.SoBuoi IS NOT NULL) AND p.NgayHetHan IS NOT NULL)))
             SET @loi += N'Gói đã mua sai trạng thái/MaCNApDung/hạn/số buổi. ';
 
-        -- Doanh thu ngày
         IF @DTSP1 - @DTSP0 <> @NetSP OR @DTG1 - @DTG0 <> @NetGoi OR @SoHD1 - @SoHD0 <> 1
             SET @loi += N'TH_DOANH_THU_NGAY không cộng đúng. ';
 
-        -- Hội viên
         IF @MaHV IS NULL
         BEGIN
             IF @LSD1 <> @LSD0 SET @loi += N'Khách vãng lai mà có bút toán điểm. ';
@@ -167,13 +150,11 @@ BEGIN
 END;
 GO
 
--- Bảo đảm SEQUENCE đã ở trên mã lớn nhất của dữ liệu seed.
 EXEC dbo.usp_DongBoMaBanLe;
 GO
 
 DECLARE @hd CHAR(10), @diem INT, @MaCN CHAR(4), @tonCu INT;
 
--- C01: Hội viên, 2 dòng trùng SP00001 (gộp số lượng khi trừ tồn).
 SELECT TOP (1) @hd = h.MaHD FROM dbo.HOA_DON AS h
 WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
   AND (SELECT COUNT(*) FROM dbo.CHI_TIET_HOA_DON d WHERE d.MaHD = h.MaHD) = 2
@@ -181,10 +162,8 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
 ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C01 Hội viên, 2 dòng trùng SP00001', @hd;
 
--- C02: Gọi lại đúng hóa đơn C01 (bấm lại / callback lặp) -> trả kết quả cũ, không ghi thêm.
 EXEC #ChayThanhToan N'C02 Gọi thanh toán lặp', @hd, 0, -1;
 
--- C03: SP + gói GYM12 (gói toàn chuỗi: MaCNApDung NULL).
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD FROM dbo.HOA_DON AS h
 WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
@@ -193,7 +172,6 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
 ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C03 SP + gói GYM12', @hd;
 
--- C04: SP + vé Spa lẻ SPA1 (MaCNApDung = chi nhánh bán, hạn tính ngay).
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD FROM dbo.HOA_DON AS h
 WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
@@ -201,7 +179,6 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
 ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C04 SP + vé Spa lẻ', @hd;
 
--- C05: Khách vãng lai mua SP (không điểm, không chi tiêu).
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD FROM dbo.HOA_DON AS h
 WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NULL
@@ -209,13 +186,11 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NULL
 ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C05 Khách vãng lai mua SP', @hd;
 
--- C06: Khách vãng lai dùng điểm -> 51005.
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD FROM dbo.HOA_DON AS h
 WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NULL ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C06 Vãng lai dùng điểm bị chặn', @hd, 1, 51005;
 
--- C07: Hội viên Gold/Platinum mua SP -> giảm 5%/10% trên dòng SP.
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD FROM dbo.HOA_DON AS h JOIN dbo.HOI_VIEN AS v ON v.MaHV = h.MaHV
 WHERE h.TrangThai = N'$(InvoicePending)' AND v.HangHoiVien IN ('$(TierGold)', '$(TierPlatinum)')
@@ -225,7 +200,6 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND v.HangHoiVien IN ('$(TierGold)', '$
 ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C07 Ưu đãi hạng Gold/Platinum', @hd;
 
--- C08: Dùng điểm trên hóa đơn nhiều dòng -> phân bổ theo tỷ lệ, tổng khớp từng đồng.
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD, @diem = CASE WHEN v.DiemHienCo < h.TongTien / 2000 THEN v.DiemHienCo ELSE CAST(h.TongTien / 2000 AS INT) END
 FROM dbo.HOA_DON AS h JOIN dbo.HOI_VIEN AS v ON v.MaHV = h.MaHV
@@ -234,17 +208,14 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND v.DiemHienCo >= 7
   AND NOT EXISTS (SELECT 1 FROM dbo.CHI_TIET_HOA_DON d JOIN dbo.TON_KHO t ON t.MaSP = d.MaSP AND t.MaCN = h.MaCN
                   WHERE d.MaHD = h.MaHD AND t.SoLuongTon < d.SoLuong)
 ORDER BY h.MaHD;
--- Bớt 1 điểm để số tiền giảm lẻ, thường tạo phần dư khi phân bổ.
 IF @diem >= 2 SET @diem = @diem - 1;
 EXEC #ChayThanhToan N'C08 Dùng điểm, phân bổ nhiều dòng', @hd, @diem;
 
--- C09: Dùng điểm vượt số dư -> 51006.
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD, @diem = v.DiemHienCo + 1 FROM dbo.HOA_DON AS h JOIN dbo.HOI_VIEN AS v ON v.MaHV = h.MaHV
 WHERE h.TrangThai = N'$(InvoicePending)' ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C09 Dùng điểm vượt số dư', @hd, @diem, 51006;
 
--- C10: Dùng điểm vượt 50% tổng tiền -> 51007.
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD, @diem = CAST(h.TongTien / 2000 AS INT) + 1
 FROM dbo.HOA_DON AS h JOIN dbo.HOI_VIEN AS v ON v.MaHV = h.MaHV
@@ -252,7 +223,6 @@ WHERE h.TrangThai = N'$(InvoicePending)' AND v.DiemHienCo > h.TongTien / 2000 + 
 ORDER BY h.MaHD;
 EXEC #ChayThanhToan N'C10 Dùng điểm vượt 50% tổng tiền', @hd, @diem, 51007;
 
--- C11: Thiếu tồn -> 51008, mọi thay đổi bị hoàn lại (kể cả GiamGiaDong đã chốt).
 SET @hd = NULL;
 SELECT TOP (1) @hd = h.MaHD, @MaCN = h.MaCN FROM dbo.HOA_DON AS h
 WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
@@ -261,27 +231,23 @@ ORDER BY h.MaHD;
 IF @hd IS NOT NULL
 BEGIN
     SELECT @tonCu = SoLuongTon FROM dbo.TON_KHO WHERE MaCN = @MaCN AND MaSP = 'SP00005';
-    UPDATE dbo.TON_KHO SET SoLuongTon = 1 WHERE MaCN = @MaCN AND MaSP = 'SP00005';  -- hóa đơn cần 2
+    UPDATE dbo.TON_KHO SET SoLuongTon = 1 WHERE MaCN = @MaCN AND MaSP = 'SP00005';
     EXEC #ChayThanhToan N'C11 Thiếu tồn SP00005 -> rollback', @hd, 0, 51008;
     UPDATE dbo.TON_KHO SET SoLuongTon = @tonCu WHERE MaCN = @MaCN AND MaSP = 'SP00005';
 END
 ELSE EXEC #ChayThanhToan N'C11 Thiếu tồn SP00005 -> rollback', NULL;
 
--- C12: Hóa đơn đã hủy -> 51002.
 SET @hd = NULL;
 SELECT TOP (1) @hd = MaHD FROM dbo.HOA_DON WHERE TrangThai = N'$(Canceled)' ORDER BY MaHD;
 EXEC #ChayThanhToan N'C12 Hóa đơn đã hủy', @hd, 0, 51002;
 
--- C13: Hóa đơn không tồn tại -> 51001.
 EXEC #ChayThanhToan N'C13 Hóa đơn không tồn tại', 'HD99999999', 0, 51001;
 
--- C14: Hình thức thanh toán sai -> 51004.
 SET @hd = NULL;
 SELECT TOP (1) @hd = MaHD FROM dbo.HOA_DON WHERE TrangThai = N'$(InvoicePending)' ORDER BY MaHD;
 EXEC #ChayThanhToan N'C14 Hình thức thanh toán không hợp lệ', @hd, 0, 51004, N'Bitcoin';
 GO
 
--- C15: Thanh toán hàng loạt mọi hóa đơn chờ còn lại (bỏ qua ca thiếu tồn), rồi đối soát toàn DB.
 DECLARE @hd CHAR(10), @ok INT = 0, @thieuTon INT = 0, @khac INT = 0, @msg NVARCHAR(4000) = N'';
 DECLARE c CURSOR LOCAL FAST_FORWARD FOR
     SELECT MaHD FROM dbo.HOA_DON WHERE TrangThai = N'$(InvoicePending)' ORDER BY MaHD;
@@ -306,7 +272,6 @@ VALUES (N'C15a Thanh toán hàng loạt hóa đơn chờ', CASE WHEN @khac = 0 T
         CONCAT(N'Thành công ', @ok, N', thiếu tồn ', @thieuTon, N', lỗi khác ', @khac, N'. ', @msg));
 GO
 
--- C15b: Đối soát toàn DB (cùng logic verify.sql 50101, 50102 (điểm), 50103, 50104, 50105, 50107/50113).
 DECLARE @loi NVARCHAR(1000) = N'';
 IF EXISTS (
     SELECT 1 FROM dbo.HOA_DON AS h
@@ -331,7 +296,6 @@ IF EXISTS (
                GROUP BY MaHV, CONVERT(date, NgayThanhToan)) AS a ON a.MaHV = t.MaHV AND a.Ngay = t.Ngay
     WHERE COALESCE(t.TongChiTieuHopLe, 0) <> COALESCE(a.ChiTieu, 0))
     SET @loi += N'50104 chi tiêu ngày; ';
--- Cache 12 tháng: cửa sổ đến hết 12/12/2026 (AsOf = 13/12).
 IF EXISTS (
     SELECT 1 FROM dbo.HOI_VIEN AS h
     LEFT JOIN (SELECT MaHV, SUM(TongChiTieuHopLe) AS ChiTieu FROM dbo.TH_CHI_TIEU_NGAY
