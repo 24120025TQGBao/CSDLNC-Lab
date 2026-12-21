@@ -99,8 +99,9 @@ Mỗi lựa chọn thiết kế dưới đây cần trình bày rõ: **vì sao c
 ## 5. Checklist cho buổi họp Thứ 3 (Chốt Index & Bắt đầu Mốc 2)
 
 1. **Thống nhất tích hợp SP Mốc 1 lên `master`:**
-   - Gộp 4 file SP hiện nằm rải rác trên các nhánh (`FL-01`, `FL-02`, `FL-03`, `FL-05/06/07`) và bổ sung nốt `FL-04` (KB8) + `FL-12` (KB9).
-   - Thống nhất dải mã lỗi (hiện `FL-01` và `FL-03` đang trùng dải `51001–51022`) và quy ước `SEQUENCE`.
+   - **Tách file SP theo 4 phân hệ:** `db/02_procs_checkin.sql` (FL-01), `db/02_procs_pt_qlns.sql` (FL-02 + KB4), `db/02_procs_banle.sql` (FL-03 + bổ sung FL-04 KB8 & FL-12 KB9), và `db/proc_FL-05-06-07.sql` (FL-05/06/07); khi gộp có thể dùng một file tổng `db/02_procs.sql` gồm các dòng `:r` gọi 4 file phân hệ.
+   - **Dải mã lỗi đã tách (không còn trùng):** `501xx` (`data-gen/verify.sql`), `505xx–507xx` (Chi nhánh & Báo cáo), `510xx` (Bán lẻ & Hóa đơn), `520xx` (Lịch PT & Nhân sự), `530xx` (Hội viên & Check-in — FL-01 đã cập nhật).
+   - **Lưu ý quy ước `SEQUENCE` khi nạp seed & reset demo:** FL-01 (`SEQ_CHECK_IN`) và FL-02 (`SEQ_LICH_HEN_PT`) khởi tạo `START WITH 90000000` (cao hơn hẳn dữ liệu seed ~6.4M dòng nên chạy được ngay), trong khi FL-03 (`seq_MaGD`, `seq_MaGoiDaMua`) khởi tạo `START WITH 1` và yêu cầu chạy `EXEC dbo.usp_DongBoMaBanLe;` sau mỗi lần nạp `load.sql` để tránh lỗi trùng khóa chính (PK violation). Họp chốt: hoặc gọi tự động `usp_DongBoMaBanLe` trong `docker/init-db.sh` / kịch bản reset, hoặc thống nhất tất cả `SEQUENCE` bắt đầu từ `90,000,000`.
 2. **Chốt danh sách Index `I1`–`I10` trong `db/04_indexes.sql`:**
    - Xác nhận giữ `I2` (`GOI_DA_MUA(MaHD)` covering) hay chỉ dùng `UQ_GOI_DA_MUA_DongNguon` (đo thực tế chênh lệch Key Lookup trong KB1).
    - Xác nhận phương án `I7` (`CHECK_IN(MaGoiDaMua)`) cho KB8 và đo write penalty trên KB1.
