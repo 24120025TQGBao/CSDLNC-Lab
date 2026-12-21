@@ -24,8 +24,12 @@
 --     - 52001–52029: KB3.1 (Đặt lịch hẹn PT)
 --     - 52030–52049: KB3.2 (Chuyển trạng thái lịch hẹn PT)
 --     - 52050–52069: KB3.3* (Chuyển giao lịch hẹn PT)
---     - 52070–52079: KB4.1 & KB4.3* (Hoa hồng & Đối soát)
+--     - 52070–52074: KB4.1 (Hoa hồng & thu nhập tháng PT)
+--     - 52075–52079: KB4.3* (Đối soát lịch sử công tác & chi nhánh buổi tập PT)
 --     - 52080–52099: KB4.2 (Điều chuyển nhân sự)
+--   * Các tham số thời điểm tùy chọn (@ThoiDiemDat, @ThoiDiemThucHien, @ThoiDiemChuyen)
+--     chỉ dùng khi kiểm thử/fixture trên mốc snapshot cố định (FL-09, FL-10, FL-14);
+--     khi vận hành thực tế để NULL để thủ tục tự chốt SYSDATETIME() theo quy ước @Now*.
 -- ============================================================================
 
 SET ANSI_NULLS ON;
@@ -358,7 +362,7 @@ BEGIN
     IF @MaLHChuan IS NULL
         THROW 52030, N'Mã lịch hẹn không được để trống.', 1;
 
-    IF @TrangThaiDich NOT IN (N'$(PtCompleted)', N'$(PtCanceled)')
+    IF @TrangThaiDich IS NULL OR @TrangThaiDich NOT IN (N'$(PtCompleted)', N'$(PtCanceled)')
         THROW 52031, N'Trạng thái đích chỉ chấp nhận Đã hoàn thành hoặc Hủy.', 1;
 
     IF @TrangThaiDich = N'$(PtCanceled)'
@@ -690,8 +694,9 @@ GO
    KB4.2: Điều chuyển nhân sự giữa các chi nhánh
    Thứ tự khóa (docs/demo-contract.md): NHAN_VIEN -> (LICH_HEN_PT / LICH_SU_CONG_TAC / CHI_NHANH)
    Quy tắc áp dụng: BR 62, 63, 64, 65
-     - Mặc định @ThoiDiemChuyen = SYSDATETIME() (quy ước GĐ2: @MocChuyen = @Now*).
-       Cho phép truyền @ThoiDiemChuyen để chạy fixture kiểm thử tái lập (FL-14).
+     - Quy ước vận hành GĐ2 (@Now*): ứng dụng/API để @ThoiDiemChuyen = NULL để thủ tục
+       luôn chốt thời điểm hiện tại SYSDATETIME() (tránh lùi quá khứ hoặc đặt tương lai).
+       Tham số @ThoiDiemChuyen chỉ dùng riêng cho fixture/kiểm thử tái lập trên snapshot (FL-14).
      - Nếu là HLV: chặn nếu còn lịch Đã đặt tại chi nhánh cũ có NgayGioTap >= @MocChuyen.
      - Kiểm tra chống chồng khoảng [TuLuc, DenLuc) với các đợt đã đóng (BR 63).
      - Đóng đợt cũ (DenLuc = @MocChuyen), mở đợt mới (TuLuc = @MocChuyen, DenLuc = NULL),
@@ -857,9 +862,9 @@ BEGIN
     DECLARE @MaPTChuan CHAR(7) = NULLIF(LTRIM(RTRIM(@MaPT)), '');
 
     IF @Nam IS NULL OR @Nam < 2000 OR @Nam > 2100
-        THROW 52070, N'Năm đối soát không hợp lệ.', 1;
+        THROW 52075, N'Năm đối soát không hợp lệ.', 1;
     IF @Thang IS NULL OR @Thang < 1 OR @Thang > 12
-        THROW 52071, N'Tháng đối soát phải nằm trong khoảng từ 1 đến 12.', 1;
+        THROW 52076, N'Tháng đối soát phải nằm trong khoảng từ 1 đến 12.', 1;
 
     DECLARE @DauThang    DATETIME2(0) = DATETIME2FROMPARTS(@Nam, @Thang, 1, 0, 0, 0, 0, 0);
     DECLARE @DauThangSau DATETIME2(0) = DATEADD(MONTH, 1, @DauThang);
