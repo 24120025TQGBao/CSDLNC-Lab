@@ -1,5 +1,6 @@
 :r db/constants.sql
--- Stored procedures for FitLife Hub.
+-- Stored procedures for FitLife Hub — Member & Check-in subsystem (HV-TVP / FL-01).
+-- Error code range: 53001–53099 (avoids collision with FL-03 billing 51001–51099).
 -- Run with sqlcmd -b -I -f 65001 from the repository root after db/01_schema.sql.
 SET ANSI_NULLS ON;
 SET ANSI_PADDING ON;
@@ -67,9 +68,9 @@ BEGIN
         WHERE MaHV = @MaHV;
 
         IF @MemberStatus IS NULL
-            THROW 51001, N'Hội viên không tồn tại.', 1;
+            THROW 53001, N'Hội viên không tồn tại.', 1;
         IF @MemberStatus <> N'$(Active)'
-            THROW 51002, N'Hồ sơ hội viên không ở trạng thái đang hoạt động.', 1;
+            THROW 53002, N'Hồ sơ hội viên không ở trạng thái đang hoạt động.', 1;
 
         -- 2. Validate branch, opening hours, and gate device under RCSI.
         SELECT @MaDV = c.MaDV,
@@ -81,13 +82,13 @@ BEGIN
         WHERE c.MaCN = @MaCN AND c.MaThietBi = @MaThietBi;
 
         IF @MaDV IS NULL
-            THROW 51003, N'Thiết bị cổng quét không hợp lệ tại chi nhánh.', 1;
+            THROW 53003, N'Thiết bị cổng quét không hợp lệ tại chi nhánh.', 1;
         IF @MaDV = '$(ServicePt)'
-            THROW 51004, N'Cổng quét không hỗ trợ dịch vụ PT 1-1.', 1;
+            THROW 53004, N'Cổng quét không hỗ trợ dịch vụ PT 1-1.', 1;
         IF @BranchStatus <> N'$(Active)'
-            THROW 51005, N'Chi nhánh không ở trạng thái đang hoạt động.', 1;
+            THROW 53005, N'Chi nhánh không ở trạng thái đang hoạt động.', 1;
         IF @NowTime < @GioMoCua OR @NowTime >= @GioDongCua
-            THROW 51006, N'Ngoài giờ hoạt động của chi nhánh.', 1;
+            THROW 53006, N'Ngoài giờ hoạt động của chi nhánh.', 1;
 
         -- 3. Reject if the member already has an open visit anywhere in the chain (UX_CHECK_IN_LuotMo seek).
         IF EXISTS (
@@ -95,7 +96,7 @@ BEGIN
             FROM dbo.CHECK_IN
             WHERE MaHV = @MaHV AND ThoiGianRa IS NULL
         )
-            THROW 51007, N'Hội viên đang có một lượt check-in chưa đóng.', 1;
+            THROW 53007, N'Hội viên đang có một lượt check-in chưa đóng.', 1;
 
         -- 4. Find best eligible package under RCSI (BR 85: unlimited before single-use Spa, nearest expiry first).
         SELECT TOP (1)
@@ -130,7 +131,7 @@ BEGIN
             g.MaGoiDaMua ASC;
 
         IF @MaGoiDaMua IS NULL
-            THROW 51008, N'Hội viên không có gói dịch vụ hợp lệ để vào cổng.', 1;
+            THROW 53008, N'Hội viên không có gói dịch vụ hợp lệ để vào cổng.', 1;
 
         -- 5. Lock GOI_DA_MUA by PK and re-validate all eligibility conditions (guards against concurrent KB8 cancel).
         SELECT @ThoiHanThang = d.ThoiHanThang,
@@ -165,7 +166,7 @@ BEGIN
               );
 
         IF @PkgStatus IS NULL
-            THROW 51009, N'Gói dịch vụ không còn hợp lệ sau khi khóa.', 1;
+            THROW 53009, N'Gói dịch vụ không còn hợp lệ sau khi khóa.', 1;
 
         IF @CatalogSoBuoi IS NOT NULL
             SET @DeductSession = 1;
@@ -183,7 +184,7 @@ BEGIN
               AND (@DeductSession = 0 OR SoBuoiConLai > 0);
 
             IF @@ROWCOUNT <> 1
-                THROW 51010, N'Không thể kích hoạt hoặc trừ lượt gói dịch vụ.', 1;
+                THROW 53010, N'Không thể kích hoạt hoặc trừ lượt gói dịch vụ.', 1;
         END;
 
         -- 7. Record check-in (UX_CHECK_IN_LuotMo enforces at most one open visit chain-wide).
@@ -283,10 +284,10 @@ BEGIN
         END;
 
         IF @TargetCheckIn IS NULL OR @ThoiGianVao IS NULL
-            THROW 51020, N'Không tìm thấy lượt check-in đang mở để đóng.', 1;
+            THROW 53020, N'Không tìm thấy lượt check-in đang mở để đóng.', 1;
 
         IF @OutTime < @ThoiGianVao
-            THROW 51021, N'Thời gian ra không được sớm hơn thời gian vào.', 1;
+            THROW 53021, N'Thời gian ra không được sớm hơn thời gian vào.', 1;
 
         UPDATE dbo.CHECK_IN
         SET ThoiGianRa = @OutTime
@@ -296,7 +297,7 @@ BEGIN
           AND ThoiGianVao <= @OutTime;
 
         IF @@ROWCOUNT <> 1
-            THROW 51022, N'Lượt check-in đã được đóng trước đó hoặc không hợp lệ.', 1;
+            THROW 53022, N'Lượt check-in đã được đóng trước đó hoặc không hợp lệ.', 1;
 
         COMMIT TRANSACTION;
 
