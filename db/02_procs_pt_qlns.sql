@@ -624,10 +624,10 @@ BEGIN
     DECLARE @DauThangSau DATETIME2(0) = DATEADD(MONTH, 1, @DauThang);
 
     CREATE TABLE #HoaHongCN (
-        MaPT      CHAR(7)        NOT NULL,
-        MaCN      CHAR(4)        NOT NULL,
-        SoBuoiCN  INT            NOT NULL,
-        HoaHongCN DECIMAL(19, 2) NOT NULL,
+        MaPT      CHAR(7) COLLATE DATABASE_DEFAULT NOT NULL,
+        MaCN      CHAR(4) COLLATE DATABASE_DEFAULT NOT NULL,
+        SoBuoiCN  INT                              NOT NULL,
+        HoaHongCN DECIMAL(19, 2)                   NOT NULL,
         PRIMARY KEY CLUSTERED (MaPT, MaCN)
     );
 
