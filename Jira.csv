@@ -1,0 +1,134 @@
+﻿Summary,Issue key,Issue id,Issue Type,Status,Project key,Project name,Project type,Project lead,Project lead id,Project description,Priority,Resolution,Assignee,Assignee Id,Reporter,Reporter Id,Creator,Creator Id,Created,Updated,Last Viewed,Resolved,Due date,Votes,Labels,Description,Environment,Watchers,Watchers,Watchers Id,Watchers Id,Original estimate,Remaining Estimate,Time Spent,Work Ratio,Σ Original Estimate,Σ Remaining Estimate,Σ Time Spent,Security Level,Custom field (Development),Custom field (Issue color),Custom field (Rank),Custom field (Start date),Custom field (Story point estimate),Custom field (Team),Custom field (Vulnerability),Comment,Status category,Status category changed
+[FL-07] Implement branch create and service removal guards (CN-TVP5–6),KAN-54,10197,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,Medium,,Nguyễn Khánh Đăng,712020:dc4e4bda-2ca2-4b20-b092-6ae912f4c5d8,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,reporting,"Planned owner — Branch and reporting owner
+
+Apply the branch and service administration rules from the revised query specs.
+
+Acceptance criteria
+- Branch creation supplies SDT and saves the initial services in the same transaction.
+- A service referenced by CONG_QUET cannot be removed, and the existing gate and history remain accessible.
+- An unreferenced service can be removed successfully.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tc:,,,,,,In Progress,17/Dec/26 7:02 PM
+"[FL-11] Verify payment, next-day cancellation and KB6 together",KAN-58,10201,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Nguyễn Khánh Đăng,712020:dc4e4bda-2ca2-4b20-b092-6ae912f4c5d8,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,reporting,"Planned owner — Branch and reporting owner with Dung
+Depends on — FL-03; FL-04; FL-06
+
+Run the full payment-to-report demo on a fixture whose payment and cancellation fall on different dates.
+
+Acceptance criteria
+- The payment day retains its positive amount and invoice count, and the cancellation day shows the matching negative posting.
+- The report and source query agree before and after repairing a deliberately incorrect daily summary.
+- Capture actual plans, logical reads, CPU time and elapsed time for both report paths on the benchmark window.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000te:,,,,,,In Progress,17/Dec/26 7:02 PM
+[FL-06] Implement daily revenue report and reconciliation (KB6),KAN-53,10196,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Nguyễn Khánh Đăng,712020:dc4e4bda-2ca2-4b20-b092-6ae912f4c5d8,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,reporting,"Planned owner — Branch and reporting owner
+
+Implement the summary report, signed source query and protected repair for one branch and date.
+
+Acceptance criteria
+- The source query posts once per invoice on payment and reverses once on paid cancellation using SP and GOI lines.
+- The repair restores a negative cancellation-only day, preserves the prior payment-day total and handles a missing summary row.
+- An invoice canceled before payment contributes zero, and rerunning the repair yields the same totals.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000th:,,,,,,In Progress,17/Dec/26 7:02 PM
+[FL-01] Implement gate check-in and checkout procedures (KB1–KB2),KAN-48,10191,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:01 PM,17/Dec/26 7:03 PM,,,0,check-in,"Planned owner — Bảo
+
+Implement the check-in flow, open-visit lookup and checkout in db/02_procs.sql. Follow the lock order and package-scope rules in docs/demo-contract.md.
+
+Acceptance criteria
+- A valid scan creates one visit and applies any package activation or Spa deduction atomically.
+- A simultaneous scan at two branches leaves at most one open visit and consumes at most one Spa session.
+- Checkout closes the selected visit once, including when it opened on the previous day.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tq:,,,,,,In Progress,17/Dec/26 7:01 PM
+[FL-05] Implement hourly occupancy report (KB5),KAN-52,10195,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Nguyễn Khánh Đăng,712020:dc4e4bda-2ca2-4b20-b092-6ae912f4c5d8,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,reporting,"Planned owner — Branch and reporting owner
+
+Implement the branch occupancy report using distinct members present at the top of each hour.
+
+Acceptance criteria
+- Visits arriving exactly at the hour count. Visits departing exactly at the hour are excluded.
+- A visit that began on a prior day still counts when it remains open.
+- The report returns the branch capacity and occupancy percentage for each reporting hour.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tq:1,,,,,,In Progress,17/Dec/26 7:02 PM
+[FL-03] Implement atomic invoice payment (KB7),KAN-50,10193,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Nguyễn Hoàng Như Dung,712020:7d552727-526e-4d60-b47d-0e566f11a446,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,billing,"Planned owner — Dung
+
+Implement payment with the shared lock order, legal status and point codes, protected summary upserts and the agreed MaCNApDung rule.
+
+Acceptance criteria
+- Stock, packages, point entries, daily spending, revenue and invoice status commit together.
+- Concurrent retries against the same invoice produce one payment and one set of postings.
+- Insufficient stock rolls back every change.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tq:2,,,,,,In Progress,17/Dec/26 7:02 PM
+[FL-04] Implement paid-invoice cancellation (KB8),KAN-51,10194,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Nguyễn Hoàng Như Dung,712020:7d552727-526e-4d60-b47d-0e566f11a446,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,billing,"Planned owner — Dung
+Depends on — FL-03
+
+Implement the seven-day cancellation rule, package-use checks and atomic reversal under the shared lock order.
+
+Acceptance criteria
+- A used package blocks cancellation. Eligible unused packages and booked appointments are canceled with their schema-specific statuses.
+- Stock, points, sessions, spending and invoice status remain consistent after success or rollback.
+- Revenue reverses on the cancellation date. Eligible member spending is corrected on the original payment date.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tq:4,,,,,,In Progress,17/Dec/26 7:02 PM
+[FL-02] Implement PT booking and status transitions (KB3.1–KB3.2),KAN-49,10192,Task,In Review,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Do Quynh Anh Thu,712020:ac9bcb87-e031-44ff-9e4d-e2bb7b863394,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,21/Dec/26 5:32 PM,,,,0,pt-hr,"Planned owner — Thư
+
+Implement PT booking, completion and cancellation. Use both filtered unique indexes and acquire the package lock before the appointment lock for status transitions.
+
+Acceptance criteria
+- Booking verifies trainer assignment, package scope, remaining sessions and slot time.
+- Only a booked appointment can complete or cancel, and a repeated request cannot refund twice.
+- Member cancellations at exactly two hours refund one session. At 1h59m59s they do not.",,Bao Thieu,Do Quynh Anh Thu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,712020:ac9bcb87-e031-44ff-9e4d-e2bb7b863394,,,,,,,,,{},,0|i000tq:9,,,,,"21/Dec/26 5:32 PM;712020:ac9bcb87-e031-44ff-9e4d-e2bb7b863394;Đã hoàn thành ở pull request [FL-02] Add PT booking, status transition, commission, and staff transfer stored procedures (KB3 & KB4) #2.
+
+Link PR: [[FL-02] Add PT booking, status transition, commission, and staff transfer stored procedures (KB3 & KB4) by matchalatte71 · Pull Request #2 · 24120025TQGBao/CSDLNC-Lab|https://github.com/24120025TQGBao/CSDLNC-Lab/pull/2]
+
+Nhờ [~accountid:712020:9dda0db3-ffcd-48d9-805c-c7546a305283] review",In Progress,17/Dec/26 7:01 PM
+[FL-12] Implement and measure nightly tier review (KB9),KAN-59,10202,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,Medium,,Nguyễn Hoàng Như Dung,712020:7d552727-526e-4d60-b47d-0e566f11a446,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:02 PM,,,,0,billing,"Planned owner — Dung
+Depends on — FL-03; FL-04
+
+Implement the daily eligible-spend calculation and compare it with recomputation from invoice history.
+
+Acceptance criteria
+- The daily and invoice-source calculations agree on the same 12-month window.
+- A tier is corrected when spend ages out and when the stored tier is stale but the stored spend is already correct.
+- Record plans, logical reads and elapsed time for both paths and document when the job runs.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tq:d,,,,,,In Progress,17/Dec/26 7:02 PM
+[FL-10] Race PT status changes against invoice cancellation,KAN-57,10200,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Do Quynh Anh Thu,712020:ac9bcb87-e031-44ff-9e4d-e2bb7b863394,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:01 PM,,,,0,pt-hr,"Planned owner — Thư with Dung
+Depends on — FL-02; FL-04
+
+Run KB3.2 and KB8 in separate SQL Server sessions against the same invoice package.
+
+Acceptance criteria
+- Exercise both lock acquisition orders by controlling which transaction starts first.
+- A completed appointment blocks invoice cancellation. A canceled invoice prevents a later session refund on the canceled package.
+- Record deadlocks, final statuses and session balances, then run reconciliation.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tq:i,,,,,,In Progress,17/Dec/26 7:01 PM
+[FL-09] Prove both PT overbooking protections under concurrency,KAN-56,10199,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Do Quynh Anh Thu,712020:ac9bcb87-e031-44ff-9e4d-e2bb7b863394,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:01 PM,,,,0,pt-hr,"Planned owner — Thư
+Depends on — FL-02
+
+Create and run two-session tests for the filtered unique indexes on trainer/slot and member/slot.
+
+Acceptance criteria
+- Exactly one booking succeeds when two members compete for the same trainer and time.
+- Exactly one booking succeeds when one member uses two packages to book two trainers at the same time.
+- The losing attempt leaves the package balance unchanged, and a canceled slot can be booked again.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tr:,,,,,,In Progress,17/Dec/26 7:01 PM
+[FL-08] Cover member and visit edge cases with resettable fixtures,KAN-55,10198,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:01 PM,17/Dec/26 7:04 PM,,,0,check-in,"Planned owner — Bảo
+Depends on — FL-01
+
+Create resettable SQL fixtures for a cross-branch duplicate scan, an overnight open visit and package eligibility.
+
+Acceptance criteria
+- Keep fixtures out of the shared benchmark dataset.
+- A second member can check in concurrently without creating duplicate open visits for the first member.
+- Run the cases twice from reset and record the expected result for each.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000ts:,,,,,,In Progress,17/Dec/26 7:01 PM
+[FL-14] Prepare PT and HR demo fixtures,KAN-61,10204,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,Medium,,Do Quynh Anh Thu,712020:ac9bcb87-e031-44ff-9e4d-e2bb7b863394,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:01 PM,,,,0,pt-hr,"Planned owner — Thư
+Depends on — FL-09; FL-10
+
+Prepare resettable PT fixtures showing overbooking rejection, cancellation boundaries and a trainer transfer.
+
+Acceptance criteria
+- Each fixture identifies the starting rows, the exact steps and the expected results.
+- A trainer transfer keeps branch assignment and commission history consistent at the effective time.
+- A second run after reset produces the same outcomes.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tt:,,,,,,In Progress,17/Dec/26 7:01 PM
+[FL-13] Benchmark CHECK_IN partitioning and member lookup paths,KAN-60,10203,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,Medium,,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:00 PM,,,,0,check-in,"Planned owner — Bảo
+Depends on — FL-01; FL-05
+
+Compare the same benchmark CSVs on unpartitioned and partitioned CHECK_IN. Control for the branch/date covering index.
+
+Acceptance criteria
+- Show actual partition counts and logical reads for a branch/date query, including a month boundary.
+- Show that KB1/KB2 seek the global open-visit index by member and have no date-based partition elimination.
+- Keep the clustered key and the global PK and filtered open-visit uniqueness consistent across configurations.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000tu:,,,,,,In Progress,17/Dec/26 7:00 PM
+[FL-15] Run integrated database acceptance and document reset steps,KAN-62,10205,Task,To Do,KAN,CSDLNC,software,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,High,,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,Bao Thieu,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,17/Dec/26 6:59 PM,17/Dec/26 7:00 PM,,,,0,check-in,"Planned owner — Bảo with all four members
+Depends on — FL-08; FL-10; FL-11; FL-12; FL-13; FL-14
+
+Bring the four modules together on a fresh SQL Server database and prepare the shared demo sequence.
+
+Acceptance criteria
+- Run setup, load the common benchmark with constraints enabled and complete the applicable reconciliation checks.
+- Record database version, seed, snapshot, row totals and the commands to repeat or reset the demo.
+- Confirm the procedure race tests and reconciliation before starting demo UI work.",,Bao Thieu,,712020:9dda0db3-ffcd-48d9-805c-c7546a305283,,,,,,,,,,{},,0|i000u0:,,,,,,In Progress,17/Dec/26 7:00 PM
