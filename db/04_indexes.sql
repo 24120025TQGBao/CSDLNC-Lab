@@ -1,7 +1,8 @@
 :r db/constants.sql
 -- ============================================================================
--- FitLife Hub — Performance Indexes (Tuned Configuration)
--- Draft for Mốc 2 review & benchmark (docs/index-design.md)
+-- FitLife Hub — Core Performance Indexes (Tuned Configuration)
+-- Final lean set (4 high-ROI indexes) — see docs/index-design.md for full
+-- rationale and rejected candidates (write penalty & partition tradeoffs).
 --
 -- Usage (run with sqlcmd from repository root AFTER db/01_schema.sql and,
 -- for the partitioned DB, AFTER db/05_partition.sql):
@@ -9,11 +10,10 @@
 --   sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHubPartitioned -i db/04_indexes.sql
 --
 -- Notes:
---   * Business-rule filtered unique indexes already exist in db/01_schema.sql
---     and are kept identical across Baseline and Tuned configurations.
+--   * 5 business-rule filtered unique indexes already exist in db/01_schema.sql
+--     and stay identical across Baseline and Tuned configurations.
 --   * On FitLifeHubPartitioned (where ps_CheckIn_Thang exists),
---     IX_CHECK_IN_MaCN_ThoiGianVao is created ALIGNED on ps_CheckIn_Thang(ThoiGianVao),
---     while IX_CHECK_IN_MaGoiDaMua stays NON-ALIGNED on [PRIMARY].
+--     IX_CHECK_IN_MaCN_ThoiGianVao is created ALIGNED on ps_CheckIn_Thang(ThoiGianVao).
 -- ============================================================================
 SET XACT_ABORT ON;
 SET ANSI_NULLS ON;
@@ -26,8 +26,10 @@ SET NUMERIC_ROUNDABORT OFF;
 GO
 
 /* ----------------------------------------------------------------------------
-   I1. HOA_DON — Member invoice lookup (KB1 gate check-in, KB9 source, history)
-   Non-filtered so parameterized predicates (WHERE MaHV = @MaHV) always seek.
+   I1. HOA_DON — Member invoice lookup (KB1 gate check-in < 50 ms)
+   No INCLUDE columns needed: MaHD is already in the leaf as the clustered key,
+   so KB1's join to GOI_DA_MUA is 100% covered. Non-filtered so parameterized
+   WHERE h.MaHV = @MaHV always seeks.
    ---------------------------------------------------------------------------- */
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
@@ -35,30 +37,15 @@ IF NOT EXISTS (
 )
 BEGIN
     CREATE NONCLUSTERED INDEX IX_HOA_DON_MaHV_TrangThai
-        ON dbo.HOA_DON (MaHV, TrangThai)
-        INCLUDE (NgayThanhToan, NgayHuy, TongTien, GiamGia);
+        ON dbo.HOA_DON (MaHV, TrangThai);
 END;
 GO
 
 /* ----------------------------------------------------------------------------
-   I2. GOI_DA_MUA — Covering lookup by invoice (KB1 package selection, KB8)
-   Eliminates Key Lookups from UQ_GOI_DA_MUA_DongNguon (MaHD, MaDong).
-   ---------------------------------------------------------------------------- */
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.GOI_DA_MUA') AND name = N'IX_GOI_DA_MUA_MaHD_Cover'
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_GOI_DA_MUA_MaHD_Cover
-        ON dbo.GOI_DA_MUA (MaHD)
-        INCLUDE (MaGoi, MaCNApDung, TrangThai, NgayKichHoat, NgayHetHan, SoBuoiConLai);
-END;
-GO
-
-/* ----------------------------------------------------------------------------
-   I3. CHECK_IN — Branch + arrival time covering index (KB5 hourly occupancy, FL-13)
+   I2. CHECK_IN — Branch + arrival time covering index (KB5 hourly occupancy, FL-13)
    Aligned on ps_CheckIn_Thang(ThoiGianVao) when partitioning is present;
-   otherwise created on [PRIMARY].
+   otherwise created on [PRIMARY]. ThoiGianRa is in INCLUDE (not key) so
+   check-out updates stay in-place on the leaf page without B-tree movement.
    ---------------------------------------------------------------------------- */
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
@@ -83,37 +70,7 @@ END;
 GO
 
 /* ----------------------------------------------------------------------------
-   I4. HOA_DON — Payment date + branch (KB6 source +1 branch & reconciliation)
-   ---------------------------------------------------------------------------- */
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.HOA_DON') AND name = N'IX_HOA_DON_NgayThanhToan_MaCN'
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_HOA_DON_NgayThanhToan_MaCN
-        ON dbo.HOA_DON (NgayThanhToan, MaCN)
-        INCLUDE (MaHV, TongTien, GiamGia, TrangThai);
-END;
-GO
-
-/* ----------------------------------------------------------------------------
-   I5. HOA_DON — Paid-then-canceled date + branch (KB6 source -1 branch)
-   Filtered index: tiny footprint and near-zero write penalty on normal KB7.
-   Matches explicit predicate: NgayThanhToan IS NOT NULL AND NgayHuy >= ...
-   ---------------------------------------------------------------------------- */
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.HOA_DON') AND name = N'IX_HOA_DON_NgayHuy_MaCN'
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_HOA_DON_NgayHuy_MaCN
-        ON dbo.HOA_DON (NgayHuy, MaCN)
-        WHERE NgayHuy IS NOT NULL AND NgayThanhToan IS NOT NULL;
-END;
-GO
-
-/* ----------------------------------------------------------------------------
-   I6. LICH_HEN_PT — Completed PT sessions by date & trainer (KB4.1, KB4.3)
+   I3. LICH_HEN_PT — Completed PT sessions by date & trainer (KB4.1, KB4.3)
    Filtered on literal N'$(PtCompleted)' to match KB4.1 / KB4.3 predicates.
    ---------------------------------------------------------------------------- */
 IF NOT EXISTS (
@@ -129,39 +86,9 @@ END;
 GO
 
 /* ----------------------------------------------------------------------------
-   I7. CHECK_IN — Package usage check for paid-invoice cancellation (KB8)
-   Prevents 6.42M-row scan on CHECK_IN when verifying if a package was used.
-   Kept global (non-aligned) on [PRIMARY] so KB8 seeks without partition scan.
-   ---------------------------------------------------------------------------- */
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.CHECK_IN') AND name = N'IX_CHECK_IN_MaGoiDaMua'
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_CHECK_IN_MaGoiDaMua
-        ON dbo.CHECK_IN (MaGoiDaMua)
-        ON [PRIMARY];
-END;
-GO
-
-/* ----------------------------------------------------------------------------
-   I8. LICH_HEN_PT — Package usage & appointment cancel lookup (KB8)
-   ---------------------------------------------------------------------------- */
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.LICH_HEN_PT') AND name = N'IX_LICH_HEN_PT_MaGoiDaMua'
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_LICH_HEN_PT_MaGoiDaMua
-        ON dbo.LICH_HEN_PT (MaGoiDaMua)
-        INCLUDE (TrangThai, NgayGioTap, MaPT);
-END;
-GO
-
-/* ----------------------------------------------------------------------------
-   I9. LICH_SU_DIEM — Invoice point ledger lookup (KB7 result & KB8 reversal)
-   Prevents 174k-row scan on LICH_SU_DIEM during every KB7 payment.
-   Non-filtered so parameterized JOIN/WHERE (d.MaHD = @MaHD) always seeks.
+   I4. LICH_SU_DIEM — Invoice point ledger lookup (KB7 result & KB8 reversal)
+   Prevents 174k-row scan on LICH_SU_DIEM at the end of every KB7 payment.
+   Non-filtered so parameterized d.MaHD = @MaHD always seeks.
    ---------------------------------------------------------------------------- */
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
@@ -174,25 +101,9 @@ BEGIN
 END;
 GO
 
-/* ----------------------------------------------------------------------------
-   I10. HOI_VIEN — Reception phone number lookup (HV-TVP1)
-   ---------------------------------------------------------------------------- */
-IF NOT EXISTS (
-    SELECT 1 FROM sys.indexes
-    WHERE object_id = OBJECT_ID(N'dbo.HOI_VIEN') AND name = N'IX_HOI_VIEN_SDT'
-)
-BEGIN
-    CREATE NONCLUSTERED INDEX IX_HOI_VIEN_SDT
-        ON dbo.HOI_VIEN (SDT)
-        INCLUDE (HoTen, TrangThai, HangHoiVien, DiemHienCo);
-END;
-GO
-
--- Refresh statistics on all indexed tables after index creation
+-- Refresh statistics on indexed tables
 UPDATE STATISTICS dbo.HOA_DON;
-UPDATE STATISTICS dbo.GOI_DA_MUA;
 UPDATE STATISTICS dbo.CHECK_IN;
 UPDATE STATISTICS dbo.LICH_HEN_PT;
 UPDATE STATISTICS dbo.LICH_SU_DIEM;
-UPDATE STATISTICS dbo.HOI_VIEN;
 GO

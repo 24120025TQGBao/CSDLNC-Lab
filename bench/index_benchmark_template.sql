@@ -3,7 +3,7 @@
 -- Run in SSMS (enable "Include Actual Execution Plan" Ctrl+M) or sqlcmd
 -- on BOTH FitLifeHub (unpartitioned) and FitLifeHubPartitioned (partitioned):
 --   1. Baseline (only db/01_schema.sql [+ db/05_partition.sql])
---   2. Tuned    (after applying db/04_indexes.sql)
+--   2. Tuned    (after applying db/04_indexes.sql — lean 4-index core I1–I4)
 --
 -- Tip for cold-cache vs warm-cache measurements:
 --   * Cold run: uncomment CHECKPOINT; DBCC DROPCLEANBUFFERS; (dev server only!)
@@ -62,9 +62,10 @@ ORDER BY p.partition_number;
 GO
 
 /* ============================================================================
-   1. KB1 — Eligible package selection for a member at gate (Target: I1 + I2)
+   1. KB1 — Eligible package selection for a member at gate (Target: I1)
+   Uses I1 IX_HOA_DON_MaHV_TrangThai + existing UQ_GOI_DA_MUA_DongNguon.
    ============================================================================ */
-PRINT N'=== [KB1] Eligible package selection for member ===';
+PRINT N'=== [KB1] Eligible package selection for member (Target: I1) ===';
 DECLARE @KB1_MaHV CHAR(10) = (SELECT TOP (1) MaHV FROM dbo.HOI_VIEN WHERE TrangThai = N'Đang hoạt động' ORDER BY MaHV);
 DECLARE @KB1_MaCN CHAR(4)  = 'CN01';
 DECLARE @KB1_MaDV VARCHAR(10) = 'GYM';
@@ -99,7 +100,7 @@ GO
    2. KB2 — Open-visit lookup by member (UX_CHECK_IN_LuotMo, FL-13)
    Verify: Seek on UX_CHECK_IN_LuotMo + 1 Key Lookup; NO date partition elimination.
    ============================================================================ */
-PRINT N'=== [KB2] Open-visit lookup by member ===';
+PRINT N'=== [KB2] Open-visit lookup by member (UX_CHECK_IN_LuotMo) ===';
 DECLARE @KB2_MaHV CHAR(10) = (SELECT TOP (1) MaHV FROM dbo.CHECK_IN WHERE ThoiGianRa IS NULL ORDER BY MaHV);
 
 SELECT MaCheckIn, MaHV, MaCN, MaGoiDaMua, MaThietBi, ThoiGianVao
@@ -109,13 +110,12 @@ WHERE MaHV = @KB2_MaHV
 GO
 
 /* ============================================================================
-   3. KB5 / FL-13 — Hourly occupancy for 1 branch on 1 day (Target: I3 + Partitioning)
-   Test both mid-month (2026-11-15) and month-boundary (2026-12-01).
+   3. KB5 / FL-13 — Hourly occupancy for 1 branch on 1 day (Target: I2 + Partitioning)
    Compare:
      (3a) General query with overnight visits (no lower bound on ThoiGianVao)
-     (3b) Bounded single-day window (demonstrates 1-partition elimination on Partitioned DB)
+     (3b) Bounded month-boundary window (demonstrates partition elimination)
    ============================================================================ */
-PRINT N'=== [KB5a] Hourly occupancy — general query (with overnight check-ins) ===';
+PRINT N'=== [KB5a] Hourly occupancy — general query (Target: I2) ===';
 DECLARE @KB5_MaCN CHAR(4) = 'CN01';
 DECLARE @KB5_MocDau  DATETIME2(0) = '2026-12-01T06:00:00';
 DECLARE @KB5_MocCuoi DATETIME2(0) = '2026-12-01T21:00:00';
@@ -127,7 +127,7 @@ WHERE ci.MaCN = @KB5_MaCN
   AND (ci.ThoiGianRa IS NULL OR ci.ThoiGianRa > @KB5_MocDau);
 GO
 
-PRINT N'=== [KB5b] Branch/date range query (month boundary, full partition elimination) ===';
+PRINT N'=== [KB5b] Branch/date range query across month boundary (Target: I2 + Partition Elimination) ===';
 DECLARE @KB5b_MaCN CHAR(4) = 'CN01';
 DECLARE @KB5b_Tu   DATETIME2(0) = '2026-11-30T00:00:00';
 DECLARE @KB5b_Den  DATETIME2(0) = '2026-12-02T00:00:00';
@@ -140,9 +140,9 @@ WHERE ci.MaCN = @KB5b_MaCN
 GO
 
 /* ============================================================================
-   4. KB4.1 — Monthly PT commission across all trainers (Target: I6)
+   4. KB4.1 — Monthly PT commission across all trainers (Target: I3)
    ============================================================================ */
-PRINT N'=== [KB4.1] Monthly PT commission (2026-11) ===';
+PRINT N'=== [KB4.1] Monthly PT commission (2026-11, Target: I3) ===';
 DECLARE @KB4_Tu  DATETIME2(0) = '2026-11-01T00:00:00';
 DECLARE @KB4_Den DATETIME2(0) = '2026-12-01T00:00:00';
 
@@ -159,7 +159,9 @@ GROUP BY lh.MaPT, lh.MaCN;
 GO
 
 /* ============================================================================
-   5. KB6 — Daily revenue: Summary table vs Signed Source query (Target: I4 + I5)
+   5. KB6 — Daily revenue: Summary table vs Signed Source query
+   Demonstrates the value of denormalized TH_DOANH_THU_NGAY without extra
+   date indexes on HOA_DON.
    ============================================================================ */
 PRINT N'=== [KB6a] Revenue from TH_DOANH_THU_NGAY (1 month, all branches) ===';
 DECLARE @KB6_Tu  DATE = '2026-11-01';
@@ -195,9 +197,11 @@ GROUP BY s.MaCN;
 GO
 
 /* ============================================================================
-   6. KB7 / KB8 — Invoice point lookup & package usage checks (Target: I7, I8, I9)
+   6. KB7 / KB8 — Point ledger lookup (Target: I4) & 7-day bounded CHECK_IN check
+   Proves KB8 does NOT need an extra non-aligned index on CHECK_IN(MaGoiDaMua)
+   when bounded by ThoiGianVao >= @NgayThanhToan (seeks CX_CHECK_IN_ThoiGianVao).
    ============================================================================ */
-PRINT N'=== [KB7/KB8] Point ledger lookup by MaHD (Target: I9) ===';
+PRINT N'=== [KB7/KB8] Point ledger lookup by MaHD (Target: I4) ===';
 DECLARE @KB7_MaHD CHAR(10) = (SELECT TOP (1) MaHD FROM dbo.LICH_SU_DIEM WHERE MaHD IS NOT NULL ORDER BY MaHD);
 
 SELECT MaHD, Loai, SoDiem
@@ -205,29 +209,16 @@ FROM dbo.LICH_SU_DIEM
 WHERE MaHD = @KB7_MaHD;
 GO
 
-PRINT N'=== [KB8] Package usage check on CHECK_IN (6.42M rows, Target: I7) ===';
-DECLARE @KB8_MaGoiDaMua CHAR(10) = (SELECT TOP (1) MaGoiDaMua FROM dbo.GOI_DA_MUA ORDER BY MaGoiDaMua);
+PRINT N'=== [KB8] 7-day bounded package usage check on CHECK_IN (No extra index needed!) ===';
+DECLARE @KB8_MaGoiDaMua CHAR(10) = (SELECT TOP (1) MaGoiDaMua FROM dbo.GOI_DA_MUA ORDER BY MaGoiDaMua DESC);
+DECLARE @KB8_NgayTT     DATETIME2(0) = '2026-12-05T00:00:00';
 
-SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.CHECK_IN WHERE MaGoiDaMua = @KB8_MaGoiDaMua) THEN 1 ELSE 0 END AS DaCheckIn;
-GO
-
-PRINT N'=== [KB8] Package appointment check on LICH_HEN_PT (160k rows, Target: I8) ===';
-DECLARE @KB8p_MaGoiDaMua CHAR(10) = (SELECT TOP (1) MaGoiDaMua FROM dbo.LICH_HEN_PT ORDER BY MaGoiDaMua);
-
-SELECT MaLichHen, TrangThai, NgayGioTap, MaPT
-FROM dbo.LICH_HEN_PT
-WHERE MaGoiDaMua = @KB8p_MaGoiDaMua;
-GO
-
-/* ============================================================================
-   7. HV-TVP1 — Member lookup by phone number (Target: I10)
-   ============================================================================ */
-PRINT N'=== [HV-TVP1] Member lookup by SDT (Target: I10) ===';
-DECLARE @HV_SDT VARCHAR(12) = (SELECT TOP (1) SDT FROM dbo.HOI_VIEN ORDER BY MaHV);
-
-SELECT MaHV, HoTen, TrangThai, HangHoiVien, DiemHienCo
-FROM dbo.HOI_VIEN
-WHERE SDT = @HV_SDT;
+SELECT CASE WHEN EXISTS (
+    SELECT 1
+    FROM dbo.CHECK_IN
+    WHERE MaGoiDaMua = @KB8_MaGoiDaMua
+      AND ThoiGianVao >= @KB8_NgayTT
+) THEN 1 ELSE 0 END AS DaCheckIn;
 GO
 
 SET STATISTICS IO OFF;
