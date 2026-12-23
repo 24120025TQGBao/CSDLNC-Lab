@@ -61,6 +61,11 @@ init_database() {
     fi
   fi
 
+  if [[ -f /workspace/db/02_procs.sql ]]; then
+    echo "Applying stored procedures (db/02_procs.sql) to [${target_db}]..."
+    run_sql -d "${target_db}" -i /workspace/db/02_procs.sql
+  fi
+
   if [[ -n "${SEED_SUBDIR}" ]]; then
     local seed_path="/seed/${SEED_SUBDIR}"
     local has_rows
@@ -68,6 +73,8 @@ init_database() {
     if [[ "${has_rows//[$'\r\n ']}" == "0" ]]; then
       echo "Bulk-loading seed data from ${seed_path} into [${target_db}]..."
       run_sql -d "${target_db}" -v SeedDir="${seed_path}" -i /workspace/data-gen/load.sql
+      echo "Syncing retail sequences (usp_DongBoMaBanLe) in [${target_db}]..."
+      run_sql -d "${target_db}" -Q "IF OBJECT_ID(N'dbo.usp_DongBoMaBanLe', N'P') IS NOT NULL EXEC dbo.usp_DongBoMaBanLe;"
       echo "Verifying seed data in [${target_db}] (AsOf=${AS_OF})..."
       run_sql -d "${target_db}" -v AsOf="${AS_OF}" -i /workspace/data-gen/verify.sql
     else
