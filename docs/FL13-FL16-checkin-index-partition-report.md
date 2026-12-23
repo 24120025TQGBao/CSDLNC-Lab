@@ -1,24 +1,37 @@
-# FL-13: Benchmark Phân vùng `CHECK_IN` & Đường truy cập Check-in (KB1, KB2, KB5)
+# FL-13 & FL-16: Review Clustered/Nonclustered Index & Benchmark Phân vùng `CHECK_IN` (KB1, KB2, KB5)
 
-- **Ticket:** `[FL-13]` — Người phụ trách: **Bảo** (phụ thuộc `FL-01`, `FL-05`)
+- **Tickets gộp chung:** `[FL-13]` & `[FL-16]` — Người phụ trách: **Bảo** (phụ thuộc `FL-01`, `FL-05`)
 - **Môi trường đo:** SQL Server 2022 Developer (`sqlserver-bc4`, `Vietnamese_100_CI_AS`, `RCSI ON`)
 - **Dữ liệu đo (nạp giống hệt nhau & pass `verify.sql` trên cả 2 DB):**
   - `HOI_VIEN`: **80.000** | `HOA_DON`: **163.872** | `CHECK_IN`: **6.423.103** | `LICH_HEN_PT`: **160.061**
-- **Script đo:** [bench/FL13_checkin_partition_benchmark.sql](../bench/FL13_checkin_partition_benchmark.sql)
-- **Actual Execution Plans (`.sqlplan`):** 6 file đối chiếu trong [bench/plans/fl13/](../bench/plans/fl13/)
+- **Tài liệu & Source đi kèm:**
+  - Script đo kiểm: [bench/FL13_checkin_partition_benchmark.sql](../bench/FL13_checkin_partition_benchmark.sql)
+  - Actual Execution Plans (`.sqlplan`): 6 file đối chiếu trong [bench/plans/fl13/](../bench/plans/fl13/)
+  - Đề xuất Index lõi & Trigger: [db/04_indexes.sql](../db/04_indexes.sql), [docs/index-design.md](index-design.md), [docs/trigger-design.md](trigger-design.md)
+  - Ma trận Truy vấn – Quan hệ: [docs/FitLife_Query_Relation_Matrix.xlsx](FitLife_Query_Relation_Matrix.xlsx) & [FitLife_Query_Relation_Matrix.drawio](diagrams/FitLife_Query_Relation_Matrix.drawio)
 
 ---
 
-## 1. Tính nhất quán cấu trúc giữa 2 DB (AC #3)
+## 1. Review Clustered Index, Nonclustered Index & Tính nhất quán giữa 2 DB (FL-16 & FL-13 AC #3)
 
+### 1.1. Clustered Index & Business-Rule Index (Đã chốt giữ nguyên)
 Khóa gom cụm, khóa chính toàn cục và chỉ mục duy nhất lượt mở được giữ **giống hệt nhau về khóa và ngữ nghĩa** trên cả `FitLifeHub` (không phân vùng) và `FitLifeHubPartitioned` (phân vùng tháng theo `ThoiGianVao`):
 
-| Chỉ mục trên `CHECK_IN` | Vai trò | Cột khóa / `INCLUDE` / `WHERE` | `FitLifeHub` | `FitLifeHubPartitioned` | Số dòng | Dung lượng |
-|---|---|---|---|---|---:|---:|
-| `CX_CHECK_IN_ThoiGianVao` | Clustered Key | `(ThoiGianVao, MaCheckIn)` *(16B cố định)* | `PRIMARY` | **`ps_CheckIn_Thang`** *(aligned)* | 6.423.103 | 470,45 / 472,30 MB |
-| `PK_CHECK_IN` | Khóa chính toàn cục | `(MaCheckIn)` | `PRIMARY` | `PRIMARY` *(non-aligned)* | 6.423.103 | 224,57 MB |
-| `UX_CHECK_IN_LuotMo` | Chặn 2 lượt mở (BR 48) | `(MaHV) WHERE ThoiGianRa IS NULL` | `PRIMARY` | `PRIMARY` *(non-aligned)* | **12** | **0,02 MB** |
-| `IX_CHECK_IN_MaCN_ThoiGianVao` | Covering Index cho KB5 *(bật ở bản Tuned)* | `(MaCN, ThoiGianVao) INCLUDE (ThoiGianRa, MaHV)` | `PRIMARY` | **`ps_CheckIn_Thang`** *(aligned)* | 6.423.103 | 262,50 / 262,59 MB |
+| Chỉ mục | Bảng | Vai trò & Lý do giữ nguyên | Cột khóa / `INCLUDE` / `WHERE` | `FitLifeHub` | `FitLifeHubPartitioned` | Số dòng | Dung lượng |
+|---|---|---|---|---|---|---:|---:|
+| `CX_CHECK_IN_ThoiGianVao` | `CHECK_IN` | **Clustered Key (Đạt):** `ThoiGianVao` tăng đơn điệu → 20k `INSERT`/ngày nối đuôi trang cuối (không page split); khóa 16B cố định tiết kiệm ~118 MB và khớp khóa phân vùng. | `(ThoiGianVao, MaCheckIn)` | `PRIMARY` | **`ps_CheckIn_Thang`** *(aligned)* | 6.423.103 | 470,45 / 472,30 MB |
+| `PK_CHECK_IN` | `CHECK_IN` | **Global PK (Đạt):** Tách nonclustered để giữ duy nhất toàn chuỗi mà không nhét `ThoiGianVao` vào PK. | `(MaCheckIn)` | `PRIMARY` | `PRIMARY` *(non-aligned)* | 6.423.103 | 224,57 MB |
+| `UX_CHECK_IN_LuotMo` | `CHECK_IN` | **BR 48 (Đạt):** Chặn >1 lượt mở toàn chuỗi; chỉ lưu vài chục lượt mở thay vì 6,42M dòng. | `(MaHV) WHERE ThoiGianRa IS NULL` | `PRIMARY` | `PRIMARY` *(non-aligned)* | **12** | **0,02 MB** |
+| `PK_HOI_VIEN` + `UX_HOI_VIEN_CCCD` | `HOI_VIEN` | **Đạt:** `MaHV` (`CHAR(10)`) là khóa truy cập chính KB1/KB2; `UX` đảm bảo duy nhất CCCD (BR 72). | `(MaHV)` / `(CCCD) WHERE CCCD IS NOT NULL` | `PRIMARY` | `PRIMARY` | 80.000 | — |
+
+### 1.2. Nonclustered Index đề xuất & các ứng viên chủ động loại bỏ (FL-16)
+- **Đề xuất giữ (tác động lớn nhất):**
+  1. **`IX_HOA_DON_MaHV_TrangThai (MaHV, TrangThai)` (`I1`):** Không cần `INCLUDE` (vì `MaHD` đã có sẵn qua Clustered Key), không dùng `WHERE MaHV IS NOT NULL` (tránh bẫy parameter sniffing với `@MaHV`). Bắt buộc để KB1 đạt `< 50 ms` (xem Bài đo 1).
+  2. **`IX_CHECK_IN_MaCN_ThoiGianVao (MaCN, ThoiGianVao) INCLUDE (ThoiGianRa, MaHV)` (`I2`, aligned trên `ps_CheckIn_Thang`):** Giảm KB5 từ `16,1 s → 200 ms` (`262,5 MB`). `ThoiGianRa` đặt ở `INCLUDE` (không đặt ở Key) để lúc check-out chỉ cập nhật tại chỗ trên trang lá; thực tế đo KB1+KB2 vẫn chỉ mất **10 ms** (`42–45` reads `CHECK_IN`), write penalty hoàn toàn chấp nhận được.
+- **Chủ động loại bỏ (tránh over-indexing & write penalty):**
+  - `CHECK_IN (MaGoiDaMua)`: Tốn ~180 MB + write penalty cho 20k check-in/ngày + thêm non-aligned index; KB8 chỉ cần thêm `AND ThoiGianVao >= @NgayThanhToan` (quy tắc hủy 7 ngày) để seek `CX_CHECK_IN_ThoiGianVao`.
+  - `HOI_VIEN (SDT)`: Ngoài phạm vi KB1–KB9; 80k dòng quét ~10 ms.
+  - `GOI_DA_MUA (MaHD) INCLUDE (6 cột)`: Đã có `UQ (MaHD, MaDong)` seek nhanh + 1–2 Key Lookup nhỏ.
 
 *(Phân vùng `pf_CheckIn_Thang` gồm 15 phân vùng tháng `RANGE RIGHT` từ `< 2025-12-01` đến `>= 2027-01-01`; trong đó `P13` = tháng 11/2026 có 601.344 dòng, `P14` = tháng 12/2026 có 220.029 dòng.)*
 
