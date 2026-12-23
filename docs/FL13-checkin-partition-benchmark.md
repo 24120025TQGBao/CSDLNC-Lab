@@ -56,22 +56,22 @@ Khóa gom cụm (`CX_CHECK_IN_ThoiGianVao`), khóa chính toàn cục (`PK_CHECK
 | **Q1** — 1 ngày giữa tháng (`CN01`, `2026-11-15`) | **C1** (Unpart Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | N/A (1) | **192** | 4 | — |
 | **Q1** — 1 ngày giữa tháng (`CN01`, `2026-11-15`) | **C2** (Part Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | **1** (`P13`) | **192** | 4 | — |
 | **Q1** — 1 ngày giữa tháng (`CN01`, `2026-11-15`) | **C3** (Unpart + CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | N/A (1) | **12** *(↓16×)* | 4 | — |
-| **Q1** — 1 ngày giữa tháng (`CN01`, `2026-11-15`) | **C4** (Part + Aligned CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | **1** (`P13`) | **12** *(↓16×)* | **1** | `FL13_C4_Part_CovIdx_Q1_single_day.sqlplan` |
+| **Q1** — 1 ngày giữa tháng (`CN01`, `2026-11-15`) | **C4** (Part + Aligned CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | **1** (`P13`) | **12** *(↓16×)* | **1** | `PartitionElim_1_SingleDay_P13.sqlplan` |
 | **Q2** — Qua biên tháng (`CN01`, `2026-11-30..12-01`) | **C1** (Unpart Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | N/A (1) | **380** | 8 | — |
 | **Q2** — Qua biên tháng (`CN01`, `2026-11-30..12-01`) | **C2** (Part Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | **2** (`P13..P14`) | **382** | 8 | — |
 | **Q2** — Qua biên tháng (`CN01`, `2026-11-30..12-01`) | **C3** (Unpart + CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | N/A (1) | **21** *(↓18×)* | 1 | — |
-| **Q2** — Qua biên tháng (`CN01`, `2026-11-30..12-01`) | **C4** (Part + Aligned CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | **2** (`P13..P14`) | **24** *(↓16×)* | **2** | `FL13_C4_Part_CovIdx_Q2_month_boundary.sqlplan` |
-| **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C1** (Unpart Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | N/A (1) | **700.116** | **16.089** | `FL13_C1_Unpart_Base_Q3_kb5_month_boundary.sqlplan` |
+| **Q2** — Qua biên tháng (`CN01`, `2026-11-30..12-01`) | **C4** (Part + Aligned CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | **2** (`P13..P14`) | **24** *(↓16×)* | **2** | `PartitionElim_2_MonthBoundary_P13_P14.sqlplan` |
+| **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C1** (Unpart Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | N/A (1) | **700.116** | **16.089** | `KB5_1_Unpart_Baseline.sqlplan` |
 | **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C2** (Part Base) | Clustered Index Seek (`CX_CHECK_IN_ThoiGianVao`) | **14** (`P1..P14`) | **702.876** | **5.826** | — |
-| **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C3** (Unpart + CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | N/A (1) | **31.332** *(↓22,3×)* | **200** *(↓80×)* | `FL13_C3_Unpart_CovIdx_Q3_kb5_month_boundary.sqlplan` |
-| **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C4** (Part + Aligned CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | **14** (`P1..P14`) | **31.716** *(↓22,2×)* | **216** *(↓27×)* | `FL13_C4_Part_CovIdx_Q3_kb5_month_boundary.sqlplan` |
+| **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C3** (Unpart + CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | N/A (1) | **31.332** *(↓22,3×)* | **200** *(↓80×)* | `KB5_2_Unpart_CoveringIdx.sqlplan` |
+| **Q3** — KB5 `usp_BaoCao_LapDayTheoGio` (`CN01`, `2026-12-01`) | **C4** (Part + Aligned CovIdx) | Index Seek (`IX_CHECK_IN_MaCN_ThoiGianVao`) | **14** (`P1..P14`) | **31.716** *(↓22,2×)* | **216** *(↓27×)* | `KB5_3_Part_CoveringIdx.sqlplan` |
 
 ### 2.2. Đường truy cập theo hội viên KB1 & KB2 (AC #2)
 
 | Truy vấn | Cấu hình | Đường truy cập trên Execution Plan | Partition Elimination theo ngày? | `CHECK_IN` Logical Reads | Elapsed (ms) | File `.sqlplan` |
 |---|---|---|---|---:|---:|---|
 | **Q4** — KB2 `usp_CheckIn_TraLuotMo` *(có lượt mở)* | **C1 / C3** (Unpart) | Index Seek `UX_CHECK_IN_LuotMo` (`Partitioned=0`) → 1 Clustered Key Lookup `CX` | **Không** | **11** | 0–2 | — |
-| **Q4** — KB2 `usp_CheckIn_TraLuotMo` *(có lượt mở)* | **C2 / C4** (Part) | Index Seek `UX_CHECK_IN_LuotMo` (`Partitioned=0`, global) → 1 Clustered Key Lookup `CX` (`P14`, `PartitionCount=1` qua con trỏ dòng) | **Không** *(điều kiện chỉ có `MaHV`)* | **11** | 0–2 | `FL13_C4_Part_CovIdx_Q4_kb2_open_visit.sqlplan` |
+| **Q4** — KB2 `usp_CheckIn_TraLuotMo` *(có lượt mở)* | **C2 / C4** (Part) | Index Seek `UX_CHECK_IN_LuotMo` (`Partitioned=0`, global) → 1 Clustered Key Lookup `CX` (`P14`, `PartitionCount=1` qua con trỏ dòng) | **Không** *(điều kiện chỉ có `MaHV`)* | **11** | 0–2 | `KB2_OpenVisit_GlobalSeek_Part.sqlplan` |
 | **Q5** — KB1 kiểm tra lượt mở *(không có lượt mở)* | **C1 / C3** (Unpart) | Index Seek `UX_CHECK_IN_LuotMo` (`Partitioned=0`, 0 dòng → 0 Key Lookup) | **Không** | **4** | 0–3 | — |
 | **Q5** — KB1 kiểm tra lượt mở *(không có lượt mở)* | **C2 / C4** (Part) | Index Seek `UX_CHECK_IN_LuotMo` (`Partitioned=0`, global, 0 dòng → `CX PartitionCount=0`) | **Không** *(điều kiện chỉ có `MaHV`)* | **4** | 0–3 | — |
 
@@ -97,7 +97,10 @@ Khóa gom cụm (`CX_CHECK_IN_ThoiGianVao`), khóa chính toàn cục (`PK_CHECK
 
 Toàn bộ 6 file Actual Execution Plan đại diện đã được xuất sẵn trong [bench/plans/fl13/](../bench/plans/fl13/). Bạn **không cần chạy lại** nếu chỉ muốn xem/chụp ảnh cho báo cáo:
 
-1. **Cách mở trong SSMS (Windows):** `File → Open → File...` → chọn file `.sqlplan` trong `bench/plans/fl13/` (ví dụ `FL13_C4_Part_CovIdx_Q2_month_boundary.sqlplan`).
+1. **Cách mở trong SSMS (Windows) hoặc VS Code (`SQL Server mssql`):** Mở trực tiếp 6 file trong `bench/plans/fl13/` theo **3 nhóm so sánh rõ ràng**:
+   - **Nhóm 1 — KB5 (`usp_BaoCao_LapDayTheoGio`, Lấp đầy theo giờ):** So sánh `KB5_1_Unpart_Baseline.sqlplan` (`700k` reads, `16,1s`) vs `KB5_2_Unpart_CoveringIdx.sqlplan` (`31k` reads, `200ms`) vs `KB5_3_Part_CoveringIdx.sqlplan` (`31k` reads, `216ms`, `14` partitions) → chứng minh **Covering Index** quyết định tốc độ, còn Partitioning không tự loại bỏ phân vùng cũ do KB5 phải giữ lượt qua đêm.
+   - **Nhóm 2 — Lọc theo Chi nhánh & Ngày (Partition Elimination):** So sánh `PartitionElim_1_SingleDay_P13.sqlplan` (`1` partition `P13`, `12` reads) vs `PartitionElim_2_MonthBoundary_P13_P14.sqlplan` (`2` partitions `P13..P14`, `24` reads) → chứng minh loại bỏ phân vùng hoạt động chính xác khi có khoảng ngày `DATETIME2(0)`.
+   - **Nhóm 3 — KB1 / KB2 (`usp_CheckIn_TraLuotMo`, đường truy cập theo hội viên):** `KB2_OpenVisit_GlobalSeek_Part.sqlplan` (`11` reads) → chứng minh seek trên global `UX_CHECK_IN_LuotMo` (`Partitioned = False`), không có partition elimination theo ngày.
 2. **Cách chỉ rõ `Actual Partition Count` cho giảng viên / chụp ảnh báo cáo:**
    - Click vào operator **`Index Seek` / `Clustered Index Seek`** trên bảng `CHECK_IN` → nhấn **`F4` (Properties)**.
    - Mở mục **`Actual Partition Count`** và **`Actual Partitions Accessed`** → sẽ thấy rõ:
