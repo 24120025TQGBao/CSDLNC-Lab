@@ -74,8 +74,7 @@ GO
    Expected on Partitioned DB: Actual Partition Count = 1 (Partition 13)
    ============================================================================ */
 PRINT N'=== [Q1] Branch/Date Single Day (CN01, 2026-11-15) ===';
-SELECT COUNT(DISTINCT ci.MaHV) AS SoHoiVien,
-       COUNT(*)                AS SoLuot
+SELECT COUNT(*) AS SoLuot
 FROM dbo.CHECK_IN AS ci
 WHERE ci.MaCN = 'CN01'
   AND ci.ThoiGianVao >= CAST('2026-11-15T00:00:00' AS DATETIME2(0))
@@ -87,8 +86,7 @@ GO
    Crosses boundary '2026-12-01' -> Expected Actual Partition Count = 2 (P13, P14)
    ============================================================================ */
 PRINT N'=== [Q2] Branch/Date Month Boundary (CN01, 2026-11-30..2026-12-01) ===';
-SELECT COUNT(DISTINCT ci.MaHV) AS SoHoiVien,
-       COUNT(*)                AS SoLuot
+SELECT COUNT(*) AS SoLuot
 FROM dbo.CHECK_IN AS ci
 WHERE ci.MaCN = 'CN01'
   AND ci.ThoiGianVao >= CAST('2026-11-30T00:00:00' AS DATETIME2(0))
