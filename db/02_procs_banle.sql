@@ -331,7 +331,8 @@ BEGIN
         SELECT @msg = TrangThai FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK) WHERE MaGoiDaMua = @MaGDM;
     END;
 
-    IF EXISTS (SELECT 1 FROM dbo.CHECK_IN AS c JOIN @Goi AS g ON g.MaGoiDaMua = c.MaGoiDaMua)
+    IF EXISTS (SELECT 1 FROM dbo.CHECK_IN AS c JOIN @Goi AS g ON g.MaGoiDaMua = c.MaGoiDaMua
+               WHERE c.ThoiGianVao >= @NgayThanhToan)
     OR EXISTS (SELECT 1 FROM dbo.LICH_HEN_PT AS l JOIN @Goi AS g ON g.MaGoiDaMua = l.MaGoiDaMua
                WHERE l.TrangThai = N'$(PtCompleted)')
         THROW 51026, N'Gói của hóa đơn đã được sử dụng (có check-in hoặc buổi PT đã hoàn thành), không được hủy.', 1;
