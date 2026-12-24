@@ -1,0 +1,325 @@
+============================================================================
+Configuration: C3 | Database: FitLifeHub
+Protocol: Warm cache (Run 1 warm-up discarded, Run 2 recorded)
+============================================================================
+
+=== [0A] Database & Index Footprint ===
+DbName TableName IndexName IndexType IsUnique IsFiltered DataSpace TotalRows UsedMB
+------ --------- --------- --------- -------- ---------- --------- --------- ------
+FitLifeHub CONG_QUET PK_CONG_QUET CLUSTERED 1 0 PRIMARY 48 .02
+FitLifeHub CHECK_IN CX_CHECK_IN_ThoiGianVao CLUSTERED 1 0 PRIMARY 6423103 470.45
+FitLifeHub CHECK_IN IX_CHECK_IN_MaCN_ThoiGianVao NONCLUSTERED 0 0 PRIMARY 6423103 262.43
+FitLifeHub CHECK_IN PK_CHECK_IN NONCLUSTERED 1 0 PRIMARY 6423103 224.57
+FitLifeHub CHECK_IN UX_CHECK_IN_LuotMo NONCLUSTERED 1 1 PRIMARY 12 .02
+FitLifeHub CHI_NHANH PK_CHI_NHANH CLUSTERED 1 0 PRIMARY 12 .02
+FitLifeHub CHI_NHANH_DICH_VU PK_CHI_NHANH_DICH_VU CLUSTERED 1 0 PRIMARY 60 .02
+FitLifeHub CHI_TIET_HOA_DON PK_CHI_TIET_HOA_DON CLUSTERED 1 0 PRIMARY 226690 13.84
+FitLifeHub CHI_TIET_HOA_DON UQ_CHI_TIET_HOA_DON_DongGoi NONCLUSTERED 1 0 PRIMARY 226690 8.24
+FitLifeHub HOA_DON IX_HOA_DON_MaHV_TrangThai NONCLUSTERED 0 0 PRIMARY 163872 9.07
+FitLifeHub HOA_DON PK_HOA_DON CLUSTERED 1 0 PRIMARY 163872 21.34
+FitLifeHub TH_DOANH_THU_NGAY PK_TH_DOANH_THU_NGAY CLUSTERED 1 0 PRIMARY 4380 .24
+
+=== [0B] CHECK_IN Partition Distribution ===
+partition_number BoundaryValue RowCountInPartition
+---------------- ------------- -------------------
+1 NULL 6423103
+
+=== [1A] CHI_NHANH PK (MaCN) seek ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+=== [1B] CN-TVP1 Branch & Service catalog scan ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'DICH_VU'. Scan count 1, logical reads 121, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH_DICH_VU'. Scan count 12, logical reads 24, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 1 ms.
+
+=== [1C] TH_DOANH_THU_NGAY PK (Ngay, MaCN) exact seek ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'TH_DOANH_THU_NGAY'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+=== [1D] TH_DOANH_THU_NGAY PK leading-key range (all branches, 2026-11) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 24, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 5, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 2 ms.
+
+=== [1E] TH_DOANH_THU_NGAY filter 2nd PK col MaCN (CN01, 2026-11) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 5, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+=== [2A-1] KB5a (no lower bound) — Early year 2026-01-15 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 10 ms, elapsed time = 17 ms.
+Table 'CHECK_IN'. Scan count 1, logical reads 63, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 8 ms.
+
+=== [2A-2] KB5a (no lower bound) — Regular day 2026-11-15 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 7 ms, elapsed time = 11 ms.
+SQL Server parse and compile time:
+   CPU time = 16 ms, elapsed time = 26 ms.
+Table 'CHECK_IN'. Scan count 1, logical reads 2476, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 112 ms,  elapsed time = 179 ms.
+
+=== [2A-3] KB5a (no lower bound) — Month boundary 2026-12-01 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 11 ms, elapsed time = 23 ms.
+Table 'CHECK_IN'. Scan count 1, logical reads 2611, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 106 ms,  elapsed time = 169 ms.
+
+=== [2A-4] KB5a (no lower bound) — Last day with open visit 2026-12-11 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 11 ms, elapsed time = 16 ms.
+Table 'CHECK_IN'. Scan count 1, logical reads 2694, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 99 ms,  elapsed time = 155 ms.
+
+=== [2B-1] KB5b (with lower bound) — Regular day 2026-11-15 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 9 ms, elapsed time = 14 ms.
+SQL Server parse and compile time:
+   CPU time = 28 ms, elapsed time = 45 ms.
+Table 'CHECK_IN'. Scan count 1, logical reads 12, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 3 ms.
+
+=== [2B-2] KB5b (with lower bound) — Month boundary 2026-11-30..2026-12-01 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 1 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 20 ms, elapsed time = 30 ms.
+Table 'CHECK_IN'. Scan count 1, logical reads 21, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 3 ms,  elapsed time = 6 ms.
+
+=== [2C-1] KB5-SP — EXEC usp_BaoCao_LapDayTheoGio 2026-11-15 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 1 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHECK_IN'. Scan count 8, logical reads 19808, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 4, logical reads 25360, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 3526 ms,  elapsed time = 757 ms.
+
+=== [2C-2] KB5-SP — EXEC usp_BaoCao_LapDayTheoGio 2026-12-01 (CN01) ===
+SQL Server parse and compile time:
+   CPU time = 1 ms, elapsed time = 2 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHECK_IN'. Scan count 8, logical reads 20888, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 2, logical reads 27328, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 4126 ms,  elapsed time = 1005 ms.
+
+=== [3.0] Sanity check: SUMMARY vs SOURCE exact match (2026-11, all branches) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 154 ms, elapsed time = 239 ms.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 5, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 171, logical reads 2299, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'HOA_DON'. Scan count 2, logical reads 5462, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+MismatchRowCount=0
+
+=== [3A-1] KB6 SUMMARY — 1 day, 1 branch (CN01, 2026-12-09) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'TH_DOANH_THU_NGAY'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+=== [3A-2] KB6 SOURCE — 1 day, 1 branch (CN01, 2026-12-09) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 126 ms, elapsed time = 194 ms.
+Table 'HOA_DON'. Scan count 18, logical reads 5730, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 9, logical reads 1858, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 656 ms,  elapsed time = 178 ms.
+
+=== [3B-1] KB6 SUMMARY — 1 month, 1 branch (CN01, 2026-11) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 5, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 1 ms.
+
+=== [3B-2] KB6 SOURCE — 1 month, 1 branch (CN01, 2026-11) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 1 ms.
+SQL Server parse and compile time:
+   CPU time = 100 ms, elapsed time = 154 ms.
+Table 'HOA_DON'. Scan count 18, logical reads 5730, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 9, logical reads 1858, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 673 ms,  elapsed time = 192 ms.
+
+=== [3C-1] KB6 SUMMARY — 1 month, all branches (2026-11) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 24, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 5, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 2 ms,  elapsed time = 2 ms.
+
+=== [3C-2] KB6 SOURCE — 1 month, all branches (2026-11) ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 3 ms.
+SQL Server parse and compile time:
+   CPU time = 207 ms, elapsed time = 321 ms.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 24, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 2, logical reads 3458, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'HOA_DON'. Scan count 2, logical reads 5462, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 426 ms,  elapsed time = 662 ms.
+
+=== [3D-1] KB6 SUMMARY — 12 months, all branches ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 24, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 31, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 10 ms,  elapsed time = 19 ms.
+
+=== [3D-2] KB6 SOURCE — 12 months, all branches ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 102 ms, elapsed time = 169 ms.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 24, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 2, logical reads 3501, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'HOA_DON'. Scan count 2, logical reads 5462, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 1808 ms,  elapsed time = 2796 ms.
+
+=== [3E-1] KB6-SP SUMMARY — CN01, 2026-11 ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'TH_DOANH_THU_NGAY'. Scan count 1, logical reads 5, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 2 ms.
+
+=== [3E-2] KB6-SP SOURCE — CN01, 2026-11 ===
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 218 ms, elapsed time = 336 ms.
+Table 'HOA_DON'. Scan count 18, logical reads 5730, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 9, logical reads 1858, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+SQL Server parse and compile time:
+   CPU time = 0 ms, elapsed time = 0 ms.
+SQL Server Execution Times:
+   CPU time = 1148 ms,  elapsed time = 415 ms.
