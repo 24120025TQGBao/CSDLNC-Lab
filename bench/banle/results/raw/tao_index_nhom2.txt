@@ -1,0 +1,2 @@
+@@INDEX IX_CHECK_IN_MaGoiDaMua create_ms=8571
+@@INDEX IX_LICH_HEN_PT_MaGoiDaMua create_ms=180

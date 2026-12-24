@@ -1,0 +1,8 @@
+raw/*
+!raw/*_kich_thuoc.txt
+!raw/tao_*.txt
+!raw/clustered_review.txt
+!raw/*_cache_lanh.txt
+!raw/tom_tat_cac_lan_do.txt
+plans/C1_*
+plans/C3_*

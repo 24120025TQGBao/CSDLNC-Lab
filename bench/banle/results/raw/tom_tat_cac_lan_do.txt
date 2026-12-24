@@ -1,0 +1,501 @@
+Dòng @@END của mọi lần đo (n = số lần lặp trong lần đo, elapsed_us/cpu_ms/lr = trung bình mỗi lần gọi)
+## C0_Baseline_lan1
+@@END KB7a n=50 elapsed_us=25895 cpu_ms=25.70000000000000 lr=2406
+@@END KB7b n=50 elapsed_us=26289 cpu_ms=26.22000000000000 lr=2392
+@@END KB7c n=50 elapsed_us=25835 cpu_ms=25.82000000000000 lr=2299
+@@END KB7d n=50 elapsed_us=23452 cpu_ms=23.40000000000000 lr=2237
+@@END KB8a n=2 elapsed_us=1439567 cpu_ms=1439.00000000000000 lr=66821
+@@END KB8b n=50 elapsed_us=27492 cpu_ms=27.42000000000000 lr=2296
+@@END KB8_CHECKIN n=2 elapsed_us=1353660 cpu_ms=1354.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=166 elapsed_us=12073 cpu_ms=12.06024096385542 lr=549 kq=0
+@@END KB8_PT n=43 elapsed_us=47328 cpu_ms=47.32558139534883 lr=2143 kq=0
+@@END KB8_DIEM n=86 elapsed_us=23503 cpu_ms=23.45348837209302 lr=2215 tich=60
+@@END KB9 n=5 elapsed_us=480463 cpu_ms=480.00000000000000 lr=329178
+@@END KB9_DoiSoat n=15 elapsed_us=136309 cpu_ms=560.80000000000000 lr=10314
+@@END TV1_SDT n=163 elapsed_us=12312 cpu_ms=12.30061349693251 lr=1750
+@@END TV3_SanPham n=200 elapsed_us=82 cpu_ms=0.09000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=143 cpu_ms=0.13500000000000 lr=13
+@@END TV5_LichSuDiem n=85 elapsed_us=23671 cpu_ms=23.68235294117647 lr=2218
+@@END TV6_TonKho n=200 elapsed_us=103 cpu_ms=0.09000000000000 lr=12
+@@END GHI_LSD_2000 n=34 elapsed_us=60356 cpu_ms=60.35294117647058 lr=25454
+## C0_Baseline_lan2
+@@END KB7a n=50 elapsed_us=26231 cpu_ms=26.06000000000000 lr=2406
+@@END KB7b n=50 elapsed_us=26448 cpu_ms=26.18000000000000 lr=2385
+@@END KB7c n=50 elapsed_us=26193 cpu_ms=26.12000000000000 lr=2276
+@@END KB7d n=50 elapsed_us=26041 cpu_ms=25.98000000000000 lr=2224
+@@END KB8a n=2 elapsed_us=1536157 cpu_ms=1536.50000000000000 lr=66820
+@@END KB8b n=50 elapsed_us=29688 cpu_ms=29.66000000000000 lr=2294
+@@END KB8_CHECKIN n=2 elapsed_us=1604730 cpu_ms=1606.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=143 elapsed_us=14004 cpu_ms=13.99300699300699 lr=549 kq=0
+@@END KB8_PT n=38 elapsed_us=53626 cpu_ms=53.57894736842105 lr=2144 kq=0
+@@END KB8_DIEM n=75 elapsed_us=26826 cpu_ms=26.86666666666666 lr=2215 tich=60
+@@END KB9 n=4 elapsed_us=544847 cpu_ms=544.25000000000000 lr=329176
+@@END KB9_DoiSoat n=12 elapsed_us=180270 cpu_ms=733.08333333333333 lr=10318
+@@END TV1_SDT n=156 elapsed_us=12891 cpu_ms=12.88461538461538 lr=1750
+@@END TV3_SanPham n=200 elapsed_us=103 cpu_ms=0.11000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=184 cpu_ms=0.18500000000000 lr=13
+@@END TV5_LichSuDiem n=78 elapsed_us=25790 cpu_ms=25.76923076923076 lr=2218
+@@END TV6_TonKho n=200 elapsed_us=104 cpu_ms=0.11500000000000 lr=12
+@@END GHI_LSD_2000 n=32 elapsed_us=63004 cpu_ms=62.71875000000000 lr=25437
+## C0_Baseline_lan3
+@@END KB7a n=50 elapsed_us=26525 cpu_ms=26.30000000000000 lr=2381
+@@END KB7b n=50 elapsed_us=28155 cpu_ms=28.08000000000000 lr=2367
+@@END KB7c n=50 elapsed_us=28930 cpu_ms=28.94000000000000 lr=2274
+@@END KB7d n=50 elapsed_us=26322 cpu_ms=26.28000000000000 lr=2224
+@@END KB8a n=2 elapsed_us=1663940 cpu_ms=1662.50000000000000 lr=66821
+@@END KB8b n=50 elapsed_us=28439 cpu_ms=28.36000000000000 lr=2296
+@@END KB8_CHECKIN n=2 elapsed_us=1488471 cpu_ms=1489.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=153 elapsed_us=13077 cpu_ms=13.09150326797385 lr=549 kq=0
+@@END KB8_PT n=40 elapsed_us=50641 cpu_ms=50.57500000000000 lr=2143 kq=0
+@@END KB8_DIEM n=78 elapsed_us=25643 cpu_ms=25.65384615384615 lr=2215 tich=60
+@@END KB9 n=5 elapsed_us=494817 cpu_ms=494.20000000000000 lr=329193
+@@END KB9_DoiSoat n=12 elapsed_us=176519 cpu_ms=696.41666666666666 lr=10315
+@@END TV1_SDT n=146 elapsed_us=13742 cpu_ms=13.71232876712328 lr=1750
+@@END TV3_SanPham n=200 elapsed_us=84 cpu_ms=0.09500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=112 cpu_ms=0.12500000000000 lr=13
+@@END TV5_LichSuDiem n=81 elapsed_us=24820 cpu_ms=24.85185185185185 lr=2218
+@@END TV6_TonKho n=200 elapsed_us=123 cpu_ms=0.12000000000000 lr=12
+@@END GHI_LSD_2000 n=31 elapsed_us=66307 cpu_ms=66.19354838709677 lr=25430
+## C0_Baseline_lan4
+@@END KB7a n=50 elapsed_us=34344 cpu_ms=34.22000000000000 lr=2431
+@@END KB7b n=50 elapsed_us=30192 cpu_ms=30.06000000000000 lr=2392
+@@END KB7c n=50 elapsed_us=35187 cpu_ms=35.22000000000000 lr=2299
+@@END KB7d n=50 elapsed_us=28600 cpu_ms=28.60000000000000 lr=2225
+@@END KB8a n=2 elapsed_us=1654682 cpu_ms=1652.50000000000000 lr=66821
+@@END KB8b n=50 elapsed_us=28713 cpu_ms=28.50000000000000 lr=2296
+@@END KB8_CHECKIN n=2 elapsed_us=1435667 cpu_ms=1436.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=164 elapsed_us=12258 cpu_ms=12.26829268292682 lr=549 kq=0
+@@END KB8_PT n=40 elapsed_us=50761 cpu_ms=50.72500000000000 lr=2143 kq=0
+@@END KB8_DIEM n=78 elapsed_us=25872 cpu_ms=25.88461538461538 lr=2215 tich=60
+@@END KB9 n=5 elapsed_us=478135 cpu_ms=477.60000000000000 lr=329202
+@@END KB9_DoiSoat n=12 elapsed_us=179204 cpu_ms=724.83333333333333 lr=10315
+@@END TV1_SDT n=154 elapsed_us=13028 cpu_ms=13.01298701298701 lr=1750
+@@END TV3_SanPham n=200 elapsed_us=103 cpu_ms=0.10000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=185 cpu_ms=0.17500000000000 lr=13
+@@END TV5_LichSuDiem n=78 elapsed_us=25937 cpu_ms=25.93589743589743 lr=2218
+@@END TV6_TonKho n=200 elapsed_us=81 cpu_ms=0.09500000000000 lr=12
+@@END GHI_LSD_2000 n=31 elapsed_us=66863 cpu_ms=66.48387096774193 lr=25278
+## C0_Baseline_lan5
+@@END KB7a n=50 elapsed_us=29226 cpu_ms=29.14000000000000 lr=2406
+@@END KB7b n=50 elapsed_us=30512 cpu_ms=30.52000000000000 lr=2392
+@@END KB7c n=50 elapsed_us=28142 cpu_ms=28.10000000000000 lr=2299
+@@END KB7d n=50 elapsed_us=26711 cpu_ms=26.74000000000000 lr=2241
+@@END KB8a n=2 elapsed_us=1588817 cpu_ms=1587.00000000000000 lr=66821
+@@END KB8b n=50 elapsed_us=28253 cpu_ms=28.24000000000000 lr=2296
+@@END KB8_CHECKIN n=2 elapsed_us=1403394 cpu_ms=1401.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=165 elapsed_us=12187 cpu_ms=12.18787878787878 lr=549 kq=0
+@@END KB8_PT n=41 elapsed_us=49181 cpu_ms=49.09756097560975 lr=2143 kq=0
+@@END KB8_DIEM n=84 elapsed_us=23952 cpu_ms=23.96428571428571 lr=2215 tich=60
+@@END KB9 n=5 elapsed_us=483926 cpu_ms=483.40000000000000 lr=329205
+@@END KB9_DoiSoat n=11 elapsed_us=189728 cpu_ms=746.18181818181818 lr=10311
+@@END TV1_SDT n=148 elapsed_us=13577 cpu_ms=13.56756756756756 lr=1750
+@@END TV3_SanPham n=200 elapsed_us=102 cpu_ms=0.10000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=144 cpu_ms=0.16000000000000 lr=13
+@@END TV5_LichSuDiem n=76 elapsed_us=26416 cpu_ms=26.43421052631578 lr=2218
+@@END TV6_TonKho n=200 elapsed_us=104 cpu_ms=0.11000000000000 lr=12
+@@END GHI_LSD_2000 n=24 elapsed_us=83477 cpu_ms=83.33333333333333 lr=25341
+## C1_Nhom1_lan1
+@@END KB7a n=50 elapsed_us=5345 cpu_ms=15.56000000000000 lr=200
+@@END KB7b n=50 elapsed_us=3167 cpu_ms=3.12000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1745 cpu_ms=1.70000000000000 lr=62
+@@END KB7d n=50 elapsed_us=415 cpu_ms=0.44000000000000 lr=12
+@@END KB8a n=2 elapsed_us=1540801 cpu_ms=1541.50000000000000 lr=64594
+@@END KB8b n=50 elapsed_us=2649 cpu_ms=2.64000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1442991 cpu_ms=1442.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=162 elapsed_us=12361 cpu_ms=12.35802469135802 lr=549 kq=0
+@@END KB8_PT n=31 elapsed_us=64962 cpu_ms=64.80645161290322 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=124 cpu_ms=0.13000000000000 lr=3 tich=60
+@@END KB9 n=2 elapsed_us=1488526 cpu_ms=1486.50000000000000 lr=327765
+@@END KB9_DoiSoat n=6 elapsed_us=396448 cpu_ms=1382.66666666666666 lr=10315
+@@END TV1_SDT n=200 elapsed_us=188 cpu_ms=0.18000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=565 cpu_ms=0.57000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=583 cpu_ms=0.59500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=126 cpu_ms=0.12500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=207 cpu_ms=0.20500000000000 lr=12
+@@END GHI_LSD_2000 n=13 elapsed_us=166877 cpu_ms=166.53846153846153 lr=67364
+## C1_Nhom1_lan2
+@@END KB7a n=50 elapsed_us=9466 cpu_ms=23.74000000000000 lr=202
+@@END KB7b n=50 elapsed_us=5404 cpu_ms=5.32000000000000 lr=182
+@@END KB7c n=50 elapsed_us=5010 cpu_ms=4.94000000000000 lr=62
+@@END KB7d n=50 elapsed_us=832 cpu_ms=0.80000000000000 lr=12
+@@END KB8a n=1 elapsed_us=4061093 cpu_ms=4060.00000000000000 lr=64600
+@@END KB8b n=50 elapsed_us=4162 cpu_ms=4.20000000000000 lr=96
+@@END KB8_CHECKIN n=1 elapsed_us=2254363 cpu_ms=2256.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=127 elapsed_us=15808 cpu_ms=15.78740157480314 lr=549 kq=0
+@@END KB8_PT n=35 elapsed_us=58893 cpu_ms=58.85714285714285 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=41 cpu_ms=0.06000000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=531449 cpu_ms=531.75000000000000 lr=327760
+@@END KB9_DoiSoat n=10 elapsed_us=217633 cpu_ms=874.80000000000000 lr=10313
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.05000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=102 cpu_ms=0.11500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=205 cpu_ms=0.20500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=81 cpu_ms=0.08500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=123 cpu_ms=0.11000000000000 lr=12
+@@END GHI_LSD_2000 n=19 elapsed_us=111739 cpu_ms=111.57894736842105 lr=67594
+## C1_Nhom1_lan3
+@@END KB7a n=50 elapsed_us=4943 cpu_ms=13.24000000000000 lr=201
+@@END KB7b n=50 elapsed_us=4909 cpu_ms=4.76000000000000 lr=182
+@@END KB7c n=50 elapsed_us=2238 cpu_ms=2.20000000000000 lr=62
+@@END KB7d n=50 elapsed_us=499 cpu_ms=0.54000000000000 lr=12
+@@END KB8a n=2 elapsed_us=1656216 cpu_ms=1654.00000000000000 lr=64597
+@@END KB8b n=50 elapsed_us=3390 cpu_ms=3.30000000000000 lr=96
+@@END KB8_CHECKIN n=2 elapsed_us=1567758 cpu_ms=1568.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=143 elapsed_us=14027 cpu_ms=14.02097902097902 lr=549 kq=0
+@@END KB8_PT n=35 elapsed_us=57933 cpu_ms=57.91428571428571 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=41 cpu_ms=0.04000000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=585534 cpu_ms=584.25000000000000 lr=327764
+@@END KB9_DoiSoat n=8 elapsed_us=250557 cpu_ms=962.87500000000000 lr=10313
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=145 cpu_ms=0.14500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=354 cpu_ms=0.36500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=208 cpu_ms=0.21500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=250 cpu_ms=0.24500000000000 lr=12
+@@END GHI_LSD_2000 n=15 elapsed_us=135710 cpu_ms=135.60000000000000 lr=67462
+## C1_Nhom1_lan4
+@@END KB7a n=50 elapsed_us=5418 cpu_ms=13.16000000000000 lr=201
+@@END KB7b n=50 elapsed_us=3219 cpu_ms=3.18000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1985 cpu_ms=1.90000000000000 lr=62
+@@END KB7d n=50 elapsed_us=411 cpu_ms=0.38000000000000 lr=12
+@@END KB8a n=2 elapsed_us=1648791 cpu_ms=1648.00000000000000 lr=64599
+@@END KB8b n=50 elapsed_us=3144 cpu_ms=3.12000000000000 lr=96
+@@END KB8_CHECKIN n=2 elapsed_us=1544373 cpu_ms=1544.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=165 elapsed_us=12179 cpu_ms=12.15757575757575 lr=549 kq=0
+@@END KB8_PT n=39 elapsed_us=52535 cpu_ms=52.48717948717948 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=61 cpu_ms=0.05500000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=556284 cpu_ms=554.25000000000000 lr=327759
+@@END KB9_DoiSoat n=8 elapsed_us=270742 cpu_ms=1050.25000000000000 lr=10307
+@@END TV1_SDT n=200 elapsed_us=61 cpu_ms=0.05000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=144 cpu_ms=0.15000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=187 cpu_ms=0.19500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=82 cpu_ms=0.07500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=144 cpu_ms=0.12500000000000 lr=12
+@@END GHI_LSD_2000 n=18 elapsed_us=113311 cpu_ms=113.22222222222222 lr=67565
+## C1_Nhom1_lan5
+@@END KB7a n=50 elapsed_us=6159 cpu_ms=16.72000000000000 lr=202
+@@END KB7b n=50 elapsed_us=3404 cpu_ms=3.32000000000000 lr=182
+@@END KB7c n=50 elapsed_us=2076 cpu_ms=2.06000000000000 lr=62
+@@END KB7d n=50 elapsed_us=413 cpu_ms=0.40000000000000 lr=12
+@@END KB8a n=2 elapsed_us=1644439 cpu_ms=1643.00000000000000 lr=64596
+@@END KB8b n=50 elapsed_us=2795 cpu_ms=2.52000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1893095 cpu_ms=1893.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=119 elapsed_us=16923 cpu_ms=16.92436974789915 lr=549 kq=0
+@@END KB8_PT n=35 elapsed_us=57287 cpu_ms=57.31428571428571 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=62 cpu_ms=0.06500000000000 lr=3 tich=60
+@@END KB9 n=3 elapsed_us=904609 cpu_ms=904.00000000000000 lr=327759
+@@END KB9_DoiSoat n=7 elapsed_us=293144 cpu_ms=1040.57142857142857 lr=10307
+@@END TV1_SDT n=200 elapsed_us=62 cpu_ms=0.06000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=166 cpu_ms=0.15000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=228 cpu_ms=0.22500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=144 cpu_ms=0.15500000000000 lr=12
+@@END GHI_LSD_2000 n=16 elapsed_us=127268 cpu_ms=127.12500000000000 lr=67501
+## C2_Nhom1_KB8moi_lan1
+@@END KB7a n=50 elapsed_us=9443 cpu_ms=18.30000000000000 lr=227
+@@END KB7b n=50 elapsed_us=3655 cpu_ms=3.62000000000000 lr=182
+@@END KB7c n=50 elapsed_us=2321 cpu_ms=2.24000000000000 lr=62
+@@END KB7d n=50 elapsed_us=496 cpu_ms=0.46000000000000 lr=12
+@@END KB8a n=20 elapsed_us=104116 cpu_ms=104.05000000000000 lr=4922
+@@END KB8b n=50 elapsed_us=4075 cpu_ms=4.10000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1898895 cpu_ms=1900.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=129 elapsed_us=15510 cpu_ms=15.51162790697674 lr=549 kq=0
+@@END KB8_PT n=38 elapsed_us=53425 cpu_ms=53.36842105263157 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=41 cpu_ms=0.04000000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=509716 cpu_ms=509.25000000000000 lr=327739
+@@END KB9_DoiSoat n=12 elapsed_us=182106 cpu_ms=703.08333333333333 lr=10307
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=102 cpu_ms=0.11500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=164 cpu_ms=0.18000000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=61 cpu_ms=0.07000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=123 cpu_ms=0.11500000000000 lr=12
+@@END GHI_LSD_2000 n=18 elapsed_us=116254 cpu_ms=116.27777777777777 lr=67565
+## C2_Nhom1_KB8moi_lan2
+@@END KB7a n=50 elapsed_us=5523 cpu_ms=13.58000000000000 lr=201
+@@END KB7b n=50 elapsed_us=4317 cpu_ms=4.16000000000000 lr=182
+@@END KB7c n=50 elapsed_us=3245 cpu_ms=3.10000000000000 lr=62
+@@END KB7d n=50 elapsed_us=495 cpu_ms=0.48000000000000 lr=12
+@@END KB8a n=17 elapsed_us=120388 cpu_ms=120.23529411764705 lr=4922
+@@END KB8b n=50 elapsed_us=4160 cpu_ms=4.16000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1899957 cpu_ms=1897.50000000000000 lr=60247 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=129 elapsed_us=15502 cpu_ms=15.48837209302325 lr=549 kq=0
+@@END KB8_PT n=31 elapsed_us=65789 cpu_ms=65.74193548387096 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=62 cpu_ms=0.07000000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=584660 cpu_ms=585.00000000000000 lr=327756
+@@END KB9_DoiSoat n=8 elapsed_us=255600 cpu_ms=854.25000000000000 lr=10310
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=124 cpu_ms=0.13000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=206 cpu_ms=0.20000000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=82 cpu_ms=0.08500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=165 cpu_ms=0.15000000000000 lr=12
+@@END GHI_LSD_2000 n=18 elapsed_us=112322 cpu_ms=112.22222222222222 lr=67566
+## C2_Nhom1_KB8moi_lan3
+@@END KB7a n=50 elapsed_us=4842 cpu_ms=12.40000000000000 lr=202
+@@END KB7b n=50 elapsed_us=2488 cpu_ms=2.50000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1572 cpu_ms=1.56000000000000 lr=62
+@@END KB7d n=50 elapsed_us=332 cpu_ms=0.32000000000000 lr=12
+@@END KB8a n=24 elapsed_us=85273 cpu_ms=85.12500000000000 lr=4922
+@@END KB8b n=50 elapsed_us=3217 cpu_ms=3.22000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1617715 cpu_ms=1617.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=164 elapsed_us=12226 cpu_ms=12.21341463414634 lr=549 kq=0
+@@END KB8_PT n=35 elapsed_us=57349 cpu_ms=57.28571428571428 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=543857 cpu_ms=544.00000000000000 lr=327762
+@@END KB9_DoiSoat n=9 elapsed_us=240384 cpu_ms=954.88888888888888 lr=10304
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.05500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=125 cpu_ms=0.13500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=206 cpu_ms=0.21500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=83 cpu_ms=0.08000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=145 cpu_ms=0.13000000000000 lr=12
+@@END GHI_LSD_2000 n=17 elapsed_us=119947 cpu_ms=119.88235294117647 lr=67535
+## C2_Nhom1_KB8moi_lan4
+@@END KB7a n=50 elapsed_us=4426 cpu_ms=13.62000000000000 lr=202
+@@END KB7b n=50 elapsed_us=3014 cpu_ms=2.98000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1657 cpu_ms=1.62000000000000 lr=62
+@@END KB7d n=50 elapsed_us=330 cpu_ms=0.34000000000000 lr=12
+@@END KB8a n=25 elapsed_us=82986 cpu_ms=83.04000000000000 lr=4922
+@@END KB8b n=50 elapsed_us=2650 cpu_ms=2.66000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1518702 cpu_ms=1517.50000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=146 elapsed_us=13726 cpu_ms=13.72602739726027 lr=549 kq=0
+@@END KB8_PT n=38 elapsed_us=52739 cpu_ms=52.76315789473684 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=61 cpu_ms=0.04500000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=499890 cpu_ms=499.50000000000000 lr=327759
+@@END KB9_DoiSoat n=11 elapsed_us=191411 cpu_ms=752.09090909090909 lr=10308
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=144 cpu_ms=0.13500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=185 cpu_ms=0.19500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=61 cpu_ms=0.07000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=103 cpu_ms=0.11500000000000 lr=12
+@@END GHI_LSD_2000 n=19 elapsed_us=109917 cpu_ms=109.89473684210526 lr=67593
+## C2_Nhom1_KB8moi_lan5
+@@END KB7a n=50 elapsed_us=5834 cpu_ms=16.52000000000000 lr=202
+@@END KB7b n=50 elapsed_us=3235 cpu_ms=3.14000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1904 cpu_ms=1.84000000000000 lr=62
+@@END KB7d n=50 elapsed_us=415 cpu_ms=0.42000000000000 lr=12
+@@END KB8a n=25 elapsed_us=82614 cpu_ms=82.60000000000000 lr=4922
+@@END KB8b n=50 elapsed_us=3243 cpu_ms=3.20000000000000 lr=94
+@@END KB8_CHECKIN n=2 elapsed_us=1682157 cpu_ms=1682.00000000000000 lr=60220 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=139 elapsed_us=14393 cpu_ms=14.38129496402877 lr=549 kq=0
+@@END KB8_PT n=33 elapsed_us=61156 cpu_ms=61.15151515151515 lr=2143 kq=0
+@@END KB8_DIEM n=200 elapsed_us=41 cpu_ms=0.03500000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=752436 cpu_ms=753.00000000000000 lr=327752
+@@END KB9_DoiSoat n=6 elapsed_us=361073 cpu_ms=1212.66666666666666 lr=10305
+@@END TV1_SDT n=200 elapsed_us=62 cpu_ms=0.06500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=166 cpu_ms=0.17500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=249 cpu_ms=0.26000000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=83 cpu_ms=0.09000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=207 cpu_ms=0.19000000000000 lr=12
+@@END GHI_LSD_2000 n=9 elapsed_us=225341 cpu_ms=225.00000000000000 lr=67044
+## C3_Nhom1_Nhom2_lan1
+@@END KB7a n=50 elapsed_us=4314 cpu_ms=10.14000000000000 lr=201
+@@END KB7b n=50 elapsed_us=2650 cpu_ms=2.64000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1658 cpu_ms=1.60000000000000 lr=62
+@@END KB7d n=50 elapsed_us=331 cpu_ms=0.28000000000000 lr=12
+@@END KB8a n=50 elapsed_us=1828 cpu_ms=1.78000000000000 lr=105
+@@END KB8b n=50 elapsed_us=1827 cpu_ms=1.78000000000000 lr=94
+@@END KB8_CHECKIN n=200 elapsed_us=82 cpu_ms=0.07000000000000 lr=6 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=200 elapsed_us=82 cpu_ms=0.07500000000000 lr=6 kq=0
+@@END KB8_PT n=200 elapsed_us=61 cpu_ms=0.06500000000000 lr=6 kq=0
+@@END KB8_DIEM n=200 elapsed_us=62 cpu_ms=0.05000000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=526798 cpu_ms=526.75000000000000 lr=327746
+@@END KB9_DoiSoat n=10 elapsed_us=225627 cpu_ms=818.10000000000000 lr=10306
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.05000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=145 cpu_ms=0.15000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=226 cpu_ms=0.22000000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=82 cpu_ms=0.09500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=145 cpu_ms=0.15500000000000 lr=12
+@@END GHI_LSD_2000 n=16 elapsed_us=130522 cpu_ms=130.25000000000000 lr=67498
+## C3_Nhom1_Nhom2_lan2
+@@END KB7a n=50 elapsed_us=7967 cpu_ms=19.30000000000000 lr=201
+@@END KB7b n=50 elapsed_us=4315 cpu_ms=4.22000000000000 lr=182
+@@END KB7c n=50 elapsed_us=2913 cpu_ms=2.88000000000000 lr=62
+@@END KB7d n=50 elapsed_us=497 cpu_ms=0.48000000000000 lr=12
+@@END KB8a n=50 elapsed_us=3747 cpu_ms=3.80000000000000 lr=105
+@@END KB8b n=50 elapsed_us=4834 cpu_ms=4.78000000000000 lr=94
+@@END KB8_CHECKIN n=200 elapsed_us=187 cpu_ms=0.19000000000000 lr=6 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=200 elapsed_us=165 cpu_ms=0.16000000000000 lr=6 kq=0
+@@END KB8_PT n=200 elapsed_us=124 cpu_ms=0.12500000000000 lr=6 kq=0
+@@END KB8_DIEM n=200 elapsed_us=103 cpu_ms=0.09000000000000 lr=3 tich=60
+@@END KB9 n=3 elapsed_us=947798 cpu_ms=946.66666666666666 lr=327765
+@@END KB9_DoiSoat n=6 elapsed_us=398894 cpu_ms=1372.50000000000000 lr=10305
+@@END TV1_SDT n=200 elapsed_us=84 cpu_ms=0.09000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=187 cpu_ms=0.20000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=457 cpu_ms=0.46500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=166 cpu_ms=0.15000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=248 cpu_ms=0.24000000000000 lr=12
+@@END GHI_LSD_2000 n=11 elapsed_us=184595 cpu_ms=184.27272727272727 lr=67232
+## C3_Nhom1_Nhom2_lan3
+@@END KB7a n=50 elapsed_us=6171 cpu_ms=15.58000000000000 lr=201
+@@END KB7b n=50 elapsed_us=3393 cpu_ms=3.24000000000000 lr=182
+@@END KB7c n=50 elapsed_us=2000 cpu_ms=1.94000000000000 lr=62
+@@END KB7d n=50 elapsed_us=333 cpu_ms=0.34000000000000 lr=12
+@@END KB8a n=50 elapsed_us=2077 cpu_ms=2.02000000000000 lr=105
+@@END KB8b n=50 elapsed_us=1823 cpu_ms=1.80000000000000 lr=94
+@@END KB8_CHECKIN n=200 elapsed_us=82 cpu_ms=0.08500000000000 lr=6 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=6 kq=0
+@@END KB8_PT n=200 elapsed_us=84 cpu_ms=0.07000000000000 lr=6 kq=0
+@@END KB8_DIEM n=200 elapsed_us=61 cpu_ms=0.06500000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=589418 cpu_ms=589.50000000000000 lr=327757
+@@END KB9_DoiSoat n=10 elapsed_us=207448 cpu_ms=803.10000000000000 lr=10307
+@@END TV1_SDT n=200 elapsed_us=61 cpu_ms=0.06000000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=123 cpu_ms=0.13500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=185 cpu_ms=0.19500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=82 cpu_ms=0.09000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=144 cpu_ms=0.14000000000000 lr=12
+@@END GHI_LSD_2000 n=18 elapsed_us=115782 cpu_ms=115.22222222222222 lr=67569
+## C3_Nhom1_Nhom2_lan4
+@@END KB7a n=50 elapsed_us=4694 cpu_ms=15.04000000000000 lr=201
+@@END KB7b n=50 elapsed_us=2132 cpu_ms=2.02000000000000 lr=182
+@@END KB7c n=50 elapsed_us=1315 cpu_ms=1.34000000000000 lr=62
+@@END KB7d n=50 elapsed_us=247 cpu_ms=0.28000000000000 lr=12
+@@END KB8a n=50 elapsed_us=1644 cpu_ms=1.58000000000000 lr=105
+@@END KB8b n=50 elapsed_us=1809 cpu_ms=1.80000000000000 lr=94
+@@END KB8_CHECKIN n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=6 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=6 kq=0
+@@END KB8_PT n=200 elapsed_us=61 cpu_ms=0.06000000000000 lr=6 kq=0
+@@END KB8_DIEM n=200 elapsed_us=61 cpu_ms=0.05000000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=580271 cpu_ms=580.00000000000000 lr=327726
+@@END KB9_DoiSoat n=10 elapsed_us=213729 cpu_ms=804.70000000000000 lr=10312
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=123 cpu_ms=0.12500000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=186 cpu_ms=0.19000000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=61 cpu_ms=0.06500000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=102 cpu_ms=0.11500000000000 lr=12
+@@END GHI_LSD_2000 n=18 elapsed_us=112544 cpu_ms=112.55555555555555 lr=67647
+## C3_Nhom1_Nhom2_lan5
+@@END KB7a n=50 elapsed_us=6446 cpu_ms=14.02000000000000 lr=227
+@@END KB7b n=50 elapsed_us=3009 cpu_ms=2.96000000000000 lr=182
+@@END KB7c n=50 elapsed_us=2332 cpu_ms=2.36000000000000 lr=62
+@@END KB7d n=50 elapsed_us=333 cpu_ms=0.34000000000000 lr=12
+@@END KB8a n=50 elapsed_us=2146 cpu_ms=2.06000000000000 lr=105
+@@END KB8b n=50 elapsed_us=2489 cpu_ms=2.46000000000000 lr=94
+@@END KB8_CHECKIN n=200 elapsed_us=103 cpu_ms=0.10000000000000 lr=6 kq=0
+@@END KB8_CHECKIN_TuNgayTT n=200 elapsed_us=82 cpu_ms=0.09000000000000 lr=6 kq=0
+@@END KB8_PT n=200 elapsed_us=82 cpu_ms=0.07000000000000 lr=6 kq=0
+@@END KB8_DIEM n=200 elapsed_us=62 cpu_ms=0.05500000000000 lr=3 tich=60
+@@END KB9 n=4 elapsed_us=558826 cpu_ms=558.25000000000000 lr=327735
+@@END KB9_DoiSoat n=9 elapsed_us=245621 cpu_ms=968.33333333333333 lr=10313
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=6
+@@END TV3_SanPham n=200 elapsed_us=145 cpu_ms=0.15000000000000 lr=6
+@@END TV4_HoaDon n=200 elapsed_us=206 cpu_ms=0.20500000000000 lr=13
+@@END TV5_LichSuDiem n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=6
+@@END TV6_TonKho n=200 elapsed_us=123 cpu_ms=0.13500000000000 lr=12
+@@END GHI_LSD_2000 n=16 elapsed_us=131213 cpu_ms=130.93750000000000 lr=67596
+## D0_Baseline_bosung1
+@@END TV1_SDT n=168 elapsed_us=11933 cpu_ms=11.92857142857142 lr=1750
+@@END KB7d_DiemTheoHD n=84 elapsed_us=23890 cpu_ms=23.85714285714285 lr=2215
+@@END KB9_TongChiTieu n=33 elapsed_us=62466 cpu_ms=62.51515151515151 lr=901
+@@END KB9_DoiSoat n=15 elapsed_us=141881 cpu_ms=578.53333333333333 lr=10315
+@@END GHI_LSD_1dong n=200 elapsed_us=390 cpu_ms=0.39000000000000 lr=43
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=61 cpu_ms=0.05000000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=40 cpu_ms=0.05500000000000 lr=8
+## D0_Baseline_bosung2
+@@END TV1_SDT n=163 elapsed_us=12320 cpu_ms=12.31901840490797 lr=1750
+@@END KB7d_DiemTheoHD n=84 elapsed_us=23858 cpu_ms=23.82142857142857 lr=2215
+@@END KB9_TongChiTieu n=32 elapsed_us=62863 cpu_ms=62.78125000000000 lr=901
+@@END KB9_DoiSoat n=13 elapsed_us=157933 cpu_ms=665.69230769230769 lr=10313
+@@END GHI_LSD_1dong n=200 elapsed_us=519 cpu_ms=0.53000000000000 lr=43
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=82 cpu_ms=0.06000000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=83 cpu_ms=0.09000000000000 lr=8
+## D0_Baseline_bosung3
+@@END TV1_SDT n=155 elapsed_us=12903 cpu_ms=12.90967741935483 lr=1750
+@@END KB7d_DiemTheoHD n=74 elapsed_us=27396 cpu_ms=27.32432432432432 lr=2215
+@@END KB9_TongChiTieu n=31 elapsed_us=65810 cpu_ms=65.80645161290322 lr=901
+@@END KB9_DoiSoat n=10 elapsed_us=200999 cpu_ms=839.00000000000000 lr=10316
+@@END GHI_LSD_1dong n=200 elapsed_us=539 cpu_ms=0.51000000000000 lr=43
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=82 cpu_ms=0.07000000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=61 cpu_ms=0.07000000000000 lr=8
+## D0_Baseline_bosung4
+@@END TV1_SDT n=153 elapsed_us=13091 cpu_ms=13.09803921568627 lr=1750
+@@END KB7d_DiemTheoHD n=83 elapsed_us=24181 cpu_ms=24.16867469879518 lr=2215
+@@END KB9_TongChiTieu n=32 elapsed_us=63993 cpu_ms=63.90625000000000 lr=901
+@@END KB9_DoiSoat n=12 elapsed_us=179337 cpu_ms=713.25000000000000 lr=10313
+@@END GHI_LSD_1dong n=200 elapsed_us=497 cpu_ms=0.50500000000000 lr=43
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=82 cpu_ms=0.06000000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=61 cpu_ms=0.06000000000000 lr=8
+## D0_Baseline_bosung5
+@@END TV1_SDT n=165 elapsed_us=12188 cpu_ms=12.18787878787878 lr=1750
+@@END KB7d_DiemTheoHD n=81 elapsed_us=24729 cpu_ms=24.74074074074074 lr=2215
+@@END KB9_TongChiTieu n=32 elapsed_us=64146 cpu_ms=64.03125000000000 lr=901
+@@END KB9_DoiSoat n=11 elapsed_us=195568 cpu_ms=795.81818181818181 lr=10311
+@@END GHI_LSD_1dong n=200 elapsed_us=535 cpu_ms=0.53000000000000 lr=43
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=61 cpu_ms=0.06500000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=61 cpu_ms=0.07000000000000 lr=8
+## D1_DeXuat_bosung1
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.03000000000000 lr=6
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=3
+@@END KB9_TongChiTieu n=31 elapsed_us=66774 cpu_ms=66.87096774193548 lr=901
+@@END KB9_DoiSoat n=12 elapsed_us=174301 cpu_ms=700.16666666666666 lr=10314
+@@END GHI_LSD_1dong n=200 elapsed_us=499 cpu_ms=0.50000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=61 cpu_ms=0.05500000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=16
+## D1_DeXuat_bosung2
+@@END TV1_SDT n=200 elapsed_us=20 cpu_ms=0.03500000000000 lr=6
+@@END KB7d_DiemTheoHD n=200 elapsed_us=20 cpu_ms=0.04000000000000 lr=3
+@@END KB9_TongChiTieu n=33 elapsed_us=61688 cpu_ms=61.72727272727272 lr=901
+@@END KB9_DoiSoat n=12 elapsed_us=177753 cpu_ms=707.75000000000000 lr=10315
+@@END GHI_LSD_1dong n=200 elapsed_us=578 cpu_ms=0.57000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=61 cpu_ms=0.05500000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=16
+## D1_DeXuat_bosung3
+@@END TV1_SDT n=200 elapsed_us=20 cpu_ms=0.03000000000000 lr=6
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.03000000000000 lr=3
+@@END KB9_TongChiTieu n=32 elapsed_us=62906 cpu_ms=62.81250000000000 lr=901
+@@END KB9_DoiSoat n=12 elapsed_us=169862 cpu_ms=696.16666666666666 lr=10313
+@@END GHI_LSD_1dong n=200 elapsed_us=515 cpu_ms=0.51000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=61 cpu_ms=0.06000000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=82 cpu_ms=0.07500000000000 lr=16
+## D1_DeXuat_bosung4
+@@END TV1_SDT n=200 elapsed_us=20 cpu_ms=0.03500000000000 lr=6
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.04000000000000 lr=3
+@@END KB9_TongChiTieu n=33 elapsed_us=62844 cpu_ms=62.84848484848484 lr=901
+@@END KB9_DoiSoat n=11 elapsed_us=187121 cpu_ms=772.09090909090909 lr=10312
+@@END GHI_LSD_1dong n=200 elapsed_us=580 cpu_ms=0.58500000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=62 cpu_ms=0.06500000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=82 cpu_ms=0.09000000000000 lr=16
+## D1_DeXuat_bosung5
+@@END TV1_SDT n=200 elapsed_us=63 cpu_ms=0.06000000000000 lr=6
+@@END KB7d_DiemTheoHD n=200 elapsed_us=42 cpu_ms=0.05500000000000 lr=3
+@@END KB9_TongChiTieu n=31 elapsed_us=65364 cpu_ms=65.35483870967741 lr=901
+@@END KB9_DoiSoat n=11 elapsed_us=188308 cpu_ms=773.72727272727272 lr=10312
+@@END GHI_LSD_1dong n=200 elapsed_us=685 cpu_ms=0.67000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=105 cpu_ms=0.09500000000000 lr=6
+@@END GHI_HV_ThemMoi n=200 elapsed_us=103 cpu_ms=0.10000000000000 lr=16
+## D2_UngVienLoai_bosung1
+@@END TV1_SDT n=200 elapsed_us=42 cpu_ms=0.05500000000000 lr=3
+@@END KB7d_DiemTheoHD n=200 elapsed_us=83 cpu_ms=0.08000000000000 lr=3
+@@END KB9_TongChiTieu n=25 elapsed_us=81867 cpu_ms=81.84000000000000 lr=564
+@@END KB9_DoiSoat n=13 elapsed_us=165071 cpu_ms=645.53846153846153 lr=9141
+@@END GHI_LSD_1dong n=200 elapsed_us=578 cpu_ms=0.56500000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=82 cpu_ms=0.08000000000000 lr=12
+@@END GHI_HV_ThemMoi n=200 elapsed_us=82 cpu_ms=0.07500000000000 lr=16
+## D2_UngVienLoai_bosung2
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.03000000000000 lr=3
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.03500000000000 lr=3
+@@END KB9_TongChiTieu n=27 elapsed_us=75893 cpu_ms=75.92592592592592 lr=564
+@@END KB9_DoiSoat n=13 elapsed_us=166946 cpu_ms=635.84615384615384 lr=9144
+@@END GHI_LSD_1dong n=200 elapsed_us=495 cpu_ms=0.50000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=61 cpu_ms=0.07500000000000 lr=12
+@@END GHI_HV_ThemMoi n=200 elapsed_us=81 cpu_ms=0.07000000000000 lr=16
+## D2_UngVienLoai_bosung3
+@@END TV1_SDT n=200 elapsed_us=20 cpu_ms=0.02500000000000 lr=3
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.04000000000000 lr=3
+@@END KB9_TongChiTieu n=26 elapsed_us=77634 cpu_ms=77.61538461538461 lr=564
+@@END KB9_DoiSoat n=9 elapsed_us=223543 cpu_ms=820.55555555555555 lr=9146
+@@END GHI_LSD_1dong n=200 elapsed_us=665 cpu_ms=0.65500000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=107 cpu_ms=0.11000000000000 lr=12
+@@END GHI_HV_ThemMoi n=200 elapsed_us=103 cpu_ms=0.11000000000000 lr=16
+## D2_UngVienLoai_bosung4
+@@END TV1_SDT n=200 elapsed_us=41 cpu_ms=0.04500000000000 lr=3
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.05000000000000 lr=3
+@@END KB9_TongChiTieu n=26 elapsed_us=79141 cpu_ms=79.15384615384615 lr=564
+@@END KB9_DoiSoat n=11 elapsed_us=199490 cpu_ms=801.81818181818181 lr=9145
+@@END GHI_LSD_1dong n=200 elapsed_us=601 cpu_ms=0.59000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=82 cpu_ms=0.08500000000000 lr=12
+@@END GHI_HV_ThemMoi n=200 elapsed_us=83 cpu_ms=0.09000000000000 lr=16
+## D2_UngVienLoai_bosung5
+@@END TV1_SDT n=200 elapsed_us=61 cpu_ms=0.06000000000000 lr=3
+@@END KB7d_DiemTheoHD n=200 elapsed_us=41 cpu_ms=0.05500000000000 lr=3
+@@END KB9_TongChiTieu n=24 elapsed_us=84853 cpu_ms=84.91666666666666 lr=564
+@@END KB9_DoiSoat n=9 elapsed_us=235720 cpu_ms=865.00000000000000 lr=9142
+@@END GHI_LSD_1dong n=200 elapsed_us=706 cpu_ms=0.70000000000000 lr=59
+@@END GHI_HV_CapNhatDiem n=200 elapsed_us=124 cpu_ms=0.12000000000000 lr=12
+@@END GHI_HV_ThemMoi n=200 elapsed_us=124 cpu_ms=0.11000000000000 lr=16

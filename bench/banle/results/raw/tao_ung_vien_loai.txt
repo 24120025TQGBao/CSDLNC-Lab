@@ -1,0 +1,4 @@
+@@INDEX IX_HOI_VIEN_SDT_Bao create_ms=112
+@@INDEX IX_TH_CHI_TIEU_NGAY_Ngay create_ms=96
+@@INDEX IX_HOA_DON_NgayThanhToan create_ms=115
+@@INDEX IX_LICH_SU_DIEM_MaHD_KhongLoc create_ms=163
