@@ -3,7 +3,7 @@
 - **Người phụ trách:** Nguyễn Hoàng Như Dung (FL-03, FL-04, FL-12)
 - **Nhánh git:** `feature/index-banle` (tạo từ `master` ngày 24/12/2026)
 - **Source cài đặt nonclustered index:** [db/04_indexes_banle.sql](../db/04_indexes_banle.sql)
-- **Sửa thủ tục:** [db/02_procs_banle.sql](../db/02_procs_banle.sql), `usp_HuyHoaDonDaThanhToan` (KB8) thêm điều kiện `c.ThoiGianVao >= @NgayThanhToan` khi kiểm tra gói đã check-in
+- **Sửa thủ tục:** [db/02_procs_banle.sql](../db/02_procs_banle.sql), `usp_HuyHoaDonDaThanhToan` (KB8) thêm điều kiện `c.ThoiGianVao >= @KichHoatSomNhat` khi kiểm tra gói đã check-in; `usp_ThanhToanHoaDon` (KB7) chặn hội viên không hoạt động mua gói (BR75)
 - **Source kiểm thử & đo hiệu năng:** thư mục [bench/banle/](../bench/banle/) (liệt kê ở mục 9)
 - **Kết quả đo:** [bench/banle/results/tong_hop.md](../bench/banle/results/tong_hop.md), [bench/banle/results/tong_hop_bo_sung.md](../bench/banle/results/tong_hop_bo_sung.md), log từng lần đo [bench/banle/results/raw/tom_tat_cac_lan_do.txt](../bench/banle/results/raw/tom_tat_cac_lan_do.txt), actual execution plan [bench/banle/results/plans/](../bench/banle/results/plans/)
 - **Tài liệu căn cứ:** [docs/KichBan_MauTruyVan_BanLe_TonKho_HoaDon.docx](KichBan_MauTruyVan_BanLe_TonKho_HoaDon.docx), [docs/demo-contract.md](demo-contract.md), [docs/schema.md](schema.md), `docs/index-design.md` (nhánh `feature/index-prep`)
@@ -36,7 +36,7 @@
 |---|---|---|
 | `C0_Baseline` | Chỉ index có trong `db/01_schema.sql` | bản gốc trên `master` |
 | `C1_Nhom1` | + 3 index đề xuất (mục 3) | bản gốc |
-| `C2_Nhom1_KB8moi` | + 3 index đề xuất | **bản sửa** (`ThoiGianVao >= @NgayThanhToan`) |
+| `C2_Nhom1_KB8moi` | + 3 index đề xuất | **bản sửa lần đầu** (`ThoiGianVao >= @NgayThanhToan`, xem mục 3) |
 | `C3_Nhom1_Nhom2` | + 3 index đề xuất + 2 ứng viên `CHECK_IN(MaGoiDaMua)`, `LICH_HEN_PT(MaGoiDaMua) INCLUDE (TrangThai)` | bản gốc |
 | `D0_Baseline` / `D1_DeXuat` / `D2_UngVienLoai` | Đo bổ sung: chi phí ghi từng dòng, ứng viên bị loại, cache lạnh (mục 6, 7) | bản sửa |
 
@@ -88,10 +88,12 @@ Số liệu từ `sys.dm_db_index_physical_stats(..., 'SAMPLED')` trên `FitLife
 
 ```sql
 IF EXISTS (SELECT 1 FROM dbo.CHECK_IN AS c JOIN @Goi AS g ON g.MaGoiDaMua = c.MaGoiDaMua
-           WHERE c.ThoiGianVao >= @NgayThanhToan)
+           WHERE c.ThoiGianVao >= @KichHoatSomNhat)
 ```
 
-Gói chỉ được tạo lúc thanh toán nên không thể có check-in trước `NgayThanhToan` (đã kiểm trên bộ benchmark: **0** lượt check-in nào có `ThoiGianVao < NgayThanhToan` của hóa đơn gốc). Điều kiện thêm vào cho phép SQL Server **seek trên clustered `CX_CHECK_IN_ThoiGianVao`** từ ngày thanh toán (thủ tục chỉ cho hủy trong 7 ngày sau thanh toán) thay vì quét 6,42 triệu dòng, mà không phải thêm index lên `CHECK_IN` (đúng đề xuất trong `docs/index-design.md`).
+`@KichHoatSomNhat` là `NgayKichHoat` nhỏ nhất của các gói thuộc hóa đơn, đọc sau khi đã khóa gói. Lượt check-in đầu tiên đặt `NgayKichHoat` bằng đúng giờ vào, các lượt sau chỉ hợp lệ khi `NgayKichHoat <= giờ vào`, nên mọi lượt check-in của gói đều có `ThoiGianVao >= NgayKichHoat` (đã kiểm trên bộ benchmark: **0** trong 6.423.103 lượt vi phạm). Điều kiện này cho phép SQL Server **seek trên clustered `CX_CHECK_IN_ThoiGianVao`** thay vì quét 6,42 triệu dòng, mà không phải thêm index lên `CHECK_IN`.
+
+Bản đầu tiên của phần sửa này dùng `@NgayThanhToan` (theo đề xuất trong `docs/index-design.md`). Cách đó bỏ sót lượt check-in có giờ ghi trước lúc thanh toán, vì `usp_CheckIn_VaoCong` nhận giờ vào từ tham số và không so với `NgayThanhToan`; khi đó KB8 cho hủy một gói đã dùng. Ca K16 trong `test_FL04_huy_hoa_don.sql` kiểm tra đúng tình huống này. Các bảng ở mục 4 đo bằng bản dùng `@NgayThanhToan`. Đo lại KB8 với bản cuối: gói đã kích hoạt đọc `CHECK_IN` **547** logical reads (bản trước 549), gói chưa kích hoạt đọc **0**, nên kết luận về hiệu năng không đổi.
 
 ---
 
@@ -133,14 +135,14 @@ Các bước đọc của KB8 đo riêng (elapsed ms; CPU ms; logical reads, m�
 | Bước | C0 | C1 | C2 | C3 (có index nhóm 2) |
 |---|---|---|---|---|
 | `KB8_CHECKIN` kiểm tra gói đã check-in, câu gốc | 1.436; 1.436,50; 60.220 | 1.568; 1.568,00; 60.220 | 1.682; 1.682,00; 60.220 | 0,082; 0,09; 6 |
-| `KB8_CHECKIN_TuNgayTT` câu sửa (thêm `ThoiGianVao >= NgayThanhToan`) | **12,26; 12,27; 549** | 14,03; 14,02; 549 | 14,39; 14,38; 549 | 0,082; 0,08; 6 |
+| `KB8_CHECKIN_TuNgayTT` câu có thêm `ThoiGianVao >= NgayThanhToan` | **12,26; 12,27; 549** | 14,03; 14,02; 549 | 14,39; 14,38; 549 | 0,082; 0,08; 6 |
 | `KB8_PT` kiểm tra buổi PT đã hoàn thành | 50,64; 50,58; 2.143 | 57,93; 57,91; 2.143 | 57,35; 57,29; 2.143 | 0,082; 0,07; 6 |
 | `KB8_DIEM` đọc điểm đã dùng/đã tích theo hóa đơn | 25,64; 25,65; 2.215 | **0,061; 0,06; 3** | 0,041; 0,04; 3 | 0,062; 0,06; 3 |
 
 Nhận xét:
 
 1. **Phần do index B1:** `LICH_SU_DIEM` 2.222 → 15–16 logical reads; KB8b (không có gói) 28,44 → 3,14 ms.
-2. **Phần do sửa câu lệnh:** chỉ riêng điều kiện `ThoiGianVao >= @NgayThanhToan` đưa bước kiểm tra check-in từ 1.436 ms xuống 12,26 ms (**117 lần**), logical reads `CHECK_IN` 60.217 → 546 (**110 lần**). Cả thủ tục KB8a: 1.589 ms → 85,27 ms (**18,6 lần**) mà không thêm index nào trên bảng lớn nhất hệ thống.
+2. **Phần do sửa câu lệnh:** chỉ riêng việc thêm cận dưới cho `ThoiGianVao` đưa bước kiểm tra check-in từ 1.436 ms xuống 12,26 ms (**117 lần**), logical reads `CHECK_IN` 60.217 → 546 (**110 lần**). Cả thủ tục KB8a: 1.589 ms → 85,27 ms (**18,6 lần**) mà không thêm index nào trên bảng lớn nhất hệ thống.
 3. **Index nhóm 2 (`CHECK_IN(MaGoiDaMua)`, `LICH_HEN_PT(MaGoiDaMua)`) cho KB8a nhanh nhất (2,08 ms) nhưng KHÔNG đưa vào bộ cài đặt**:
    - `IX_CHECK_IN_MaGoiDaMua` nặng **199,39 MB**, tạo mất **8,57 giây**, và phải cập nhật ở mỗi lượt check-in (bộ benchmark: 6.423.103 lượt trong 1 năm, khoảng 17.600 lượt/ngày) chỉ để phục vụ KB8 (15 lần/ngày). Sau khi sửa câu lệnh, bước này chỉ còn 12 ms.
    - `IX_LICH_HEN_PT_MaGoiDaMua` (8,77 MB, tạo 180 ms) giảm 50 ms của bước kiểm tra PT, nhưng mỗi lần đặt hoặc đổi trạng thái lịch PT đều phải cập nhật index này; KB8 chỉ 15 lần/ngày × khoảng 85 ms là chấp nhận được. Nhóm (Bảo, Thư) cũng đã loại hai index này trong `docs/index-design.md` và FL-17.
@@ -222,8 +224,8 @@ Mỗi bộ test chạy trên một bản restore riêng của `FitLifeHub_smoke.
 
 | Bộ test | Kết quả |
 |---|---|
-| [tests/banle/test_FL03_thanh_toan.sql](../tests/banle/test_FL03_thanh_toan.sql) (KB7) | **16/16 ĐẠT** |
-| [tests/banle/test_FL04_huy_hoa_don.sql](../tests/banle/test_FL04_huy_hoa_don.sql) (KB8, gồm ca gói đã check-in phải bị chặn) | **19/19 ĐẠT** |
+| [tests/banle/test_FL03_thanh_toan.sql](../tests/banle/test_FL03_thanh_toan.sql) (KB7, gồm ca hội viên bị khóa hoặc ngừng sử dụng không được mua gói) | **19/19 ĐẠT** |
+| [tests/banle/test_FL04_huy_hoa_don.sql](../tests/banle/test_FL04_huy_hoa_don.sql) (KB8, gồm ca gói đã check-in phải bị chặn, kể cả khi giờ check-in ghi trước lúc thanh toán) | **20/20 ĐẠT** |
 | [tests/banle/test_FL12_xet_hang.sql](../tests/banle/test_FL12_xet_hang.sql) (KB9) | **8/8 ĐẠT** |
 
 ---
@@ -233,7 +235,7 @@ Mỗi bộ test chạy trên một bản restore riêng của `FitLifeHub_smoke.
 | File | Nội dung |
 |---|---|
 | [db/04_indexes_banle.sql](../db/04_indexes_banle.sql) | Cài 3 nonclustered index B1, B2, B3 |
-| [db/02_procs_banle.sql](../db/02_procs_banle.sql) | KB8 thêm điều kiện `ThoiGianVao >= @NgayThanhToan` |
+| [db/02_procs_banle.sql](../db/02_procs_banle.sql) | KB8 thêm điều kiện `ThoiGianVao >= @KichHoatSomNhat`; KB7 chặn hội viên không hoạt động mua gói |
 | [bench/banle/banle_index_benchmark.sql](../bench/banle/banle_index_benchmark.sql) | 18 ca đo KB7, KB8, KB9, BL-TV1..6 và ghi 2.000 bút toán; mở được trực tiếp trong SSMS |
 | [bench/banle/banle_do_bo_sung.sql](../bench/banle/banle_do_bo_sung.sql) | 7 ca đo bổ sung: chi phí ghi từng dòng, các câu dùng để so ứng viên bị loại |
 | [bench/banle/banle_demo_ssms.sql](../bench/banle/banle_demo_ssms.sql) | Demo trước/sau trong SSMS bằng hint `WITH (INDEX(...))` cho BL-TV1, BL-TV5, điểm theo hóa đơn, kiểm tra check-in của KB8 |
@@ -276,7 +278,7 @@ Xem trên SSMS:
 | B1 `IX_LICH_SU_DIEM_MaHD` (có lọc) | **Cài** | KB7 26–28 ms → 0,4–5,4 ms; KB8 đọc điểm 2.215 → 3 LR |
 | B2 `IX_LICH_SU_DIEM_MaHV_ThoiDiem` | **Cài** | BL-TV5 25,79 → 0,082 ms; 2.218 → 6 LR |
 | B3 `IX_HOI_VIEN_SDT` | **Cài** | BL-TV1 13,03 → 0,061 ms; 1.750 → 6 LR |
-| KB8: thêm `ThoiGianVao >= @NgayThanhToan` | **Sửa thủ tục** | KB8 1.589 → 85 ms; `CHECK_IN` 60.217 → 546 LR; không cần index 199 MB trên `CHECK_IN` |
+| KB8: thêm `ThoiGianVao >= @KichHoatSomNhat` | **Sửa thủ tục** | KB8 1.589 → 85 ms; `CHECK_IN` 60.217 → 546 LR; không cần index 199 MB trên `CHECK_IN` |
 | `CHECK_IN(MaGoiDaMua)`, `LICH_HEN_PT(MaGoiDaMua)` | Loại | Chi phí ghi trên bảng lớn/ghi nhiều, chỉ phục vụ KB8 15 lần/ngày |
 | `HOI_VIEN(SDT) INCLUDE`, `TH_CHI_TIEU_NGAY(Ngay)`, `HOA_DON(NgayThanhToan)` | Loại | Không nhanh hơn hoặc làm ghi tốn hơn (mục 6.2) |
 

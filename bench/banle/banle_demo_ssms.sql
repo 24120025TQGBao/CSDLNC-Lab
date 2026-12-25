@@ -53,18 +53,18 @@ SELECT MaHD, Loai, SoDiem FROM dbo.LICH_SU_DIEM WHERE MaHD = @MaHD;
 SET STATISTICS IO, TIME OFF;
 GO
 
-DECLARE @MaGoi CHAR(10), @NgayTT DATETIME2(0);
-SELECT TOP (1) @MaGoi = g.MaGoiDaMua, @NgayTT = h.NgayThanhToan
-FROM dbo.HOA_DON AS h JOIN dbo.GOI_DA_MUA AS g ON g.MaHD = h.MaHD
-WHERE h.TrangThai = N'Đã thanh toán' AND h.NgayThanhToan >= '2026-12-05T12:00:00' AND g.TrangThai = N'Chưa kích hoạt'
+DECLARE @MaGoi CHAR(10), @KichHoat DATETIME2(0);
+SELECT TOP (1) @MaGoi = g.MaGoiDaMua, @KichHoat = g.NgayKichHoat
+FROM dbo.HOA_DON AS h JOIN dbo.GOI_DA_MUA AS g ON g.MaHD = h.MaHD JOIN dbo.GOI_DICH_VU AS d ON d.MaGoi = g.MaGoi
+WHERE h.TrangThai = N'Đã thanh toán' AND h.NgayThanhToan >= '2026-12-05T12:00:00' AND g.TrangThai = N'Đang hiệu lực' AND d.MaDV = 'PT'
 ORDER BY g.MaGoiDaMua;
 SET STATISTICS IO, TIME ON;
 
 PRINT N'=== 4A. KB8 gói đã check-in chưa: TRƯỚC (quét cả CHECK_IN) ===';
 SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.CHECK_IN WHERE MaGoiDaMua = @MaGoi) THEN 1 ELSE 0 END AS DaCheckIn;
 
-PRINT N'=== 4B. KB8 gói đã check-in chưa: SAU (chỉ đọc từ ngày thanh toán) ===';
-SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.CHECK_IN WHERE MaGoiDaMua = @MaGoi AND ThoiGianVao >= @NgayTT) THEN 1 ELSE 0 END AS DaCheckIn;
+PRINT N'=== 4B. KB8 gói đã check-in chưa: SAU (chỉ đọc từ ngày kích hoạt gói) ===';
+SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.CHECK_IN WHERE MaGoiDaMua = @MaGoi AND ThoiGianVao >= @KichHoat) THEN 1 ELSE 0 END AS DaCheckIn;
 
 SET STATISTICS IO, TIME OFF;
 GO
