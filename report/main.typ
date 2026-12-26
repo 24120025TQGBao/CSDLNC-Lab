@@ -1,5 +1,129 @@
-2
-== Phân chia công việc và đánh giá kết quả
+#set document(
+  title: "Báo cáo Đồ án Thực hành — Hệ thống Quản lý Phòng tập FitLife Hub (Giai đoạn 1 & 2)",
+  author: ("Thiều Quới Gia Bảo", "Đỗ Quỳnh Anh Thư", "Nguyễn Khánh Đăng", "Nguyễn Hoàng Như Dung"),
+)
+
+#set page(
+  paper: "a4",
+  margin: (top: 2.2cm, bottom: 2.2cm, left: 2.2cm, right: 2.2cm),
+  numbering: "1",
+  number-align: center,
+)
+
+#set text(
+  font: "Libertinus Serif",
+  size: 10.5pt,
+  lang: "vi",
+)
+
+#set par(
+  justify: true,
+  leading: 0.65em,
+)
+
+#set heading(numbering: "1.1.")
+#show heading.where(level: 1): it => {
+  v(0.6em)
+  text(size: 15pt, weight: "bold", it)
+  v(0.3em)
+}
+#show heading.where(level: 2): it => {
+  v(0.5em)
+  text(size: 12.5pt, weight: "bold", it)
+  v(0.2em)
+}
+#show heading.where(level: 3): it => {
+  v(0.4em)
+  text(size: 11pt, weight: "bold", it)
+  v(0.15em)
+}
+#show heading.where(level: 4): it => {
+  v(0.3em)
+  text(size: 10.5pt, weight: "bold", it)
+  v(0.1em)
+}
+
+#set table(
+  stroke: 0.5pt + luma(140),
+  inset: 4.5pt,
+)
+#show table.cell: set par(justify: false)
+
+#show raw: set text(font: "Liberation Mono", size: 8.2pt)
+#show table.cell: it => {
+  show raw: set text(size: 7.4pt)
+  it
+}
+#show raw.where(block: false): it => highlight(
+  fill: luma(244),
+  extent: 1pt,
+  radius: 2pt,
+  it,
+)
+#show raw.where(block: true): block.with(
+  width: 100%,
+  fill: luma(248),
+  stroke: 0.5pt + luma(200),
+  inset: 8pt,
+  radius: 3pt,
+  breakable: true,
+)
+
+// ========================= TRANG BÌA =========================
+#page(numbering: none)[
+  #set align(center)
+  #v(0.5cm)
+  #text(size: 12pt)[ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH] \
+  #text(size: 12pt, weight: "bold")[TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN] \
+  #text(size: 12pt, weight: "bold")[KHOA CÔNG NGHỆ THÔNG TIN]
+
+  #v(2.0cm)
+  #text(size: 15pt, weight: "bold")[CƠ SỞ DỮ LIỆU NÂNG CAO] \
+  #v(0.4cm)
+  #text(size: 14pt, weight: "bold")[ĐỒ ÁN THỰC HÀNH] \
+  #v(0.9cm)
+  #text(size: 20pt, weight: "bold")[BÁO CÁO GIAI ĐOẠN 2] \
+  #v(0.25cm)
+  #text(size: 12pt, style: "italic")[(Tổng hợp Giai đoạn 1 và Giai đoạn 2)] \
+  #v(0.9cm)
+  #text(size: 17pt, weight: "bold")[HỆ THỐNG QUẢN LÝ PHÒNG TẬP FITLIFE HUB]
+
+  #v(1.8cm)
+  #align(left)[
+    #set par(justify: false)
+    *Giảng viên thực hành:* ThS. Tiết Gia Hồng \
+    *Lớp:* CQ2024/1 \
+    *Nhóm:* 3 \
+    *Mã đề tài:* 2627.ADB.01
+
+    #v(0.6cm)
+    *Thành viên thực hiện:*
+    #v(0.2cm)
+    #table(
+      columns: (1fr, 2fr),
+      stroke: none,
+      inset: (x: 0pt, y: 3pt),
+      align: (left, right),
+      [24120025], [Thiều Quới Gia Bảo],
+      [24120143], [Đỗ Quỳnh Anh Thư],
+      [24120171], [Nguyễn Khánh Đăng],
+      [24120175], [Nguyễn Hoàng Như Dung],
+    )
+  ]
+
+  #v(1fr)
+  #text(size: 11pt)[Thành phố Hồ Chí Minh, Tháng 12 năm 2026]
+  #v(0.5cm)
+]
+
+// ========================= MỤC LỤC =========================
+#counter(page).update(1)
+#outline(title: "Mục lục", depth: 3, indent: auto)
+#pagebreak()
+
+= Kết quả triển khai đồ án
+
+== Phân chia công việc và đánh giá kết quả giai đoạn 1
 
 - Nhóm triển khai và phân chia công việc trên công cụ Jira của Atlassian, được tổng hợp lại theo bảng ở dưới:
 
@@ -32,13 +156,51 @@
   - *Phân tích tần suất.* Các bảng tần suất ghi nhận chức năng, thao tác, số lượt ước tính và mức độ sử dụng. Check-in, check-out và tra cứu lượt đang mở là các thao tác có tải cao. Thanh toán và đặt lịch PT cũng được ưu tiên vì mỗi giao dịch có thể cập nhật nhiều dữ liệu liên quan. Các tần suất là ước lượng phục vụ thiết kế và xây dựng tải thử nghiệm.
   - *Thiết kế luận lý.* Lược đồ gồm 18 quan hệ. Báo cáo đã xác định khóa, phụ thuộc hàm và dạng chuẩn, đồng thời mô tả ý nghĩa và khả năng nhận giá trị `NULL` của các thuộc tính.
 
-== Ghi chú sử dụng LLMs của nhóm trong giai đoạn này
-- Trong giai đoạn này, nhóm đã sử dụng các LLMs (Gemini, Claude, ChatGPT) cho các việc sau đây:
-  - Sinh tài liệu gợi ý về nghiệp vụ cho các phân hệ
-  - Gợi ý thiết kế ERDs và Lược đồ quan hệ
-  - Hỗ trợ viết báo cáo: sinh template, reformat báo cáo, chỉnh sửa các lỗi câu từ trong báo cáo
-  - Hỗ trợ trong việc rà soát và đánh giá các công việc của từng thành viên
-- Nhóm gặp khó khăn khi tiếp cận và trao đổi với nhân sự tại các cơ sở gym và spa, đặc biệt với quy mô tương đương FitLife Hub, đặc biệt về số lượng chi nhánh và lưu lượng check-in giờ cao điểm. Vì vậy, nhóm xây dựng đặc tả dựa trên bối cảnh của đề bài và các giả định nghiệp vụ được đề xuất bởi các LLMs. Các tần suất do nhóm bổ sung là ước lượng phục vụ thiết kế và xây dựng kịch bản thử nghiệm.
+== Phân chia công việc và đánh giá kết quả giai đoạn 2
+
+Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira (`FL-01` đến `FL-23`) và GitHub (quy trình nhánh tính năng + Pull Request review chéo trước khi gộp vào `master`):
+
+#table(
+  columns: (auto, 1.1fr, 2.85fr, 0.72fr, 1.85fr),
+  align: (left, left, left, center, left),
+  inset: 4.5pt,
+  table.header(
+    [*MSSV*],
+    [*Thành viên*],
+    [*Công việc và sản phẩm phụ trách (Giai đoạn 2)*],
+    [*Hoàn thành*],
+    [*Đánh giá đóng góp*],
+  ),
+  [24120025], [Thiều Quới Gia Bảo],
+  [Thiết kế DDL chuẩn (`db/01_schema.sql`), phân vùng `CHECK_IN` (`db/05_partition.sql`), tối ưu kiểu dữ liệu vật lý, bộ sinh & kiểm chứng dữ liệu (`data-gen/`), Docker auto-init; cài thủ tục KB1–KB2 (`FL-01`), kiểm thử biên & race 2 chi nhánh (`FL-08`), benchmark phân vùng & index Check-in (`FL-13`/`FL-16`), tổng hợp Ma trận Truy vấn – Quan hệ, thiết kế Index/Trigger chung, hợp nhất `db/04_indexes.sql`; xây dựng khung ứng dụng demo React + Express & phân hệ Check-in + Performance Lab (`FL-20`).],
+  [*100%*],
+  [Hoàn thành toàn bộ hạ tầng DB, bộ sinh 6,42 triệu dòng, thủ tục KB1–KB2, benchmark `FL-13`/`FL-16`, tài liệu kiến trúc và ứng dụng demo `FL-20` chạy thật trên bộ benchmark.],
+  [24120143], [Đỗ Quỳnh Anh Thư],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn PT/QLNS (13 truy vấn); cài thủ tục KB3.1–KB3.3\*, KB4.1–KB4.3\* (`FL-02`); bộ test đồng thời chống đặt trùng 3 phiên (`FL-09`), test tránh deadlock giữa KB3.2 và KB8 (`FL-10`), bộ fixture tái lập 22 ca (`FL-14`); review Clustered Index & đo hiệu năng Nonclustered Index `I3` kèm write penalty (`FL-17`); chuẩn bị module ứng dụng `FL-21`.],
+  [*100%*],
+  [Hoàn thành toàn bộ thủ tục, bộ test đồng thời (`FL-09`/`FL-10`/`FL-14` đạt 100%, 0 deadlock), benchmark `FL-17` kèm file `.sqlplan` SSMS và đối chiếu write penalty thực nghiệm.],
+  [24120171], [Nguyễn Khánh Đăng],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn Chi nhánh & Báo cáo (8 truy vấn); cài thủ tục KB5 lấp đầy theo giờ, KB6 doanh thu ngày & đối soát, quản trị chi nhánh `CN-TVP5/6` (`FL-05`/`FL-06`/`FL-07`); đo kiểm 4 cấu hình `C1`–`C4` cho KB5 (`KB5a`, `KB5b`, `KB5-SP`) và so sánh KB6 `SUMMARY` vs `SOURCE` kèm 60 file `.sqlplan` (`FL-19`); chuẩn bị module ứng dụng `FL-23`.],
+  [*100%*],
+  [Hoàn thành toàn bộ thủ tục báo cáo & quản trị chi nhánh, đo kiểm đầy đủ 4 cấu hình `C1`–`C4`, phát hiện điểm tối ưu `DOP=8` trong `usp_BaoCao_LapDayTheoGio` và xác nhận `0` sai lệch đối soát KB6.],
+  [24120175], [Nguyễn Hoàng Như Dung],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn Bán lẻ – Tồn kho – Hóa đơn – Điểm thưởng (10 truy vấn); cài thủ tục KB7 thanh toán nguyên tử (`FL-03`), KB8 hủy hóa đơn 7 ngày (`FL-04`), KB9 xét hạng hằng đêm & SQL Agent job (`FL-12`); review Clustered Index 9 bảng, benchmark 3 index `B1`–`B3` (`I4`–`I6`), sửa KB8 dùng `@KichHoatSomNhat`, đo cache lạnh & chi phí ghi (`feature/index-banle`); chuẩn bị module ứng dụng `FL-22`.],
+  [*100%*],
+  [Hoàn thành toàn bộ thủ tục bán lẻ (`FL-03`/`FL-04`/`FL-12` đạt 47/47 ca test), benchmark đầy đủ warm/cold cache & write penalty, loại được index 199 MB trên `CHECK_IN` nhờ tối ưu câu lệnh KB8.],
+)
+
+- Đánh giá kết quả chung giai đoạn 2:
+  - *Thiết kế vật lý & chuẩn hóa dữ liệu thử nghiệm.* Nhóm xây dựng bộ sinh dữ liệu tất định (`seed = 262701`) tạo hơn *7,53 triệu dòng* (trong đó `CHECK_IN` có *6.423.103 dòng* trên 12 tháng, 80.000 hội viên, 163.872 hóa đơn, 160.061 lịch PT), vượt qua 100% kiểm tra toàn vẹn của `data-gen/verify.sql`.
+  - *Cài đặt thủ tục & kiểm thử đồng thời.* Toàn bộ *20 Stored Procedures* (KB1–KB9, quản trị chi nhánh, đối soát) cùng thứ tự khóa chung chống deadlock dưới `RCSI` đã vượt qua kiểm thử đơn vị và kiểm thử tranh chấp song song (`0` double-booking, `0` double-check-in, `0` deadlock).
+  - *Tối ưu Partition & Index dựa trên số đo thực tế.* Trên SQL Server 2022 Developer, nhóm chốt phân vùng tháng `CHECK_IN` (`15` phân vùng `RANGE RIGHT`) và bộ *6 Nonclustered Index* (`I1`–`I6`, tổng `~301 MB`) sau khi chủ động loại bỏ các ứng viên gây *write penalty* hoặc làm chậm kế hoạch thực thi.
+  - *Ứng dụng demo mức ứng dụng.* Xây dựng ứng dụng web Node.js + Express (`api/`) và React + Vite (`web/`) kết nối song song hai CSDL (`FitLifeHub` Baseline và `FitLifeHubPartitioned` Tuned), đo thời gian thực thi SQL thực tế đến từng mili-giây (`ms`), hoàn thiện phân hệ Check-in & Performance Lab (`FL-20`) và khung tích hợp tách mô-đun cho 3 phân hệ còn lại (`FL-21`–`FL-23`).
+
+== Ghi chú sử dụng LLMs của nhóm trong cả hai giai đoạn
+- Trong giai đoạn 1 và giai đoạn 2, nhóm đã sử dụng các LLMs (Gemini, Claude, ChatGPT) để hỗ trợ:
+  - Giai đoạn 1: sinh tài liệu gợi ý nghiệp vụ, gợi ý thiết kế ERD và lược đồ quan hệ, rà soát câu từ và định dạng báo cáo.
+  - Giai đoạn 2: hỗ trợ viết khung script sinh dữ liệu Python (`data-gen/generate.py`), rà soát cú pháp T-SQL/thứ tự khóa chống deadlock trong các Stored Procedures, sinh script đo `STATISTICS IO/TIME` tự động, hỗ trợ thiết kế giao diện React + Express demo và biên tập báo cáo Typst.
+- Toàn bộ kết quả đo hiệu năng (`ms`, `logical reads`, `Actual Partition Count`, file `.sqlplan`) và kết quả kiểm thử đồng thời trong báo cáo đều được *chạy trực tiếp trên SQL Server 2022 Developer* từ dữ liệu thật của nhóm, không sử dụng số liệu ước đoán thay cho số đo thực nghiệm.
+- Riêng các giả định quy mô tải ban đầu ở giai đoạn 1 (do khó tiếp cận số liệu vận hành thực tế của chuỗi phòng tập lớn) được giữ nguyên làm cơ sở xây dựng bộ sinh `benchmark` và kiểm thử tải ở giai đoạn 2.
 #pagebreak()
 
 // Mục 2 (bản tái cấu trúc theo toàn hệ thống). Không bao gồm ER/RM.
@@ -1129,3 +1291,9 @@ Trong các bảng dưới đây, PK là khóa chính và FK là khóa ngoại. U
   ([`TuLuc`], [Thời điểm bắt đầu công tác tại chi nhánh.], []),
   ([`DenLuc`], [Thời điểm kết thúc đợt công tác.], [NULL nếu đợt công tác còn mở.]),
 )
+
+#pagebreak()
+#include "phase2_physical.typ"
+
+#pagebreak()
+#include "phase2_app.typ"
