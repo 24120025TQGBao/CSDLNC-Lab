@@ -1,0 +1,46 @@
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'HOI_VIEN'. Scan count 0, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 1485, physical reads 0, page server reads 0, read-ahead reads 63, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@BEGIN LANH_TV1_SDT_1
+Table 'HOI_VIEN'. Scan count 1, logical reads 6, physical reads 6, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_TV1_SDT_1 n=1 elapsed_us=0 cpu_ms=1 lr=6
+@@BEGIN LANH_TV1_SDT_2
+Table 'HOI_VIEN'. Scan count 1, logical reads 6, physical reads 6, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_TV1_SDT_2 n=1 elapsed_us=4103 cpu_ms=0 lr=6
+@@BEGIN LANH_TV1_SDT_3
+Table 'HOI_VIEN'. Scan count 1, logical reads 6, physical reads 6, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_TV1_SDT_3 n=1 elapsed_us=4093 cpu_ms=1 lr=6
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 1485, physical reads 3, page server reads 0, read-ahead reads 1544, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@BEGIN LANH_TV5_LichSuDiem_1
+Table 'HOI_VIEN'. Scan count 0, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_TV5_LichSuDiem_1 n=1 elapsed_us=4226 cpu_ms=1 lr=6
+@@BEGIN LANH_TV5_LichSuDiem_2
+Table 'HOI_VIEN'. Scan count 0, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_TV5_LichSuDiem_2 n=1 elapsed_us=4223 cpu_ms=0 lr=6
+@@BEGIN LANH_TV5_LichSuDiem_3
+Table 'HOI_VIEN'. Scan count 0, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_TV5_LichSuDiem_3 n=1 elapsed_us=8416 cpu_ms=1 lr=6
+Table 'HOA_DON'. Scan count 1, logical reads 2731, physical reads 1, page server reads 0, read-ahead reads 2722, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 120, physical reads 1, page server reads 0, read-ahead reads 24, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 48, logical reads 102715, physical reads 1, page server reads 0, read-ahead reads 2132, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DA_MUA'. Scan count 457, logical reads 2540, physical reads 1, page server reads 0, read-ahead reads 16, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHECK_IN'. Scan count 51, logical reads 3069465, physical reads 1, page server reads 0, read-ahead reads 60213, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 173, physical reads 1, page server reads 0, read-ahead reads 16, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@BEGIN LANH_KB8_DIEM_1
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_KB8_DIEM_1 n=1 elapsed_us=4121 cpu_ms=1 lr=3
+@@BEGIN LANH_KB8_DIEM_2
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_KB8_DIEM_2 n=1 elapsed_us=0 cpu_ms=0 lr=3
+@@BEGIN LANH_KB8_DIEM_3
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Table 'LICH_SU_DIEM'. Scan count 1, logical reads 3, physical reads 3, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+@@END LANH_KB8_DIEM_3 n=1 elapsed_us=0 cpu_ms=1 lr=3

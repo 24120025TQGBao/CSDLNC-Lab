@@ -56,7 +56,7 @@ BEGIN
         THROW 51006, N'Số điểm dùng không được âm.', 1;
 
     DECLARE @MaCN CHAR(4), @MaHV CHAR(10), @TrangThai NVARCHAR(20), @NgayLap DATETIME2(0);
-    DECLARE @DiemHienCo INT = 0, @Hang VARCHAR(8) = NULL, @TyLeHang INT = 0;
+    DECLARE @DiemHienCo INT = 0, @Hang VARCHAR(8) = NULL, @TyLeHang INT = 0, @TrangThaiHV NVARCHAR(20) = NULL;
     DECLARE @TongTien BIGINT, @SauHang BIGINT, @TienDiem BIGINT, @Du BIGINT, @GiamGia BIGINT,
             @ThucThu BIGINT, @DTSP BIGINT, @DTGoi BIGINT, @DiemTich INT = 0;
     DECLARE @MaSP CHAR(7), @SL INT, @msg NVARCHAR(400), @lock INT, @DongCuoi SMALLINT;
@@ -109,9 +109,12 @@ BEGIN
 
         IF @MaHV IS NOT NULL
         BEGIN
-            SELECT @DiemHienCo = DiemHienCo, @Hang = HangHoiVien
+            SELECT @DiemHienCo = DiemHienCo, @Hang = HangHoiVien, @TrangThaiHV = TrangThai
             FROM dbo.HOI_VIEN WITH (UPDLOCK, HOLDLOCK)
             WHERE MaHV = @MaHV;
+
+            IF @TrangThaiHV <> N'$(Active)' AND EXISTS (SELECT 1 FROM @Lines WHERE LoaiDong = '$(LinePackage)')
+                THROW 51012, N'Hội viên không ở trạng thái đang hoạt động, không được mua gói.', 1;
 
             SET @TyLeHang = CASE @Hang WHEN '$(TierPlatinum)' THEN 10 WHEN '$(TierGold)' THEN 5 ELSE 0 END;
             IF @DiemDung > @DiemHienCo
@@ -282,6 +285,7 @@ BEGIN
     DECLARE @ThucThu BIGINT, @DTSP BIGINT, @DTGoi BIGINT;
     DECLARE @DiemHienCo INT = 0, @DiemDaDung INT = 0, @DiemDaTich INT = 0, @ThuHoi INT = 0;
     DECLARE @MaSP CHAR(7), @SL INT, @MaGDM CHAR(10), @lock INT, @msg NVARCHAR(400);
+    DECLARE @NgayKichHoat DATETIME2(0), @KichHoatSomNhat DATETIME2(0) = NULL;
     DECLARE @Goi TABLE (MaGoiDaMua CHAR(10) PRIMARY KEY, SoBuoiHoan INT NOT NULL DEFAULT 0);
 
     BEGIN TRANSACTION;
@@ -328,10 +332,13 @@ BEGIN
     BEGIN
         SELECT TOP (1) @MaGDM = MaGoiDaMua FROM @Goi WHERE MaGoiDaMua > @MaGDM ORDER BY MaGoiDaMua;
         IF @@ROWCOUNT = 0 BREAK;
-        SELECT @msg = TrangThai FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK) WHERE MaGoiDaMua = @MaGDM;
+        SELECT @NgayKichHoat = NgayKichHoat FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK) WHERE MaGoiDaMua = @MaGDM;
+        IF @KichHoatSomNhat IS NULL OR @NgayKichHoat < @KichHoatSomNhat
+            SET @KichHoatSomNhat = @NgayKichHoat;
     END;
 
-    IF EXISTS (SELECT 1 FROM dbo.CHECK_IN AS c JOIN @Goi AS g ON g.MaGoiDaMua = c.MaGoiDaMua)
+    IF EXISTS (SELECT 1 FROM dbo.CHECK_IN AS c JOIN @Goi AS g ON g.MaGoiDaMua = c.MaGoiDaMua
+               WHERE c.ThoiGianVao >= @KichHoatSomNhat)
     OR EXISTS (SELECT 1 FROM dbo.LICH_HEN_PT AS l JOIN @Goi AS g ON g.MaGoiDaMua = l.MaGoiDaMua
                WHERE l.TrangThai = N'$(PtCompleted)')
         THROW 51026, N'Gói của hóa đơn đã được sử dụng (có check-in hoặc buổi PT đã hoàn thành), không được hủy.', 1;

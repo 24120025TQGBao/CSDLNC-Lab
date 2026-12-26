@@ -246,6 +246,29 @@ EXEC #ChayThanhToan N'C13 Hóa đơn không tồn tại', 'HD99999999', 0, 51001
 SET @hd = NULL;
 SELECT TOP (1) @hd = MaHD FROM dbo.HOA_DON WHERE TrangThai = N'$(InvoicePending)' ORDER BY MaHD;
 EXEC #ChayThanhToan N'C14 Hình thức thanh toán không hợp lệ', @hd, 0, 51004, N'Bitcoin';
+
+DECLARE @hv CHAR(10);
+SET @hd = NULL;
+SELECT TOP (1) @hd = h.MaHD, @hv = h.MaHV FROM dbo.HOA_DON AS h
+WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
+  AND EXISTS (SELECT 1 FROM dbo.CHI_TIET_HOA_DON d WHERE d.MaHD = h.MaHD AND d.LoaiDong = '$(LinePackage)')
+ORDER BY h.MaHD;
+UPDATE dbo.HOI_VIEN SET TrangThai = N'$(MemberLocked)' WHERE MaHV = @hv;
+EXEC #ChayThanhToan N'C16a Hội viên bị khóa mua gói bị chặn', @hd, 0, 51012;
+UPDATE dbo.HOI_VIEN SET TrangThai = N'$(MemberDisabled)' WHERE MaHV = @hv;
+EXEC #ChayThanhToan N'C16b Hội viên ngừng sử dụng mua gói bị chặn', @hd, 0, 51012;
+UPDATE dbo.HOI_VIEN SET TrangThai = N'$(Active)' WHERE MaHV = @hv;
+
+SET @hd = NULL;
+SELECT TOP (1) @hd = h.MaHD, @hv = h.MaHV FROM dbo.HOA_DON AS h
+WHERE h.TrangThai = N'$(InvoicePending)' AND h.MaHV IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM dbo.CHI_TIET_HOA_DON d WHERE d.MaHD = h.MaHD AND d.LoaiDong = '$(LinePackage)')
+  AND NOT EXISTS (SELECT 1 FROM dbo.CHI_TIET_HOA_DON d JOIN dbo.TON_KHO t ON t.MaSP = d.MaSP AND t.MaCN = h.MaCN
+                  WHERE d.MaHD = h.MaHD AND t.SoLuongTon < 10)
+ORDER BY h.MaHD;
+UPDATE dbo.HOI_VIEN SET TrangThai = N'$(MemberLocked)' WHERE MaHV = @hv;
+EXEC #ChayThanhToan N'C16c Hội viên bị khóa chỉ mua sản phẩm', @hd;
+UPDATE dbo.HOI_VIEN SET TrangThai = N'$(Active)' WHERE MaHV = @hv;
 GO
 
 DECLARE @hd CHAR(10), @ok INT = 0, @thieuTon INT = 0, @khac INT = 0, @msg NVARCHAR(4000) = N'';

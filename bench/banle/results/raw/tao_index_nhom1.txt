@@ -1,0 +1,3 @@
+@@INDEX IX_LICH_SU_DIEM_MaHD create_ms=132
+@@INDEX IX_LICH_SU_DIEM_MaHV_ThoiDiem create_ms=145
+@@INDEX IX_HOI_VIEN_SDT create_ms=120

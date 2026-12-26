@@ -300,6 +300,25 @@ ELSE SET @hd = NULL;
 EXEC dbo.tst_ChayHuyHoaDon N'K14 Số dư không đủ thu hồi (chặn không âm)', @hd, '2026-12-12T11:00:00';
 GO
 
+DECLARE @hd CHAR(10), @hv CHAR(10), @cn CHAR(4), @goi CHAR(10), @tb CHAR(6), @vao DATETIME2(0);
+SET @hd = (SELECT MaHD FROM #D6 WHERE Loai = 'GYM_TRONG' AND Thu = 4);
+SELECT @hv = h.MaHV, @cn = h.MaCN, @goi = p.MaGoiDaMua, @vao = DATEADD(minute, -30, h.NgayThanhToan)
+FROM dbo.HOA_DON AS h JOIN dbo.GOI_DA_MUA AS p ON p.MaHD = h.MaHD WHERE h.MaHD = @hd;
+SET @tb = (SELECT TOP (1) MaThietBi FROM dbo.CONG_QUET WHERE MaCN = @cn AND MaDV = '$(ServiceGym)' ORDER BY MaThietBi);
+IF @hd IS NOT NULL AND @tb IS NOT NULL
+BEGIN
+    BEGIN TRAN;
+    UPDATE dbo.GOI_DA_MUA
+    SET TrangThai = N'$(PackageActive)', NgayKichHoat = @vao, NgayHetHan = DATEADD(month, 12, @vao)
+    WHERE MaGoiDaMua = @goi;
+    INSERT dbo.CHECK_IN (MaCheckIn, MaHV, MaCN, MaGoiDaMua, MaThietBi, ThoiGianVao, ThoiGianRa)
+    VALUES ('CITSTFL04', @hv, @cn, @goi, @tb, @vao, DATEADD(minute, 60, @vao));
+    COMMIT;
+END
+ELSE SET @hd = NULL;
+EXEC dbo.tst_ChayHuyHoaDon N'K16 Check-in ghi giờ trước lúc thanh toán', @hd, '2026-12-12T11:00:00', 51026;
+GO
+
 DECLARE @loi NVARCHAR(1000) = N'';
 IF EXISTS (
     SELECT 1 FROM dbo.HOA_DON AS h
