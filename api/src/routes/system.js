@@ -16,6 +16,7 @@ router.get('/health', async (_req, res) => {
         FROM sys.indexes AS i
         JOIN sys.data_spaces AS ds ON ds.data_space_id = i.data_space_id
         WHERE i.name LIKE 'IX_%'
+          AND OBJECTPROPERTY(i.object_id, 'IsUserTable') = 1
         ORDER BY TableName, IndexName;
       `);
       const partCheck = await execQuery(mode, `
