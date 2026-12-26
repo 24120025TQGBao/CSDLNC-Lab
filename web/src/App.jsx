@@ -5,11 +5,11 @@ import PtTab from './tabs/PtTab';
 import BillingTab from './tabs/BillingTab';
 import ReportingTab from './tabs/ReportingTab';
 
-const TABS = [
-  { id: 'checkin', label: '1. Check-in & Hội viên (KB1–KB2 · Bảo)' },
-  { id: 'pt', label: '2. Lịch PT & Nhân sự (KB3–KB4 · Thư)' },
-  { id: 'billing', label: '3. Bán lẻ & Hạng (KB7–KB9 · Dung)' },
-  { id: 'reporting', label: '4. Chi nhánh & Báo cáo (KB5–KB6 · Đăng)' },
+const NAV = [
+  { id: 'checkin', title: 'Cổng Check-in & Hội viên', sub: 'KB1 · KB2 · FL-08 (Bảo)' },
+  { id: 'pt', title: 'Lịch hẹn PT & Nhân sự', sub: 'KB3 · KB4 (Thư)' },
+  { id: 'billing', title: 'Bán lẻ, Hóa đơn & Hạng', sub: 'KB7 · KB8 · KB9 (Dung)' },
+  { id: 'reporting', title: 'Chi nhánh & Báo cáo', sub: 'KB5 · KB6 · FL-07 (Đăng)' },
 ];
 
 export default function App() {
@@ -30,63 +30,67 @@ export default function App() {
     refreshHealth();
   }, []);
 
+  const currentDb = health?.[mode];
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <h1>FitLife Hub — CSDLNC Phase 2 Demo</h1>
-          <p>React + Express · Gọi trực tiếp Stored Procedures & đo thời gian phản hồi (ms)</p>
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="logo">
+          <div className="logo-mark">FL</div>
+          <div>
+            <h1>FitLife Hub</h1>
+            <span>Quản lý chuỗi 12 chi nhánh</span>
+          </div>
         </div>
 
-        <div className="mode-switch">
-          <button
-            className={`mode-btn ${mode === 'baseline' ? 'active-baseline' : ''}`}
-            onClick={() => setMode('baseline')}
-          >
-            Baseline ({health?.baseline?.database || 'FitLifeHub'})
-          </button>
-          <button
-            className={`mode-btn ${mode === 'tuned' ? 'active-tuned' : ''}`}
-            onClick={() => setMode('tuned')}
-          >
-            Tuned ({health?.tuned?.database || 'FitLifeHubPartitioned'})
+        <nav className="nav-list">
+          {NAV.map((item) => (
+            <button
+              key={item.id}
+              className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+              onClick={() => setActiveTab(item.id)}
+            >
+              <span>{item.title}</span>
+              <small>{item.sub}</small>
+            </button>
+          ))}
+        </nav>
+
+        <div className="db-panel">
+          <div className="db-panel-title">Cấu hình SQL Server</div>
+          <div className="mode-toggle">
+            <button
+              className={`mode-btn ${mode === 'baseline' ? 'active-baseline' : ''}`}
+              onClick={() => setMode('baseline')}
+            >
+              Baseline
+            </button>
+            <button
+              className={`mode-btn ${mode === 'tuned' ? 'active-tuned' : ''}`}
+              onClick={() => setMode('tuned')}
+            >
+              Tuned
+            </button>
+          </div>
+          {currentDb ? (
+            <div style={{ fontSize: 12, color: currentDb.connected ? '#86efac' : '#fca5a5' }}>
+              {currentDb.connected ? '● Đã kết nối' : '● Lỗi kết nối'}: <strong>{currentDb.database}</strong>
+              {currentDb.connected && (
+                <div style={{ color: '#94a3b8', marginTop: 2 }}>
+                  {currentDb.isPartitioned ? 'Partitioned' : 'Unpartitioned'} · {currentDb.activePerfIndexes?.length || 0} IX_*
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: 12, color: '#fcd34d' }}>● Chưa kết nối API (:4000)</div>
+          )}
+          <button className="btn secondary sm" onClick={refreshHealth}>
+            ↻ Kiểm tra kết nối DB
           </button>
         </div>
-      </header>
+      </aside>
 
-      <div className="health-bar">
-        {['baseline', 'tuned'].map((k) => {
-          const info = health?.[k];
-          if (!info) {
-            return <span key={k} className="pill warn">{k}: chưa kết nối API (:4000)</span>;
-          }
-          if (!info.connected) {
-            return <span key={k} className="pill err">{k} ({info.database}): lỗi kết nối</span>;
-          }
-          return (
-            <span key={k} className="pill ok">
-              {k}: {info.database} · {info.isPartitioned ? 'Partitioned' : 'Unpartitioned'} · {info.activePerfIndexes?.length || 0} IX_*
-            </span>
-          );
-        })}
-        <button className="pill" style={{ cursor: 'pointer' }} onClick={refreshHealth}>
-          ↻ Kiểm tra DB
-        </button>
-      </div>
-
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={`tab-btn ${activeTab === t.id ? 'active' : ''}`}
-            onClick={() => setActiveTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-
-      <main>
+      <main className="main">
         {activeTab === 'checkin' && <CheckInTab mode={mode} />}
         {activeTab === 'pt' && <PtTab mode={mode} />}
         {activeTab === 'billing' && <BillingTab mode={mode} />}
