@@ -1,4 +1,7 @@
 .env
+api/.env
+node_modules/
+web/dist/
 seed-data/*
 !seed-data/.gitkeep
 __pycache__/

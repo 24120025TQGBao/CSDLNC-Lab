@@ -155,9 +155,28 @@ python3 data-gen/generate.py --profile benchmark --output ./seed-data/benchmark
 
 The shared [volume config](data-gen/volume.json) sets the 80,000-member benchmark across 12 branches (~6.42M check-ins, 160,061 PT appointments, 40,061 purchased PT packages). Historical events run from 12 December 2025 through 11 December 2026, with future PT slots extending 14 days. `manifest.json` records exact counts, branch capacities, seed, and dates. If you pass a different `--as-of YYYY-MM-DD`, use the same date for `AsOf` when verifying and adjust partition boundaries in [db/05_partition.sql](db/05_partition.sql) if needed.
 
-### Run the API and web app
+### Run the API and web app (Node.js + Express + React)
 
-TODO: add commands once `api/` and `web/` exist.
+1. **Configure and start the Express API (`api/`, port `4000`):**
+   ```bash
+   cp api/.env.example api/.env
+   # Edit api/.env and set DB_PASSWORD (matching your SQL Server SA password)
+   npm --prefix api install
+   npm --prefix api run dev
+   ```
+
+2. **Start the React + Vite demo app (`web/`, port `5173`):**
+   ```bash
+   npm --prefix web install
+   npm --prefix web run dev
+   ```
+   Open `http://localhost:5173` to toggle **Baseline (`FitLifeHub`)** vs. **Tuned (`FitLifeHubPartitioned`)**, run stored procedures, and compare response times (`ms`).
+
+3. **Subsystem integration points (zero-conflict split):**
+   - **Check-in (FL-20 — Bảo):** `api/src/routes/checkin.js` + `web/src/tabs/CheckInTab.jsx`
+   - **PT & HR (FL-21 — Thư):** `api/src/routes/pt.js` + `web/src/tabs/PtTab.jsx`
+   - **Billing & Tier (FL-22 — Dung):** `api/src/routes/billing.js` + `web/src/tabs/BillingTab.jsx`
+   - **Branch & Reporting (FL-23 — Đăng):** `api/src/routes/reporting.js` + `web/src/tabs/ReportingTab.jsx`
 
 ## Phase 2 scenarios
 
