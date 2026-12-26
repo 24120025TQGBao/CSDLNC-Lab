@@ -1,174 +1,182 @@
-# FitLife Hub: Gym Chain Management Database
+# FitLife Hub — Gym Chain Management Database
 
 Course project for **CSC12002 - Advanced Databases (Cơ sở dữ liệu nâng cao)**, project code `2627.ADB.01`.
-VNUHCM - University of Science, Faculty of Information Technology. Class CQ2024/1, Group 3.
+VNUHCM - University of Science, Faculty of Information Technology — Class CQ2024/1, Group 3.
 Lab instructor: ThS. Tiết Gia Hồng.
 
-## Overview
+---
 
-FitLife Hub is a chain of 12 branches sharing one central database. Each branch offers gym / yoga / group classes, 1-on-1 personal training (PT), spa / sauna, and a retail shop.
+## Prerequisites
 
-The project designs a relational database (18 relations) and then tunes it for the five problems in the brief:
+- **Docker** (`docker compose` v2, at least 4 GB RAM allocated for SQL Server 2022)
+- **Node.js 20+** and **npm** (for Express API `api/` and React + Vite `web/`)
+- **Python 3.10+** (only needed to generate CSV seed datasets via `data-gen/generate.py`)
 
-1. Check-in congestion at peak hours (access check in under 50 ms)
-2. PT double-booking under concurrent requests
-3. Log growth and slow reports (partitioning and summary tables)
-4. Expensive membership tier and points recalculation
-5. Accurate PT commission across branch transfers (work history)
+---
 
-## Phases
+## Quick Start (Zero → Running Demo App)
 
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Business process, frequency table, ERD, logical schema, constraints, normal forms | Done (report, Nov 2026) |
-| 2 | Physical design, 8 scenarios, indexes and partitions, before/after measurements, demo app | In progress (deadline: 31/12/2026) |
-
-## Architecture
-
-See `docs/diagrams/FitLife_C1_C2_merged.drawio` (C1 system context and C2 containers).
-
-- **Web app**: React SPA (or WinForms), role-based UI
-- **Backend API**: ASP.NET Core Web API, calls stored procedures
-- **Check-in Service**: ASP.NET Core Minimal API for gate scanners
-- **Database**: Microsoft SQL Server, with stored procedures, triggers, indexes and partitions
-- **Nightly job**: SQL Server Agent job (tier review, reconciliation, package expiry)
-- **External (mocked)**: VNPay / card gateway, gate scanner devices
-
-## Tech stack
-
-| Layer | Choice |
-|---|---|
-| Database | SQL Server 2022 Developer edition (SQL Server Agent enabled) |
-| DB tools | SSMS or Azure Data Studio, Query Store, actual execution plans |
-| Backend | .NET 8, ASP.NET Core, Microsoft.Data.SqlClient (Dapper or ADO.NET) |
-| Frontend | React + Vite (or WinForms) |
-| Data generation | Python 3.10+, CSV, `BULK INSERT` |
-| Load testing | k6 or a parallel-session script |
-| Tracking | Jira |
-| Docs | Typst (report), draw.io (diagrams) |
-
-## Repository structure
-
+### Step 1 — Configure `.env`
+```bash
+cp .env.example .env
 ```
-docs/
-	schema.md            physical schema, constraints, indexes, and partitioning guide
-	data-generation.md   data generator, profiles, bulk load, and verification guide
-	demo-contract.md     shared scenario contract, lock order, and measurement plan
-	diagrams/            C1/C2 diagrams
-	report/              report PDFs, Typst sources, figures
-	references/          project brief and submission requirements
-db/
-	constants.sql        shared SQLCMD literals
-	01_schema.sql        tables, keys, CHECK constraints, business-rule indexes
-	02_procs.sql         stored procedures
-	03_triggers.sql      triggers
-	04_indexes.sql       indexes
-	05_partition.sql     partition function and scheme (CHECK_IN)
-	06_jobs.sql          SQL Server Agent jobs
-data-gen/              data generator scripts (70,000+ rows per demo table in benchmark)
-docker/                container initialization script (init-db.sh)
-Dockerfile             SQL Server 2022 image with db/ and data-gen/ scripts
-docker-compose.yml     SQL Server 2022 + automatic schema initialization
-.env.example           sample environment variables for Docker Compose
-api/                   ASP.NET Core Web API and Check-in Service
-web/                   frontend
-bench/                 before/after scripts, execution plans, timing results
+Default values in `.env`:
+- `MSSQL_SA_PASSWORD=FitLife_StrongPass!2026`
+- `MSSQL_PORT=1433`
+- `FITLIFE_DB=FitLifeHub` (**Baseline**: unpartitioned, `0` performance `IX_*`)
+- `FITLIFE_PARTITIONED_DB=FitLifeHubPartitioned` (**Tuned**: `CHECK_IN` partitioned monthly + `6` performance `IX_*`)
+
+### Step 2 — Generate Seed Data
+Choose **one** profile:
+```bash
+# Profile A — Smoke (~7.5k rows, < 1 sec — fast for building UI tabs)
+python3 data-gen/generate.py --profile smoke --output ./seed-data/smoke
+
+# Profile B — Benchmark (7.53M rows / 6.42M CHECK_IN, ~1 min — for real Baseline vs Tuned demos)
+python3 data-gen/generate.py --profile benchmark --output ./seed-data/benchmark
+```
+Open `.env` and set `FITLIFE_SEED_SUBDIR=smoke` (or `benchmark`).
+
+### Step 3 — Start SQL Server & Auto-Initialize Both Databases
+```bash
+docker compose up -d --build
+docker compose logs -f db-init
+```
+Wait for **`FitLife Hub database initialization complete.`**.
+`docker/init-db.sh` automatically runs in order on both `FitLifeHub` and `FitLifeHubPartitioned`:
+1. `db/01_schema.sql` (18 tables, PKs, CHECKs, 5 business-rule filtered unique indexes, RCSI `ON`)
+2. `db/05_partition.sql` *(on `FitLifeHubPartitioned` only — 15 monthly partitions on `CHECK_IN.ThoiGianVao`)*
+3. `db/02_procs.sql` (all 4 subsystem stored procedure files)
+4. `data-gen/load.sql` → `EXEC dbo.usp_DongBoMaBanLe` → `data-gen/verify.sql`
+
+### Step 4 — Apply Tuned Indexes to `FitLifeHubPartitioned` Only
+Apply the 6 consolidated performance indexes ([db/04_indexes.sql](db/04_indexes.sql)) **only to `FitLifeHubPartitioned`** so `FitLifeHub` stays a clean Baseline for side-by-side comparison:
+
+**Linux / macOS (Bash):**
+```bash
+docker compose exec -T -w /workspace db sh -c \
+  'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHubPartitioned -i /workspace/db/04_indexes.sql'
 ```
 
-Folders are created as work lands, so some may not exist yet.
+**Windows (PowerShell):**
+```powershell
+docker compose exec -T -w /workspace db sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHubPartitioned -i /workspace/db/04_indexes.sql'
+```
 
-## Getting started
+### Step 5 — Run Express API & React Demo App
+Open **two terminals**:
 
-See [docs/schema.md](docs/schema.md) for the full 18-table physical schema, [docs/data-generation.md](docs/data-generation.md) for data generation profiles and verification rules, and [docs/demo-contract.md](docs/demo-contract.md) for the transaction order, report definitions, and measurement plan.
+**Terminal 1 — Express API (`http://localhost:4000`):**
+```bash
+cp api/.env.example api/.env
+# Verify DB_PASSWORD in api/.env matches MSSQL_SA_PASSWORD in .env (default: FitLife_StrongPass!2026)
+npm --prefix api install
+npm --prefix api run dev
+```
 
-### Option A: Run with Docker Compose (recommended)
+**Terminal 2 — React + Vite Frontend (`http://localhost:5173`):**
+```bash
+npm --prefix web install
+npm --prefix web run dev
+```
 
-1. **Configure environment variables:**
-   ```bash
-   cp .env.example .env
-   # Edit .env and set a strong MSSQL_SA_PASSWORD
-   ```
+Open **`http://localhost:5173`**:
+- Check the bottom-left **Cấu hình SQL Server** card:
+  - **Baseline** → `FitLifeHub` · `Unpartitioned` · `0 IX_*`
+  - **Tuned** → `FitLifeHubPartitioned` · `Partitioned` · `6 IX_*`
+- **Operational tabs** (`Quầy Check-in / Ra vào`, `Lịch hẹn PT & Nhân sự`, `Bán lẻ, Hóa đơn & Hạng`, `Chi nhánh & Báo cáo`) simulate real gym workflows.
+- **Phòng Đo Hiệu Năng (Lab)** separates benchmark comparisons (`Baseline vs Tuned`), concurrent race tests (`Promise.all`), and 1-click fixture resets (`Reset Fixture FL-08`) from the operational UI.
 
-2. **Start SQL Server and initialize both databases (`FitLifeHub` and `FitLifeHubPartitioned`):**
-   ```bash
-   mkdir -p seed-data
-   docker compose up -d --build
-   ```
-   The `db` service starts SQL Server 2022 Developer edition on port `1433` with a persistent volume (`mssql_data`). Once healthy, `db-init` runs [docker/init-db.sh](docker/init-db.sh) to create `FitLifeHub` (baseline) and `FitLifeHubPartitioned` (baseline + `CHECK_IN` monthly partitioning) with `COLLATE Vietnamese_100_CI_AS`. Check initialization logs with:
-   ```bash
-   docker compose logs db-init
-   ```
+---
 
-3. **Generate, load, and verify seed data:**
-   ```bash
-   # Generate a small smoke snapshot into ./seed-data/smoke (mounted at /seed/smoke)
-   python3 data-gen/generate.py --profile smoke --output ./seed-data/smoke
-
-   # Load into FitLifeHub and verify
-   docker compose exec -T db sh -c \
-     'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHub -v SeedDir=/seed/smoke -i /workspace/data-gen/load.sql'
-   docker compose exec -T -w /workspace db sh -c \
-     'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHub -v AsOf=2026-12-12 -i /workspace/data-gen/verify.sql'
-   ```
-   *(Tip: to load automatically on startup, generate `./seed-data/smoke` first and set `FITLIFE_SEED_SUBDIR=smoke` in `.env` before running `docker compose up -d`.)*
-
-4. **Stop or reset the database:**
-   ```bash
-   docker compose down        # stop containers, keep database volume
-   docker compose down -v     # stop containers and wipe database volume
-   ```
-
-### Option B: Run with standalone Docker
-
-Build and start the container from [Dockerfile](Dockerfile), then run the bundled initializer:
+## Switching `smoke` ↔ `benchmark` (or Full DB Reset)
 
 ```bash
-docker build -t fitlife-sql .
-docker run --name fitlife-sql \
-  -e MSSQL_SA_PASSWORD='<your-strong-password>' \
-  -p 1433:1433 \
-  -v "$(pwd)/seed-data:/seed:ro" \
-  -d fitlife-sql
-
-# Initialize FitLifeHub and FitLifeHubPartitioned
-docker exec -e MSSQL_SA_PASSWORD='<your-strong-password>' fitlife-sql /workspace/docker/init-db.sh
+# 1. Update FITLIFE_SEED_SUBDIR in .env (smoke or benchmark)
+# 2. Wipe volume and re-initialize
+docker compose down -v
+docker compose up -d
+docker compose logs -f db-init
+# 3. Re-apply Step 4 (db/04_indexes.sql on FitLifeHubPartitioned)
 ```
 
-For manual `sqlcmd` execution from the host, define a helper:
+---
+
+## Team Module Guide (Mốc 3 — Plugging In Your Subsystem Without Conflicts)
+
+Each member edits **only their 1 Express route file** and **1 React tab file** (no edits to `App.jsx` or `index.js` needed).
+
+### Shared Helpers
+- **Backend ([api/src/db.js](api/src/db.js)):**
+  - `execProc(mode, procName, inputs, outputs)` — routes to `FitLifeHub` (`mode='baseline'`) or `FitLifeHubPartitioned` (`mode='tuned'`), measures exact SQL latency (`elapsedMs` via `process.hrtime.bigint()`), and returns `{ ok, mode, database, elapsedMs, rows, recordsets, output, error: { number, message } }`.
+  - `execQuery(mode, sqlText, inputs)` — for helper dropdowns/lookups.
+- **Frontend:**
+  - `apiRequest(path, { method, body })` in [web/src/api.js](web/src/api.js) — adds `clientMs` round-trip timing.
+  - `<ResultPanel result={res} slaMs={50} />` in [web/src/components/ResultPanel.jsx](web/src/components/ResultPanel.jsx) — renders SQL ms, API RTT, DB badge, error `#number`, and data table.
+
+### Module Ownership & Endpoint Map
+
+| Module | Owner | Backend File | Frontend File | Stored Procedures to Wire |
+|---|---|---|---|---|
+| **Check-in & Members** | Bảo (`FL-20` ✅) | [api/src/routes/checkin.js](api/src/routes/checkin.js) | [web/src/tabs/CheckInTab.jsx](web/src/tabs/CheckInTab.jsx) + [BenchmarkLabTab.jsx](web/src/tabs/BenchmarkLabTab.jsx) | `usp_CheckIn_VaoCong`, `usp_CheckIn_TraLuotMo`, `usp_CheckIn_CheckOut` |
+| **PT & HR** | Thư (`FL-21`) | [api/src/routes/pt.js](api/src/routes/pt.js) | [web/src/tabs/PtTab.jsx](web/src/tabs/PtTab.jsx) | `usp_LichHenPT_DatLich`, `usp_LichHenPT_ChuyenTrangThai`, `usp_PT_TinhHoaHongThang`, `usp_NhanVien_DieuChuyenChiNhanh` |
+| **Retail, Billing & Tier** | Dung (`FL-22`) | [api/src/routes/billing.js](api/src/routes/billing.js) | [web/src/tabs/BillingTab.jsx](web/src/tabs/BillingTab.jsx) | `usp_ThanhToanHoaDon`, `usp_HuyHoaDonDaThanhToan`, `usp_XetHangHangDem`, `usp_DoiSoatHangTuHoaDon` |
+| **Branch & Reporting** | Đăng (`FL-23`) | [api/src/routes/reporting.js](api/src/routes/reporting.js) | [web/src/tabs/ReportingTab.jsx](web/src/tabs/ReportingTab.jsx) | `usp_BaoCao_LapDayTheoGio`, `usp_BaoCao_DoanhThuNgay`, `usp_DoiSoat_DoanhThuNgay`, `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu` |
+
+---
+
+## Troubleshooting
+
+- **`Login failed for user 'sa'` in the web app:** `DB_PASSWORD` in `api/.env` does not match `MSSQL_SA_PASSWORD` in `.env` (or you have another SQL Server container running on port `1433`). Sync the password and restart `npm --prefix api run dev`.
+- **`port 1433 already allocated`:** Stop any other local SQL Server container (`docker ps` → `docker stop <name>`) before running `docker compose up -d`.
+- **`--output must be empty` from `generate.py`:** `./seed-data/smoke` or `./seed-data/benchmark` already exists — reuse it or delete the folder before regenerating.
+
+---
+
+## Phase 2 Scenarios & Measured Results (`benchmark`: 6.42M `CHECK_IN`)
+
+| ID | Scenario | Main Technique | Before → After (Actual Time) |
+|---|---|---|---|
+| **KB1–KB2** | Gate check-in (`< 50 ms`) & check-out | `UX_CHECK_IN_LuotMo` + `IX_HOA_DON_MaHV_TrangThai` | `~28–30 ms` → **`~3 ms`** *(warm KB1)* / `66–69 ms` → **`10 ms`** *(KB1+KB2)* |
+| **KB3** | PT booking, cancel & double-booking guard | 2 filtered unique indexes (`Đã đặt`), ordered locking | 0 double-bookings, 0 deadlocks (`FL-09`/`FL-10`) |
+| **KB4** | PT monthly commission & branch transfer | Work-history join + `IX_LICH_HEN_PT_HoanThanh_NgayGioTap` | `LICH_HEN_PT` reads `2.140` → **`73`** (`+0` write penalty KB3.1) |
+| **KB5** | Hourly branch occupancy (`CN01`, month boundary) | `IX_CHECK_IN_MaCN_ThoiGianVao` (aligned) + `CHECK_IN` partition | `16.089 ms` → **`200 ms`** (`-15,9 s`) |
+| **KB6** | Daily revenue (12-month chain) & repair | Denormalized `TH_DOANH_THU_NGAY` + protected repair | `2.796 ms` → **`19 ms`** (`-2,78 s`) |
+| **KB7** | Atomic invoice payment | Shared lock order + `IX_LICH_SU_DIEM_MaHD` | `26–28 ms` → **`2–5 ms`** (`-21 ms`) |
+| **KB8** | Paid-invoice cancellation (7-day rule) | Bound `CHECK_IN` by `@KichHoatSomNhat` + `IX_LICH_SU_DIEM_MaHD` | `1.589 ms` → **`85 ms`** (`-1,50 s`) |
+| **KB9** | Nightly tier review (80k members) | `TH_CHI_TIEU_NGAY` Stream Aggregate + SQL Agent job `02:00` | `178–240 ms` → **`63 ms`** (`-115 ms`) |
+
+---
+
+## Repository Structure
+
+```text
+db/
+  constants.sql              Shared SQLCMD literals
+  01_schema.sql              18 tables, PKs, CHECKs, 5 filtered unique indexes, RCSI
+  02_procs.sql               Master SP loader (:r all 4 subsystem SP files)
+  04_indexes.sql             Final consolidated 6 performance indexes (Tuned)
+  05_partition.sql           Monthly RANGE RIGHT partitioning on CHECK_IN(ThoiGianVao)
+  06_jobs_banle.sql          SQL Server Agent nightly tier review job (KB9)
+data-gen/                    Deterministic Python CSV generator, BULK INSERT loader & verifier
+docker/                      Container auto-initialization script (init-db.sh)
+api/                         Node.js + Express REST API (calls SPs & measures SQL ms)
+web/                         React + Vite Demo App (Operational tabs + Performance Lab)
+tests/                       Concurrency race tests & resettable fixtures (checkin, pt_qlns, banle)
+bench/                       SSMS benchmark scripts, logs, and actual .sqlplan files
+docs/                        Schema, demo contract, index/trigger design, Query-Relation Matrix, reports
+```
+
+---
+
+## Useful `sqlcmd` Helper
 
 ```bash
 fitlife_sql() {
-  docker exec -i -w /workspace fitlife-sql sh -c \
+  docker compose exec -T -w /workspace db sh -c \
     'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 "$@"' sh "$@"
 }
+
+# Example: run FL-08 edge-case test suite
+fitlife_sql -d FitLifeHub -i tests/checkin/test_FL08_checkin_edge_cases.sql
 ```
-
-Everyone should use the same SQL Server 2022 image so execution plans are comparable.
-
-### Benchmark dataset
-
-For performance measurements (all 8 large demo tables >= 70,000 rows), generate `--profile benchmark` and load the same CSVs into both `FitLifeHub` and `FitLifeHubPartitioned`:
-
-```bash
-python3 data-gen/generate.py --profile benchmark --output ./seed-data/benchmark
-```
-
-The shared [volume config](data-gen/volume.json) sets the 80,000-member benchmark across 12 branches (~6.42M check-ins, 160,061 PT appointments, 40,061 purchased PT packages). Historical events run from 12 December 2025 through 11 December 2026, with future PT slots extending 14 days. `manifest.json` records exact counts, branch capacities, seed, and dates. If you pass a different `--as-of YYYY-MM-DD`, use the same date for `AsOf` when verifying and adjust partition boundaries in [db/05_partition.sql](db/05_partition.sql) if needed.
-
-### Run the API and web app
-
-TODO: add commands once `api/` and `web/` exist.
-
-## Phase 2 scenarios
-
-| ID | Scenario | Type | Main technique |
-|---|---|---|---|
-| KB1 | Gate check-in | read + write | member-keyed lookup, one transaction |
-| KB2 | Check-out and open-visit lookup | read + write | filtered index |
-| KB3 | PT booking and cancellation | read + write | two filtered unique indexes, ordered locking |
-| KB4 | PT commission and staff transfers | read + write | work-history interval join |
-| KB5 | Hourly occupancy | read | top-of-hour snapshot |
-| KB6 | Daily revenue and reconciliation | read + write | signed postings and daily summary |
-| KB7 | Payment | read + write | atomic transaction, summary tables |
-| KB8 | Paid-invoice cancellation | read + write | atomic reversal on cancellation date |
-| KB9 | Nightly tier review | read + write | daily eligible-spend summary |
