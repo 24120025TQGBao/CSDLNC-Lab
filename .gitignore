@@ -1,10 +1,30 @@
+# Environment & secrets
 .env
+.env.*
+!.env.example
 api/.env
+api/.env.*
+!api/.env.example
+
+# Node / Vite
 node_modules/
 web/dist/
+npm-debug.log*
+
+# Generated seed data (large CSVs)
 seed-data/*
 !seed-data/.gitkeep
+
+# Python
 __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Editor / OS / local Jira exports
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Jira.csv
+jira_import_*.csv
