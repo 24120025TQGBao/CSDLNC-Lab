@@ -1,0 +1,899 @@
+﻿FL-17 PT & HR Index Benchmark Report
+Timestamp : 2026-12-23 19:14:02
+Server    : . | Database: FitLifeHub | LICH_HEN_PT rows: 160061
+
+=== COMPARISON SUMMARY (WARM CACHE, RUN #2) ===
+
+Query                                        Base_PT Tuned_PT PT_Diff Base_Tot Tuned_Tot Base_CPU Tuned_CPU Base_ms Tuned_ms
+-----                                        ------- -------- ------- -------- --------- -------- --------- ------- --------
+[1a] KB3.1 — EXISTS trùng lịch HLV (UX_LI...       2        2 0%             2         2        0         0       0        0
+[1b] KB3.1 — EXISTS trùng lịch Hội viên (...       2        2 0%             2         2        0         0       0        0
+[2a] KB4.1 — Truy vấn tổng hợp hoa hồng t...    2140       73 96.6%       5585      3518      141       157     147      145
+[2b] KB4.1 (E2E SP) — EXEC dbo.usp_PT_Tin...    2140       73 96.6%       5789      3722      172       156     168      166
+[3a] KB4.3* — Truy vấn đối soát lịch sử c...    2140       73 96.6%       2146        79       31        15      28       15
+[3b] KB4.3* (E2E SP) — EXEC dbo.usp_PT_Do...    2140       73 96.6%       2146        79       31        32      32       21
+[4] KB4.2 — Kiểm tra lịch tồn đọng tương ...    2075     2075 0%          2075      2075       16        31      14       35
+Step 5a: KB3.1 INSERT (TrangThai = Đã đặt)         7        7 0%            17        17        0         0       2        0
+Step 5b: KB3.2 UPDATE (Đã đặt -> Đã hoàn ...       7       10 -42.9%         7        10        0         0       0        0
+Step 5c: PT-TVP3 UPDATE DanhGia = 5 (I3 k...       3        3 0%             3         3        0         0       0        0
+Step 5d: KB3.2 UPDATE (Đã đặt -> Hủy; rời...       7        7 0%             7         7        0         0       0        0
+[6] PT-TVP5 — Hiệu suất HLV tại CN02 thán...    2140     2140 0%          2158      2158       31        31      19       29
+[7] KB8 Probe — Kiểm tra lịch theo MaGoiD...    2140     2140 0%          2140      2140       16        31      25       29
+
+
+
+=== RAW BASELINE OUTPUT ===
+=== [0] Index footprint on LICH_HEN_PT, NHAN_VIEN, LICH_SU_CONG_TAC, GOI_DA_MUA, CHI_TIET_HOA_DON ===
+TableName                                                                                                                        IndexName                                                                                                                        IndexType                                                    IsUnique IsFiltered FilterDefinition                                                                                                                                                                                                                                                 TotalRows            UsedMB      
+-------------------------------------------------------------------------------------------------------------------------------- -------------------------------------------------------------------------------------------------------------------------------- ------------------------------------------------------------ -------- ---------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- -------------------- ------------
+CHI_TIET_HOA_DON                                                                                                                 PK_CHI_TIET_HOA_DON                                                                                                              CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                           226690        13.84
+CHI_TIET_HOA_DON                                                                                                                 UQ_CHI_TIET_HOA_DON_DongGoi                                                                                                      NONCLUSTERED                                                        1          0 NULL                                                                                                                                                                                                                                                                           226690         8.24
+GOI_DA_MUA                                                                                                                       PK_GOI_DA_MUA                                                                                                                    CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                           141369        13.48
+GOI_DA_MUA                                                                                                                       UQ_GOI_DA_MUA_DongNguon                                                                                                          NONCLUSTERED                                                        1          0 NULL                                                                                                                                                                                                                                                                           141369         5.79
+LICH_HEN_PT                                                                                                                      PK_LICH_HEN_PT                                                                                                                   CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                           160061        16.72
+LICH_HEN_PT                                                                                                                      UX_LICH_HEN_PT_CaHLV                                                                                                             NONCLUSTERED                                                        1          1 ([TrangThai]=N'Đã đặt')                                                                                                                                                                                                                                                          1295          .09
+LICH_HEN_PT                                                                                                                      UX_LICH_HEN_PT_CaHoiVien                                                                                                         NONCLUSTERED                                                        1          1 ([TrangThai]=N'Đã đặt')                                                                                                                                                                                                                                                          1295          .09
+LICH_SU_CONG_TAC                                                                                                                 PK_LICH_SU_CONG_TAC                                                                                                              CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                              148          .02
+LICH_SU_CONG_TAC                                                                                                                 UQ_LICH_SU_CONG_TAC_NhanVienTuLuc                                                                                                NONCLUSTERED                                                        1          0 NULL                                                                                                                                                                                                                                                                              148          .02
+LICH_SU_CONG_TAC                                                                                                                 UX_LICH_SU_CONG_TAC_DotMo                                                                                                        NONCLUSTERED                                                        1          1 ([DenLuc] IS NULL)                                                                                                                                                                                                                                                                133          .02
+NHAN_VIEN                                                                                                                        PK_NHAN_VIEN                                                                                                                     CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                              135          .03
+=== [1a] KB3.1 — EXISTS trùng lịch HLV (UX_LICH_HEN_PT_CaHLV) ===
+TrungHLV   
+-----------
+          1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [1b] KB3.1 — EXISTS trùng lịch Hội viên (UX_LICH_HEN_PT_CaHoiVien) ===
+TrungHoiVien
+------------
+           1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [2a] KB4.1 — Truy vấn tổng hợp hoa hồng tháng 11/2026 (Target: I3) ===
+MaPT    MaCN SoBuoiCN    HoaHongCN                               
+------- ---- ----------- ----------------------------------------
+NV00004 CN02         302                              62103000.00
+NV00005 CN02         211                              43422000.00
+NV00016 CN02         226                              46110000.00
+NV00017 CN02         222                              45858000.00
+NV00018 CN02         233                              47173500.00
+NV00019 CN02         240                              48859500.00
+NV00020 CN02         234                              49228500.00
+NV00021 CN02         217                              43800000.00
+NV00022 CN02         234                              48606000.00
+NV00026 CN04         407                              84280500.00
+NV00038 CN04         248                              51106500.00
+NV00039 CN04         236                              47611500.00
+NV00040 CN04         242                              49110000.00
+NV00041 CN04         239                              48796500.00
+NV00042 CN04         256                              51859500.00
+NV00043 CN04         242                              50604000.00
+NV00044 CN04         248                              51604500.00
+NV00048 CN06         406                              82848000.00
+NV00060 CN06         249                              52539000.00
+NV00061 CN06         247                              50296500.00
+NV00062 CN06         239                              48547500.00
+NV00063 CN06         241                              50167500.00
+NV00064 CN06         253                              51421500.00
+NV00065 CN06         231                              48292500.00
+NV00066 CN06         252                              50611500.00
+NV00070 CN08         404                              82971000.00
+NV00082 CN08         244                              49485000.00
+NV00083 CN08         254                              52729500.00
+NV00084 CN08         250                              51232500.00
+NV00085 CN08         248                              51853500.00
+NV00086 CN08         239                              49294500.00
+NV00087 CN08         233                              47547000.00
+NV00088 CN08         246                              49611000.00
+NV00092 CN10         405                              83532000.00
+NV00104 CN10         244                              49858500.00
+NV00105 CN10         238                              49356000.00
+NV00106 CN10         243                              49422000.00
+NV00107 CN10         254                              51733500.00
+NV00108 CN10         246                              50109000.00
+NV00109 CN10         241                              50043000.00
+NV00110 CN10         246                              50358000.00
+NV00114 CN12         406                              82225500.00
+NV00126 CN12         248                              51106500.00
+NV00127 CN12         239                              48921000.00
+NV00128 CN12         247                              51666000.00
+NV00129 CN12         249                              50671500.00
+NV00130 CN12         233                              47547000.00
+NV00131 CN12         256                              52855500.00
+NV00132 CN12         240                              49731000.00
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DA_MUA'. Scan count 1, logical reads 1725, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DICH_VU'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 1, logical reads 1718, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 141 ms,  elapsed time = 147 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [2b] KB4.1 (E2E SP) — EXEC dbo.usp_PT_TinhHoaHongThang (2026, 11) ===
+SQL Server parse and compile time: 
+   CPU time = 0 ms, elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DA_MUA'. Scan count 1, logical reads 1725, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DICH_VU'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 1, logical reads 1718, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 172 ms,  elapsed time = 167 ms.
+MaPT    HoTen                                                                                                MaCN TenCN                                                                                                SoBuoiCN    HoaHongCN            
+------- ---------------------------------------------------------------------------------------------------- ---- ---------------------------------------------------------------------------------------------------- ----------- ---------------------
+NV00004 Vũ Quỳnh Chi                                                                                         CN02 FitLife Hub CN02                                                                                             302           62103000.00
+NV00005 Trần Quỳnh Chi                                                                                       CN02 FitLife Hub CN02                                                                                             211           43422000.00
+NV00016 Bùi Hải Đăng                                                                                         CN02 FitLife Hub CN02                                                                                             226           46110000.00
+NV00017 Phan Hải Đăng                                                                                        CN02 FitLife Hub CN02                                                                                             222           45858000.00
+NV00018 Phan Minh Anh                                                                                        CN02 FitLife Hub CN02                                                                                             233           47173500.00
+NV00019 Huỳnh Quỳnh Chi                                                                                      CN02 FitLife Hub CN02                                                                                             240           48859500.00
+NV00020 Phạm Hải Đăng                                                                                        CN02 FitLife Hub CN02                                                                                             234           49228500.00
+NV00021 Trần Hải Đăng                                                                                        CN02 FitLife Hub CN02                                                                                             217           43800000.00
+NV00022 Nguyễn Thảo Vy                                                                                       CN02 FitLife Hub CN02                                                                                             234           48606000.00
+NV00026 Lê Hải Đăng                                                                                          CN04 FitLife Hub CN04                                                                                             407           84280500.00
+NV00038 Bùi Gia Hân                                                                                          CN04 FitLife Hub CN04                                                                                             248           51106500.00
+NV00039 Phạm Hải Đăng                                                                                        CN04 FitLife Hub CN04                                                                                             236           47611500.00
+NV00040 Phan Minh Anh                                                                                        CN04 FitLife Hub CN04                                                                                             242           49110000.00
+NV00041 Vũ Hải Đăng                                                                                          CN04 FitLife Hub CN04                                                                                             239           48796500.00
+NV00042 Bùi Hoàng Nam                                                                                        CN04 FitLife Hub CN04                                                                                             256           51859500.00
+NV00043 Bùi Hoàng Nam                                                                                        CN04 FitLife Hub CN04                                                                                             242           50604000.00
+NV00044 Phạm Khánh Linh                                                                                      CN04 FitLife Hub CN04                                                                                             248           51604500.00
+NV00048 Lê Quỳnh Chi                                                                                         CN06 FitLife Hub CN06                                                                                             406           82848000.00
+NV00060 Huỳnh Thảo Vy                                                                                        CN06 FitLife Hub CN06                                                                                             249           52539000.00
+NV00061 Phan Hoàng Nam                                                                                       CN06 FitLife Hub CN06                                                                                             247           50296500.00
+NV00062 Phan Thảo Vy                                                                                         CN06 FitLife Hub CN06                                                                                             239           48547500.00
+NV00063 Lê Hoàng Nam                                                                                         CN06 FitLife Hub CN06                                                                                             241           50167500.00
+NV00064 Vũ Hoàng Nam                                                                                         CN06 FitLife Hub CN06                                                                                             253           51421500.00
+NV00065 Bùi Gia Hân                                                                                          CN06 FitLife Hub CN06                                                                                             231           48292500.00
+NV00066 Võ Gia Hân                                                                                           CN06 FitLife Hub CN06                                                                                             252           50611500.00
+NV00070 Lê Khánh Linh                                                                                        CN08 FitLife Hub CN08                                                                                             404           82971000.00
+NV00082 Phan Thanh Tùng                                                                                      CN08 FitLife Hub CN08                                                                                             244           49485000.00
+NV00083 Phan Quỳnh Chi                                                                                       CN08 FitLife Hub CN08                                                                                             254           52729500.00
+NV00084 Bùi Khánh Linh                                                                                       CN08 FitLife Hub CN08                                                                                             250           51232500.00
+NV00085 Đặng Hải Đăng                                                                                        CN08 FitLife Hub CN08                                                                                             248           51853500.00
+NV00086 Phan Thảo Vy                                                                                         CN08 FitLife Hub CN08                                                                                             239           49294500.00
+NV00087 Lê Quỳnh Chi                                                                                         CN08 FitLife Hub CN08                                                                                             233           47547000.00
+NV00088 Vũ Quỳnh Chi                                                                                         CN08 FitLife Hub CN08                                                                                             246           49611000.00
+NV00092 Phan Hải Đăng                                                                                        CN10 FitLife Hub CN10                                                                                             405           83532000.00
+NV00104 Bùi Thảo Vy                                                                                          CN10 FitLife Hub CN10                                                                                             244           49858500.00
+NV00105 Nguyễn Hoàng Nam                                                                                     CN10 FitLife Hub CN10                                                                                             238           49356000.00
+NV00106 Lê Gia Hân                                                                                           CN10 FitLife Hub CN10                                                                                             243           49422000.00
+NV00107 Nguyễn Hoàng Nam                                                                                     CN10 FitLife Hub CN10                                                                                             254           51733500.00
+NV00108 Phan Gia Hân                                                                                         CN10 FitLife Hub CN10                                                                                             246           50109000.00
+NV00109 Đặng Hoàng Nam                                                                                       CN10 FitLife Hub CN10                                                                                             241           50043000.00
+NV00110 Trần Hải Đăng                                                                                        CN10 FitLife Hub CN10                                                                                             246           50358000.00
+NV00114 Huỳnh Thanh Tùng                                                                                     CN12 FitLife Hub CN12                                                                                             406           82225500.00
+NV00126 Vũ Quỳnh Chi                                                                                         CN12 FitLife Hub CN12                                                                                             248           51106500.00
+NV00127 Vũ Hoàng Nam                                                                                         CN12 FitLife Hub CN12                                                                                             239           48921000.00
+NV00128 Bùi Khánh Linh                                                                                       CN12 FitLife Hub CN12                                                                                             247           51666000.00
+NV00129 Vũ Thanh Tùng                                                                                        CN12 FitLife Hub CN12                                                                                             249           50671500.00
+NV00130 Vũ Minh Anh                                                                                          CN12 FitLife Hub CN12                                                                                             233           47547000.00
+NV00131 Trần Thanh Tùng                                                                                      CN12 FitLife Hub CN12                                                                                             256           52855500.00
+NV00132 Huỳnh Quỳnh Chi                                                                                      CN12 FitLife Hub CN12                                                                                             240           49731000.00
+Table 'NHAN_VIEN'. Scan count 0, logical reads 98, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 98, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table '#HoaHongCN__________________________________________________________________________________________________________000000000027'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+MaNV    HoTen                                                                                                ChucVu               TrangThaiLamViec     ChiNhanhHienTai LuongCoBan  TongBuoiThang TongHoaHong                              TongThuNhapThang                        
+------- ---------------------------------------------------------------------------------------------------- -------------------- -------------------- --------------- ----------- ------------- ---------------------------------------- ----------------------------------------
+NV00004 Vũ Quỳnh Chi                                                                                         HLV                  Đang làm             CN02               12000000           302                              62103000.00                              74103000.00
+NV00005 Trần Quỳnh Chi                                                                                       HLV                  Đang làm             CN02               12000000           211                              43422000.00                              55422000.00
+NV00006 Đặng Minh Anh                                                                                        HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00007 Đặng Thảo Vy                                                                                         HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00008 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00009 Trần Thảo Vy                                                                                         HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00010 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00011 Phan Thanh Tùng                                                                                      HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00015 Phạm Hải Đăng                                                                                        HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00016 Bùi Hải Đăng                                                                                         HLV                  Đang làm             CN02               12000000           226                              46110000.00                              58110000.00
+NV00017 Phan Hải Đăng                                                                                        HLV                  Đang làm             CN02               12000000           222                              45858000.00                              57858000.00
+NV00018 Phan Minh Anh                                                                                        HLV                  Đang làm             CN02               12000000           233                              47173500.00                              59173500.00
+NV00019 Huỳnh Quỳnh Chi                                                                                      HLV                  Đang làm             CN02               12000000           240                              48859500.00                              60859500.00
+NV00020 Phạm Hải Đăng                                                                                        HLV                  Đang làm             CN02               12000000           234                              49228500.00                              61228500.00
+NV00021 Trần Hải Đăng                                                                                        HLV                  Đang làm             CN02               12000000           217                              43800000.00                              55800000.00
+NV00022 Nguyễn Thảo Vy                                                                                       HLV                  Đang làm             CN02               12000000           234                              48606000.00                              60606000.00
+NV00026 Lê Hải Đăng                                                                                          HLV                  Đang làm             CN04               12000000           407                              84280500.00                              96280500.00
+NV00027 Phạm Thanh Tùng                                                                                      HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00028 Đặng Quỳnh Chi                                                                                       HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00029 Võ Gia Hân                                                                                           HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00030 Lê Khánh Linh                                                                                        HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00031 Trần Thảo Vy                                                                                         HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00032 Đặng Gia Hân                                                                                         HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00033 Nguyễn Thanh Tùng                                                                                    HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00037 Vũ Hoàng Nam                                                                                         HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00038 Bùi Gia Hân                                                                                          HLV                  Đang làm             CN04               12000000           248                              51106500.00                              63106500.00
+NV00039 Phạm Hải Đăng                                                                                        HLV                  Đang làm             CN04               12000000           236                              47611500.00                              59611500.00
+NV00040 Phan Minh Anh                                                                                        HLV                  Đang làm             CN04               12000000           242                              49110000.00                              61110000.00
+NV00041 Vũ Hải Đăng                                                                                          HLV                  Đang làm             CN04               12000000           239                              48796500.00                              60796500.00
+NV00042 Bùi Hoàng Nam                                                                                        HLV                  Đang làm             CN04               12000000           256                              51859500.00                              63859500.00
+NV00043 Bùi Hoàng Nam                                                                                        HLV                  Đang làm             CN04               12000000           242                              50604000.00                              62604000.00
+NV00044 Phạm Khánh Linh                                                                                      HLV                  Đang làm             CN04               12000000           248                              51604500.00                              63604500.00
+NV00048 Lê Quỳnh Chi                                                                                         HLV                  Đang làm             CN06               12000000           406                              82848000.00                              94848000.00
+NV00049 Võ Thanh Tùng                                                                                        HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00050 Phạm Hoàng Nam                                                                                       HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00051 Đặng Thảo Vy                                                                                         HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00052 Nguyễn Thảo Vy                                                                                       HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00053 Lê Minh Anh                                                                                          HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00054 Phạm Gia Hân                                                                                         HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00055 Phạm Hoàng Nam                                                                                       HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00059 Bùi Quỳnh Chi                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00060 Huỳnh Thảo Vy                                                                                        HLV                  Đang làm             CN06               12000000           249                              52539000.00                              64539000.00
+NV00061 Phan Hoàng Nam                                                                                       HLV                  Đang làm             CN06               12000000           247                              50296500.00                              62296500.00
+NV00062 Phan Thảo Vy                                                                                         HLV                  Đang làm             CN06               12000000           239                              48547500.00                              60547500.00
+NV00063 Lê Hoàng Nam                                                                                         HLV                  Đang làm             CN06               12000000           241                              50167500.00                              62167500.00
+NV00064 Vũ Hoàng Nam                                                                                         HLV                  Đang làm             CN06               12000000           253                              51421500.00                              63421500.00
+NV00065 Bùi Gia Hân                                                                                          HLV                  Đang làm             CN06               12000000           231                              48292500.00                              60292500.00
+NV00066 Võ Gia Hân                                                                                           HLV                  Đang làm             CN06               12000000           252                              50611500.00                              62611500.00
+NV00070 Lê Khánh Linh                                                                                        HLV                  Đang làm             CN08               12000000           404                              82971000.00                              94971000.00
+NV00071 Võ Hải Đăng                                                                                          HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00072 Võ Hoàng Nam                                                                                         HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00073 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00074 Vũ Thanh Tùng                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00075 Đặng Hải Đăng                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00076 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00077 Lê Thanh Tùng                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00081 Vũ Khánh Linh                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00082 Phan Thanh Tùng                                                                                      HLV                  Đang làm             CN08               12000000           244                              49485000.00                              61485000.00
+NV00083 Phan Quỳnh Chi                                                                                       HLV                  Đang làm             CN08               12000000           254                              52729500.00                              64729500.00
+NV00084 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN08               12000000           250                              51232500.00                              63232500.00
+NV00085 Đặng Hải Đăng                                                                                        HLV                  Đang làm             CN08               12000000           248                              51853500.00                              63853500.00
+NV00086 Phan Thảo Vy                                                                                         HLV                  Đang làm             CN08               12000000           239                              49294500.00                              61294500.00
+NV00087 Lê Quỳnh Chi                                                                                         HLV                  Đang làm             CN08               12000000           233                              47547000.00                              59547000.00
+NV00088 Vũ Quỳnh Chi                                                                                         HLV                  Đang làm             CN08               12000000           246                              49611000.00                              61611000.00
+NV00092 Phan Hải Đăng                                                                                        HLV                  Đang làm             CN10               12000000           405                              83532000.00                              95532000.00
+NV00093 Trần Hoàng Nam                                                                                       HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00094 Huỳnh Thảo Vy                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00095 Trần Minh Anh                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00096 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00097 Võ Khánh Linh                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00098 Nguyễn Gia Hân                                                                                       HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00099 Vũ Minh Anh                                                                                          HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00103 Vũ Gia Hân                                                                                           HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00104 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN10               12000000           244                              49858500.00                              61858500.00
+NV00105 Nguyễn Hoàng Nam                                                                                     HLV                  Đang làm             CN10               12000000           238                              49356000.00                              61356000.00
+NV00106 Lê Gia Hân                                                                                           HLV                  Đang làm             CN10               12000000           243                              49422000.00                              61422000.00
+NV00107 Nguyễn Hoàng Nam                                                                                     HLV                  Đang làm             CN10               12000000           254                              51733500.00                              63733500.00
+NV00108 Phan Gia Hân                                                                                         HLV                  Đang làm             CN10               12000000           246                              50109000.00                              62109000.00
+NV00109 Đặng Hoàng Nam                                                                                       HLV                  Đang làm             CN10               12000000           241                              50043000.00                              62043000.00
+NV00110 Trần Hải Đăng                                                                                        HLV                  Đang làm             CN10               12000000           246                              50358000.00                              62358000.00
+NV00114 Huỳnh Thanh Tùng                                                                                     HLV                  Đang làm             CN12               12000000           406                              82225500.00                              94225500.00
+NV00115 Phan Khánh Linh                                                                                      HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00116 Phạm Thanh Tùng                                                                                      HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00117 Bùi Gia Hân                                                                                          HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00118 Nguyễn Hải Đăng                                                                                      HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00119 Vũ Minh Anh                                                                                          HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00120 Vũ Gia Hân                                                                                           HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00121 Võ Hoàng Nam                                                                                         HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00125 Lê Minh Anh                                                                                          HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00126 Vũ Quỳnh Chi                                                                                         HLV                  Đang làm             CN12               12000000           248                              51106500.00                              63106500.00
+NV00127 Vũ Hoàng Nam                                                                                         HLV                  Đang làm             CN12               12000000           239                              48921000.00                              60921000.00
+NV00128 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN12               12000000           247                              51666000.00                              63666000.00
+NV00129 Vũ Thanh Tùng                                                                                        HLV                  Đang làm             CN12               12000000           249                              50671500.00                              62671500.00
+NV00130 Vũ Minh Anh                                                                                          HLV                  Đang làm             CN12               12000000           233                              47547000.00                              59547000.00
+NV00131 Trần Thanh Tùng                                                                                      HLV                  Đang làm             CN12               12000000           256                              52855500.00                              64855500.00
+NV00132 Huỳnh Quỳnh Chi                                                                                      HLV                  Đang làm             CN12               12000000           240                              49731000.00                              61731000.00
+NV00135 Lê Hoàng Nam                                                                                         HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+Table '#HoaHongCN__________________________________________________________________________________________________________000000000027'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 172 ms,  elapsed time = 168 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [3a] KB4.3* — Truy vấn đối soát lịch sử công tác tháng 11/2026 (Target: I3) ===
+MaLichHen  MaPT    HoTen                                                                                                NgayGioTap                             MaCN_LichHen MaCN_CongTac TuLuc                                  DenLuc                                
+---------- ------- ---------------------------------------------------------------------------------------------------- -------------------------------------- ------------ ------------ -------------------------------------- --------------------------------------
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_CONG_TAC'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 28 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [3b] KB4.3* (E2E SP) — EXEC dbo.usp_PT_DoiSoatLichSuCongTac (2026, 11) ===
+SQL Server parse and compile time: 
+   CPU time = 0 ms, elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+MaLichHen  MaPT    HoTen                                                                                                NgayGioTap                             MaCN_LichHen MaCN_CongTac TuLuc                                  DenLuc                                
+---------- ------- ---------------------------------------------------------------------------------------------------- -------------------------------------- ------------ ------------ -------------------------------------- --------------------------------------
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_CONG_TAC'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 32 ms.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 32 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [4] KB4.2 — Kiểm tra lịch tồn đọng tương lai của HLV (UX_LICH_HEN_PT_CaHLV) ===
+ConLichTonDong
+--------------
+             1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2075, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 16 ms,  elapsed time = 14 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5a: KB3.1 INSERT (TrangThai = Đã đặt) ---
+Table 'GOI_DA_MUA'. Scan count 0, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'HOI_VIEN'. Scan count 0, logical reads 3, physical reads 1, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 7, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 2 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5b: KB3.2 UPDATE (Đã đặt -> Đã hoàn thành; rời 2 UX_* và vào I3) ---
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 7, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5c: PT-TVP3 UPDATE DanhGia = 5 (I3 không INCLUDE DanhGia -> không ghi I3) ---
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5d: KB3.2 UPDATE (Đã đặt -> Hủy; rời 2 UX_* và không chạm I3) ---
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 7, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+Write-Penalty Probe rolled back cleanly.
+=== [6] PT-TVP5 — Hiệu suất HLV tại CN02 tháng 11/2026 (đối chứng I3 vs H3) ===
+MaPT    HoTen                                                                                                SoBuoiHoanThanh SoLuotDanhGia DiemDanhGiaTB                           
+------- ---------------------------------------------------------------------------------------------------- --------------- ------------- ----------------------------------------
+NV00004 Vũ Quỳnh Chi                                                                                                     302           302                                 2.927152
+NV00019 Huỳnh Quỳnh Chi                                                                                                  240           240                                 3.158333
+NV00020 Phạm Hải Đăng                                                                                                    234           234                                 3.076923
+NV00022 Nguyễn Thảo Vy                                                                                                   234           234                                 2.897435
+NV00018 Phan Minh Anh                                                                                                    233           233                                 3.047210
+NV00016 Bùi Hải Đăng                                                                                                     226           226                                 3.022123
+NV00017 Phan Hải Đăng                                                                                                    222           222                                 3.112612
+NV00021 Trần Hải Đăng                                                                                                    217           217                                 3.096774
+NV00005 Trần Quỳnh Chi                                                                                                   211           211                                 2.938388
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 0, logical reads 18, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 19 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [7] KB8 Probe — Kiểm tra lịch theo MaGoiDaMua (căn cứ bỏ index MaGoiDaMua) ===
+SoLichTheoGoi SoBuoiHoanThanh SoBuoiDaDat
+------------- --------------- -----------
+            1               0           1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 16 ms,  elapsed time = 25 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+=== RAW TUNED (I3) OUTPUT ===
+=== [0] Index footprint on LICH_HEN_PT, NHAN_VIEN, LICH_SU_CONG_TAC, GOI_DA_MUA, CHI_TIET_HOA_DON ===
+TableName                                                                                                                        IndexName                                                                                                                        IndexType                                                    IsUnique IsFiltered FilterDefinition                                                                                                                                                                                                                                                 TotalRows            UsedMB      
+-------------------------------------------------------------------------------------------------------------------------------- -------------------------------------------------------------------------------------------------------------------------------- ------------------------------------------------------------ -------- ---------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- -------------------- ------------
+CHI_TIET_HOA_DON                                                                                                                 PK_CHI_TIET_HOA_DON                                                                                                              CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                           226690        13.84
+CHI_TIET_HOA_DON                                                                                                                 UQ_CHI_TIET_HOA_DON_DongGoi                                                                                                      NONCLUSTERED                                                        1          0 NULL                                                                                                                                                                                                                                                                           226690         8.24
+GOI_DA_MUA                                                                                                                       PK_GOI_DA_MUA                                                                                                                    CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                           141369        13.48
+GOI_DA_MUA                                                                                                                       UQ_GOI_DA_MUA_DongNguon                                                                                                          NONCLUSTERED                                                        1          0 NULL                                                                                                                                                                                                                                                                           141369         5.79
+LICH_HEN_PT                                                                                                                      IX_LICH_HEN_PT_HoanThanh_NgayGioTap                                                                                              NONCLUSTERED                                                        0          1 ([TrangThai]=N'Đã hoàn thành')                                                                                                                                                                                                                                                 151493         6.34
+LICH_HEN_PT                                                                                                                      PK_LICH_HEN_PT                                                                                                                   CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                           160061        16.72
+LICH_HEN_PT                                                                                                                      UX_LICH_HEN_PT_CaHLV                                                                                                             NONCLUSTERED                                                        1          1 ([TrangThai]=N'Đã đặt')                                                                                                                                                                                                                                                          1295          .09
+LICH_HEN_PT                                                                                                                      UX_LICH_HEN_PT_CaHoiVien                                                                                                         NONCLUSTERED                                                        1          1 ([TrangThai]=N'Đã đặt')                                                                                                                                                                                                                                                          1295          .09
+LICH_SU_CONG_TAC                                                                                                                 PK_LICH_SU_CONG_TAC                                                                                                              CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                              148          .02
+LICH_SU_CONG_TAC                                                                                                                 UQ_LICH_SU_CONG_TAC_NhanVienTuLuc                                                                                                NONCLUSTERED                                                        1          0 NULL                                                                                                                                                                                                                                                                              148          .02
+LICH_SU_CONG_TAC                                                                                                                 UX_LICH_SU_CONG_TAC_DotMo                                                                                                        NONCLUSTERED                                                        1          1 ([DenLuc] IS NULL)                                                                                                                                                                                                                                                                133          .02
+NHAN_VIEN                                                                                                                        PK_NHAN_VIEN                                                                                                                     CLUSTERED                                                           1          0 NULL                                                                                                                                                                                                                                                                              135          .03
+=== [1a] KB3.1 — EXISTS trùng lịch HLV (UX_LICH_HEN_PT_CaHLV) ===
+TrungHLV   
+-----------
+          1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [1b] KB3.1 — EXISTS trùng lịch Hội viên (UX_LICH_HEN_PT_CaHoiVien) ===
+TrungHoiVien
+------------
+           1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [2a] KB4.1 — Truy vấn tổng hợp hoa hồng tháng 11/2026 (Target: I3) ===
+MaPT    MaCN SoBuoiCN    HoaHongCN                               
+------- ---- ----------- ----------------------------------------
+NV00004 CN02         302                              62103000.00
+NV00005 CN02         211                              43422000.00
+NV00016 CN02         226                              46110000.00
+NV00017 CN02         222                              45858000.00
+NV00018 CN02         233                              47173500.00
+NV00019 CN02         240                              48859500.00
+NV00020 CN02         234                              49228500.00
+NV00021 CN02         217                              43800000.00
+NV00022 CN02         234                              48606000.00
+NV00026 CN04         407                              84280500.00
+NV00038 CN04         248                              51106500.00
+NV00039 CN04         236                              47611500.00
+NV00040 CN04         242                              49110000.00
+NV00041 CN04         239                              48796500.00
+NV00042 CN04         256                              51859500.00
+NV00043 CN04         242                              50604000.00
+NV00044 CN04         248                              51604500.00
+NV00048 CN06         406                              82848000.00
+NV00060 CN06         249                              52539000.00
+NV00061 CN06         247                              50296500.00
+NV00062 CN06         239                              48547500.00
+NV00063 CN06         241                              50167500.00
+NV00064 CN06         253                              51421500.00
+NV00065 CN06         231                              48292500.00
+NV00066 CN06         252                              50611500.00
+NV00070 CN08         404                              82971000.00
+NV00082 CN08         244                              49485000.00
+NV00083 CN08         254                              52729500.00
+NV00084 CN08         250                              51232500.00
+NV00085 CN08         248                              51853500.00
+NV00086 CN08         239                              49294500.00
+NV00087 CN08         233                              47547000.00
+NV00088 CN08         246                              49611000.00
+NV00092 CN10         405                              83532000.00
+NV00104 CN10         244                              49858500.00
+NV00105 CN10         238                              49356000.00
+NV00106 CN10         243                              49422000.00
+NV00107 CN10         254                              51733500.00
+NV00108 CN10         246                              50109000.00
+NV00109 CN10         241                              50043000.00
+NV00110 CN10         246                              50358000.00
+NV00114 CN12         406                              82225500.00
+NV00126 CN12         248                              51106500.00
+NV00127 CN12         239                              48921000.00
+NV00128 CN12         247                              51666000.00
+NV00129 CN12         249                              50671500.00
+NV00130 CN12         233                              47547000.00
+NV00131 CN12         256                              52855500.00
+NV00132 CN12         240                              49731000.00
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DA_MUA'. Scan count 1, logical reads 1725, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 73, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DICH_VU'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 1, logical reads 1718, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 157 ms,  elapsed time = 145 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [2b] KB4.1 (E2E SP) — EXEC dbo.usp_PT_TinhHoaHongThang (2026, 11) ===
+SQL Server parse and compile time: 
+   CPU time = 0 ms, elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DA_MUA'. Scan count 1, logical reads 1725, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 73, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'GOI_DICH_VU'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_TIET_HOA_DON'. Scan count 1, logical reads 1718, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 156 ms,  elapsed time = 164 ms.
+MaPT    HoTen                                                                                                MaCN TenCN                                                                                                SoBuoiCN    HoaHongCN            
+------- ---------------------------------------------------------------------------------------------------- ---- ---------------------------------------------------------------------------------------------------- ----------- ---------------------
+NV00004 Vũ Quỳnh Chi                                                                                         CN02 FitLife Hub CN02                                                                                             302           62103000.00
+NV00005 Trần Quỳnh Chi                                                                                       CN02 FitLife Hub CN02                                                                                             211           43422000.00
+NV00016 Bùi Hải Đăng                                                                                         CN02 FitLife Hub CN02                                                                                             226           46110000.00
+NV00017 Phan Hải Đăng                                                                                        CN02 FitLife Hub CN02                                                                                             222           45858000.00
+NV00018 Phan Minh Anh                                                                                        CN02 FitLife Hub CN02                                                                                             233           47173500.00
+NV00019 Huỳnh Quỳnh Chi                                                                                      CN02 FitLife Hub CN02                                                                                             240           48859500.00
+NV00020 Phạm Hải Đăng                                                                                        CN02 FitLife Hub CN02                                                                                             234           49228500.00
+NV00021 Trần Hải Đăng                                                                                        CN02 FitLife Hub CN02                                                                                             217           43800000.00
+NV00022 Nguyễn Thảo Vy                                                                                       CN02 FitLife Hub CN02                                                                                             234           48606000.00
+NV00026 Lê Hải Đăng                                                                                          CN04 FitLife Hub CN04                                                                                             407           84280500.00
+NV00038 Bùi Gia Hân                                                                                          CN04 FitLife Hub CN04                                                                                             248           51106500.00
+NV00039 Phạm Hải Đăng                                                                                        CN04 FitLife Hub CN04                                                                                             236           47611500.00
+NV00040 Phan Minh Anh                                                                                        CN04 FitLife Hub CN04                                                                                             242           49110000.00
+NV00041 Vũ Hải Đăng                                                                                          CN04 FitLife Hub CN04                                                                                             239           48796500.00
+NV00042 Bùi Hoàng Nam                                                                                        CN04 FitLife Hub CN04                                                                                             256           51859500.00
+NV00043 Bùi Hoàng Nam                                                                                        CN04 FitLife Hub CN04                                                                                             242           50604000.00
+NV00044 Phạm Khánh Linh                                                                                      CN04 FitLife Hub CN04                                                                                             248           51604500.00
+NV00048 Lê Quỳnh Chi                                                                                         CN06 FitLife Hub CN06                                                                                             406           82848000.00
+NV00060 Huỳnh Thảo Vy                                                                                        CN06 FitLife Hub CN06                                                                                             249           52539000.00
+NV00061 Phan Hoàng Nam                                                                                       CN06 FitLife Hub CN06                                                                                             247           50296500.00
+NV00062 Phan Thảo Vy                                                                                         CN06 FitLife Hub CN06                                                                                             239           48547500.00
+NV00063 Lê Hoàng Nam                                                                                         CN06 FitLife Hub CN06                                                                                             241           50167500.00
+NV00064 Vũ Hoàng Nam                                                                                         CN06 FitLife Hub CN06                                                                                             253           51421500.00
+NV00065 Bùi Gia Hân                                                                                          CN06 FitLife Hub CN06                                                                                             231           48292500.00
+NV00066 Võ Gia Hân                                                                                           CN06 FitLife Hub CN06                                                                                             252           50611500.00
+NV00070 Lê Khánh Linh                                                                                        CN08 FitLife Hub CN08                                                                                             404           82971000.00
+NV00082 Phan Thanh Tùng                                                                                      CN08 FitLife Hub CN08                                                                                             244           49485000.00
+NV00083 Phan Quỳnh Chi                                                                                       CN08 FitLife Hub CN08                                                                                             254           52729500.00
+NV00084 Bùi Khánh Linh                                                                                       CN08 FitLife Hub CN08                                                                                             250           51232500.00
+NV00085 Đặng Hải Đăng                                                                                        CN08 FitLife Hub CN08                                                                                             248           51853500.00
+NV00086 Phan Thảo Vy                                                                                         CN08 FitLife Hub CN08                                                                                             239           49294500.00
+NV00087 Lê Quỳnh Chi                                                                                         CN08 FitLife Hub CN08                                                                                             233           47547000.00
+NV00088 Vũ Quỳnh Chi                                                                                         CN08 FitLife Hub CN08                                                                                             246           49611000.00
+NV00092 Phan Hải Đăng                                                                                        CN10 FitLife Hub CN10                                                                                             405           83532000.00
+NV00104 Bùi Thảo Vy                                                                                          CN10 FitLife Hub CN10                                                                                             244           49858500.00
+NV00105 Nguyễn Hoàng Nam                                                                                     CN10 FitLife Hub CN10                                                                                             238           49356000.00
+NV00106 Lê Gia Hân                                                                                           CN10 FitLife Hub CN10                                                                                             243           49422000.00
+NV00107 Nguyễn Hoàng Nam                                                                                     CN10 FitLife Hub CN10                                                                                             254           51733500.00
+NV00108 Phan Gia Hân                                                                                         CN10 FitLife Hub CN10                                                                                             246           50109000.00
+NV00109 Đặng Hoàng Nam                                                                                       CN10 FitLife Hub CN10                                                                                             241           50043000.00
+NV00110 Trần Hải Đăng                                                                                        CN10 FitLife Hub CN10                                                                                             246           50358000.00
+NV00114 Huỳnh Thanh Tùng                                                                                     CN12 FitLife Hub CN12                                                                                             406           82225500.00
+NV00126 Vũ Quỳnh Chi                                                                                         CN12 FitLife Hub CN12                                                                                             248           51106500.00
+NV00127 Vũ Hoàng Nam                                                                                         CN12 FitLife Hub CN12                                                                                             239           48921000.00
+NV00128 Bùi Khánh Linh                                                                                       CN12 FitLife Hub CN12                                                                                             247           51666000.00
+NV00129 Vũ Thanh Tùng                                                                                        CN12 FitLife Hub CN12                                                                                             249           50671500.00
+NV00130 Vũ Minh Anh                                                                                          CN12 FitLife Hub CN12                                                                                             233           47547000.00
+NV00131 Trần Thanh Tùng                                                                                      CN12 FitLife Hub CN12                                                                                             256           52855500.00
+NV00132 Huỳnh Quỳnh Chi                                                                                      CN12 FitLife Hub CN12                                                                                             240           49731000.00
+Table 'NHAN_VIEN'. Scan count 0, logical reads 98, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 98, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table '#HoaHongCN__________________________________________________________________________________________________________000000000027'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+MaNV    HoTen                                                                                                ChucVu               TrangThaiLamViec     ChiNhanhHienTai LuongCoBan  TongBuoiThang TongHoaHong                              TongThuNhapThang                        
+------- ---------------------------------------------------------------------------------------------------- -------------------- -------------------- --------------- ----------- ------------- ---------------------------------------- ----------------------------------------
+NV00004 Vũ Quỳnh Chi                                                                                         HLV                  Đang làm             CN02               12000000           302                              62103000.00                              74103000.00
+NV00005 Trần Quỳnh Chi                                                                                       HLV                  Đang làm             CN02               12000000           211                              43422000.00                              55422000.00
+NV00006 Đặng Minh Anh                                                                                        HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00007 Đặng Thảo Vy                                                                                         HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00008 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00009 Trần Thảo Vy                                                                                         HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00010 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00011 Phan Thanh Tùng                                                                                      HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00015 Phạm Hải Đăng                                                                                        HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00016 Bùi Hải Đăng                                                                                         HLV                  Đang làm             CN02               12000000           226                              46110000.00                              58110000.00
+NV00017 Phan Hải Đăng                                                                                        HLV                  Đang làm             CN02               12000000           222                              45858000.00                              57858000.00
+NV00018 Phan Minh Anh                                                                                        HLV                  Đang làm             CN02               12000000           233                              47173500.00                              59173500.00
+NV00019 Huỳnh Quỳnh Chi                                                                                      HLV                  Đang làm             CN02               12000000           240                              48859500.00                              60859500.00
+NV00020 Phạm Hải Đăng                                                                                        HLV                  Đang làm             CN02               12000000           234                              49228500.00                              61228500.00
+NV00021 Trần Hải Đăng                                                                                        HLV                  Đang làm             CN02               12000000           217                              43800000.00                              55800000.00
+NV00022 Nguyễn Thảo Vy                                                                                       HLV                  Đang làm             CN02               12000000           234                              48606000.00                              60606000.00
+NV00026 Lê Hải Đăng                                                                                          HLV                  Đang làm             CN04               12000000           407                              84280500.00                              96280500.00
+NV00027 Phạm Thanh Tùng                                                                                      HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00028 Đặng Quỳnh Chi                                                                                       HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00029 Võ Gia Hân                                                                                           HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00030 Lê Khánh Linh                                                                                        HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00031 Trần Thảo Vy                                                                                         HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00032 Đặng Gia Hân                                                                                         HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00033 Nguyễn Thanh Tùng                                                                                    HLV                  Đang làm             CN03               12000000             0                                      .00                              12000000.00
+NV00037 Vũ Hoàng Nam                                                                                         HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00038 Bùi Gia Hân                                                                                          HLV                  Đang làm             CN04               12000000           248                              51106500.00                              63106500.00
+NV00039 Phạm Hải Đăng                                                                                        HLV                  Đang làm             CN04               12000000           236                              47611500.00                              59611500.00
+NV00040 Phan Minh Anh                                                                                        HLV                  Đang làm             CN04               12000000           242                              49110000.00                              61110000.00
+NV00041 Vũ Hải Đăng                                                                                          HLV                  Đang làm             CN04               12000000           239                              48796500.00                              60796500.00
+NV00042 Bùi Hoàng Nam                                                                                        HLV                  Đang làm             CN04               12000000           256                              51859500.00                              63859500.00
+NV00043 Bùi Hoàng Nam                                                                                        HLV                  Đang làm             CN04               12000000           242                              50604000.00                              62604000.00
+NV00044 Phạm Khánh Linh                                                                                      HLV                  Đang làm             CN04               12000000           248                              51604500.00                              63604500.00
+NV00048 Lê Quỳnh Chi                                                                                         HLV                  Đang làm             CN06               12000000           406                              82848000.00                              94848000.00
+NV00049 Võ Thanh Tùng                                                                                        HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00050 Phạm Hoàng Nam                                                                                       HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00051 Đặng Thảo Vy                                                                                         HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00052 Nguyễn Thảo Vy                                                                                       HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00053 Lê Minh Anh                                                                                          HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00054 Phạm Gia Hân                                                                                         HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00055 Phạm Hoàng Nam                                                                                       HLV                  Đang làm             CN05               12000000             0                                      .00                              12000000.00
+NV00059 Bùi Quỳnh Chi                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00060 Huỳnh Thảo Vy                                                                                        HLV                  Đang làm             CN06               12000000           249                              52539000.00                              64539000.00
+NV00061 Phan Hoàng Nam                                                                                       HLV                  Đang làm             CN06               12000000           247                              50296500.00                              62296500.00
+NV00062 Phan Thảo Vy                                                                                         HLV                  Đang làm             CN06               12000000           239                              48547500.00                              60547500.00
+NV00063 Lê Hoàng Nam                                                                                         HLV                  Đang làm             CN06               12000000           241                              50167500.00                              62167500.00
+NV00064 Vũ Hoàng Nam                                                                                         HLV                  Đang làm             CN06               12000000           253                              51421500.00                              63421500.00
+NV00065 Bùi Gia Hân                                                                                          HLV                  Đang làm             CN06               12000000           231                              48292500.00                              60292500.00
+NV00066 Võ Gia Hân                                                                                           HLV                  Đang làm             CN06               12000000           252                              50611500.00                              62611500.00
+NV00070 Lê Khánh Linh                                                                                        HLV                  Đang làm             CN08               12000000           404                              82971000.00                              94971000.00
+NV00071 Võ Hải Đăng                                                                                          HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00072 Võ Hoàng Nam                                                                                         HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00073 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00074 Vũ Thanh Tùng                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00075 Đặng Hải Đăng                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00076 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00077 Lê Thanh Tùng                                                                                        HLV                  Đang làm             CN07               12000000             0                                      .00                              12000000.00
+NV00081 Vũ Khánh Linh                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00082 Phan Thanh Tùng                                                                                      HLV                  Đang làm             CN08               12000000           244                              49485000.00                              61485000.00
+NV00083 Phan Quỳnh Chi                                                                                       HLV                  Đang làm             CN08               12000000           254                              52729500.00                              64729500.00
+NV00084 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN08               12000000           250                              51232500.00                              63232500.00
+NV00085 Đặng Hải Đăng                                                                                        HLV                  Đang làm             CN08               12000000           248                              51853500.00                              63853500.00
+NV00086 Phan Thảo Vy                                                                                         HLV                  Đang làm             CN08               12000000           239                              49294500.00                              61294500.00
+NV00087 Lê Quỳnh Chi                                                                                         HLV                  Đang làm             CN08               12000000           233                              47547000.00                              59547000.00
+NV00088 Vũ Quỳnh Chi                                                                                         HLV                  Đang làm             CN08               12000000           246                              49611000.00                              61611000.00
+NV00092 Phan Hải Đăng                                                                                        HLV                  Đang làm             CN10               12000000           405                              83532000.00                              95532000.00
+NV00093 Trần Hoàng Nam                                                                                       HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00094 Huỳnh Thảo Vy                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00095 Trần Minh Anh                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00096 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00097 Võ Khánh Linh                                                                                        HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00098 Nguyễn Gia Hân                                                                                       HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00099 Vũ Minh Anh                                                                                          HLV                  Đang làm             CN09               12000000             0                                      .00                              12000000.00
+NV00103 Vũ Gia Hân                                                                                           HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00104 Bùi Thảo Vy                                                                                          HLV                  Đang làm             CN10               12000000           244                              49858500.00                              61858500.00
+NV00105 Nguyễn Hoàng Nam                                                                                     HLV                  Đang làm             CN10               12000000           238                              49356000.00                              61356000.00
+NV00106 Lê Gia Hân                                                                                           HLV                  Đang làm             CN10               12000000           243                              49422000.00                              61422000.00
+NV00107 Nguyễn Hoàng Nam                                                                                     HLV                  Đang làm             CN10               12000000           254                              51733500.00                              63733500.00
+NV00108 Phan Gia Hân                                                                                         HLV                  Đang làm             CN10               12000000           246                              50109000.00                              62109000.00
+NV00109 Đặng Hoàng Nam                                                                                       HLV                  Đang làm             CN10               12000000           241                              50043000.00                              62043000.00
+NV00110 Trần Hải Đăng                                                                                        HLV                  Đang làm             CN10               12000000           246                              50358000.00                              62358000.00
+NV00114 Huỳnh Thanh Tùng                                                                                     HLV                  Đang làm             CN12               12000000           406                              82225500.00                              94225500.00
+NV00115 Phan Khánh Linh                                                                                      HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00116 Phạm Thanh Tùng                                                                                      HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00117 Bùi Gia Hân                                                                                          HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00118 Nguyễn Hải Đăng                                                                                      HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00119 Vũ Minh Anh                                                                                          HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00120 Vũ Gia Hân                                                                                           HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00121 Võ Hoàng Nam                                                                                         HLV                  Đang làm             CN11               12000000             0                                      .00                              12000000.00
+NV00125 Lê Minh Anh                                                                                          HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+NV00126 Vũ Quỳnh Chi                                                                                         HLV                  Đang làm             CN12               12000000           248                              51106500.00                              63106500.00
+NV00127 Vũ Hoàng Nam                                                                                         HLV                  Đang làm             CN12               12000000           239                              48921000.00                              60921000.00
+NV00128 Bùi Khánh Linh                                                                                       HLV                  Đang làm             CN12               12000000           247                              51666000.00                              63666000.00
+NV00129 Vũ Thanh Tùng                                                                                        HLV                  Đang làm             CN12               12000000           249                              50671500.00                              62671500.00
+NV00130 Vũ Minh Anh                                                                                          HLV                  Đang làm             CN12               12000000           233                              47547000.00                              59547000.00
+NV00131 Trần Thanh Tùng                                                                                      HLV                  Đang làm             CN12               12000000           256                              52855500.00                              64855500.00
+NV00132 Huỳnh Quỳnh Chi                                                                                      HLV                  Đang làm             CN12               12000000           240                              49731000.00                              61731000.00
+NV00135 Lê Hoàng Nam                                                                                         HLV                  Đang làm             CN01               12000000             0                                      .00                              12000000.00
+Table '#HoaHongCN__________________________________________________________________________________________________________000000000027'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 156 ms,  elapsed time = 166 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [3a] KB4.3* — Truy vấn đối soát lịch sử công tác tháng 11/2026 (Target: I3) ===
+MaLichHen  MaPT    HoTen                                                                                                NgayGioTap                             MaCN_LichHen MaCN_CongTac TuLuc                                  DenLuc                                
+---------- ------- ---------------------------------------------------------------------------------------------------- -------------------------------------- ------------ ------------ -------------------------------------- --------------------------------------
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 73, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_CONG_TAC'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 15 ms,  elapsed time = 15 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [3b] KB4.3* (E2E SP) — EXEC dbo.usp_PT_DoiSoatLichSuCongTac (2026, 11) ===
+SQL Server parse and compile time: 
+   CPU time = 0 ms, elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+MaLichHen  MaPT    HoTen                                                                                                NgayGioTap                             MaCN_LichHen MaCN_CongTac TuLuc                                  DenLuc                                
+---------- ------- ---------------------------------------------------------------------------------------------------- -------------------------------------- ------------ ------------ -------------------------------------- --------------------------------------
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 73, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_SU_CONG_TAC'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 1, logical reads 4, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 32 ms,  elapsed time = 20 ms.
+
+ SQL Server Execution Times:
+   CPU time = 32 ms,  elapsed time = 21 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [4] KB4.2 — Kiểm tra lịch tồn đọng tương lai của HLV (UX_LICH_HEN_PT_CaHLV) ===
+ConLichTonDong
+--------------
+             1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2075, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 35 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5a: KB3.1 INSERT (TrangThai = Đã đặt) ---
+Table 'GOI_DA_MUA'. Scan count 0, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'CHI_NHANH'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'HOI_VIEN'. Scan count 0, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 7, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5b: KB3.2 UPDATE (Đã đặt -> Đã hoàn thành; rời 2 UX_* và vào I3) ---
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 10, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5c: PT-TVP3 UPDATE DanhGia = 5 (I3 không INCLUDE DanhGia -> không ghi I3) ---
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 3, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+--- Step 5d: KB3.2 UPDATE (Đã đặt -> Hủy; rời 2 UX_* và không chạm I3) ---
+Table 'LICH_HEN_PT'. Scan count 0, logical reads 7, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+Write-Penalty Probe rolled back cleanly.
+=== [6] PT-TVP5 — Hiệu suất HLV tại CN02 tháng 11/2026 (đối chứng I3 vs H3) ===
+MaPT    HoTen                                                                                                SoBuoiHoanThanh SoLuotDanhGia DiemDanhGiaTB                           
+------- ---------------------------------------------------------------------------------------------------- --------------- ------------- ----------------------------------------
+NV00004 Vũ Quỳnh Chi                                                                                                     302           302                                 2.927152
+NV00019 Huỳnh Quỳnh Chi                                                                                                  240           240                                 3.158333
+NV00020 Phạm Hải Đăng                                                                                                    234           234                                 3.076923
+NV00022 Nguyễn Thảo Vy                                                                                                   234           234                                 2.897435
+NV00018 Phan Minh Anh                                                                                                    233           233                                 3.047210
+NV00016 Bùi Hải Đăng                                                                                                     226           226                                 3.022123
+NV00017 Phan Hải Đăng                                                                                                    222           222                                 3.112612
+NV00021 Trần Hải Đăng                                                                                                    217           217                                 3.096774
+NV00005 Trần Quỳnh Chi                                                                                                   211           211                                 2.938388
+Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'NHAN_VIEN'. Scan count 0, logical reads 18, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 29 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+=== [7] KB8 Probe — Kiểm tra lịch theo MaGoiDaMua (căn cứ bỏ index MaGoiDaMua) ===
+SoLichTheoGoi SoBuoiHoanThanh SoBuoiDaDat
+------------- --------------- -----------
+            1               0           1
+Table 'LICH_HEN_PT'. Scan count 1, logical reads 2140, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+
+ SQL Server Execution Times:
+   CPU time = 31 ms,  elapsed time = 29 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
