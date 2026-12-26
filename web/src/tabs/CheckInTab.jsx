@@ -30,8 +30,14 @@ export default function CheckInTab({ mode }) {
     setBusy(true);
     setResetMsg(null);
     try {
-      const r = await apiRequest('/api/system/reset-fl08', { method: 'POST', body: { mode } });
-      setResetMsg(r.ok ? `✓ ${r.message} (${r.database}, ${r.elapsedMs} ms)` : `✗ ${r.error}`);
+      const r = await apiRequest('/api/system/reset-fl08', { method: 'POST', body: { both: true } });
+      if (r.ok) {
+        setMaHV('HV99990001');
+        setKb2MaHV('HV99990002');
+        setKb2MaCI('');
+        setRaceMaHV('HV99990001');
+      }
+      setResetMsg(r.ok ? `✓ ${r.message}` : `✗ ${r.error}`);
     } finally {
       setBusy(false);
     }
@@ -149,7 +155,7 @@ export default function CheckInTab({ mode }) {
             Tải cổng quét từ DB
           </button>
           <button className="btn amber" disabled={busy} onClick={handleResetFL08}>
-            Reset Fixture FL-08 ({mode})
+            Reset Fixture FL-08 (cả 2 DB)
           </button>
         </div>
       </div>

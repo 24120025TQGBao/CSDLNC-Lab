@@ -39,11 +39,10 @@ router.get('/health', async (_req, res) => {
   res.json({ ok: true, status });
 });
 
-// POST /api/system/reset-fl08 — reset isolated FL-08 check-in demo fixtures on the selected DB
+// POST /api/system/reset-fl08 — reset isolated FL-08 check-in demo fixtures on BOTH Baseline & Tuned DBs
 router.post('/reset-fl08', async (req, res) => {
-  const mode = req.body?.mode || 'baseline';
-  try {
-    const r = await execQuery(mode, `
+  const targetModes = req.body?.mode && req.body?.both === false ? [req.body.mode] : ['baseline', 'tuned'];
+  const resetSql = `
       SET XACT_ABORT ON;
       DELETE FROM dbo.CHECK_IN WHERE MaHV IN ('HV99990001','HV99990002','HV99990003','HV99990004');
       DELETE FROM dbo.GOI_DA_MUA WHERE MaGoiDaMua LIKE 'GM9999%';
@@ -80,8 +79,14 @@ router.post('/reset-fl08', async (req, res) => {
 
       INSERT INTO dbo.CHECK_IN (MaCheckIn, MaHV, MaCN, MaGoiDaMua, MaThietBi, ThoiGianVao, ThoiGianRa)
       VALUES ('CI99990002', 'HV99990002', 'CN01', 'GM99990002', @GateGymCN01, '2026-12-10T21:00:00', NULL);
-    `);
-    res.json({ ok: true, mode, database: r.database, elapsedMs: r.elapsedMs, message: 'Đã reset fixture FL-08 (HV99990001..04).' });
+  `;
+  try {
+    const results = [];
+    for (const m of targetModes) {
+      const r = await execQuery(m, resetSql);
+      results.push(`${r.database} (${r.elapsedMs} ms)`);
+    }
+    res.json({ ok: true, message: `Đã reset fixture FL-08 trên ${results.join(' & ')}.` });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
