@@ -3,9 +3,10 @@ const { sql, execProc, execQuery } = require('../db');
 
 const router = express.Router();
 
-// GET /api/checkin/overview?mode=baseline|tuned — live dashboard stats, branches, gates, and active open visits
+// GET /api/checkin/overview?mode=baseline|tuned&maCN=... — live stats, branches, gates, and open visits
 router.get('/overview', async (req, res) => {
   const mode = req.query.mode || 'tuned';
+  const maCN = (req.query.maCN || '').trim();
   try {
     const [statsRes, branchesRes, gatesRes, openRes] = await Promise.all([
       execQuery(mode, `
@@ -26,7 +27,9 @@ router.get('/overview', async (req, res) => {
         JOIN dbo.DICH_VU AS d ON d.MaDV = c.MaDV
         ORDER BY c.MaCN, c.MaDV, c.MaThietBi;
       `),
-      execQuery(mode, `
+      execQuery(
+        mode,
+        `
         SELECT TOP (30)
           ci.MaCheckIn,
           ci.MaHV,
@@ -43,8 +46,11 @@ router.get('/overview', async (req, res) => {
         JOIN dbo.CHI_NHANH AS cn ON cn.MaCN = ci.MaCN
         JOIN dbo.CONG_QUET AS cq ON cq.MaCN = ci.MaCN AND cq.MaThietBi = ci.MaThietBi
         WHERE ci.ThoiGianRa IS NULL
+          AND (@MaCN = '' OR ci.MaCN = @MaCN)
         ORDER BY ci.ThoiGianVao DESC;
-      `),
+        `,
+        [{ name: 'MaCN', type: sql.VarChar(4), value: maCN }]
+      ),
     ]);
 
     res.json({
@@ -61,7 +67,7 @@ router.get('/overview', async (req, res) => {
   }
 });
 
-// GET /api/checkin/members?mode=...&q=... — search real members by MaHV, HoTen, or SDT
+// GET /api/checkin/members?mode=...&q=... — autocomplete lookup by MaHV, HoTen, or SDT
 router.get('/members', async (req, res) => {
   const mode = req.query.mode || 'tuned';
   const q = (req.query.q || '').trim();
@@ -69,16 +75,17 @@ router.get('/members', async (req, res) => {
     const r = await execQuery(
       mode,
       `
-        SELECT TOP (12)
-          MaHV, HoTen, SDT, HangHoiVien, DiemHienCo, TrangThai
-        FROM dbo.HOI_VIEN
+        SELECT TOP (10)
+          h.MaHV, h.HoTen, h.SDT, h.HangHoiVien, h.DiemHienCo, h.TrangThai,
+          CASE WHEN EXISTS (SELECT 1 FROM dbo.CHECK_IN c WHERE c.MaHV = h.MaHV AND c.ThoiGianRa IS NULL) THEN 1 ELSE 0 END AS IsInside
+        FROM dbo.HOI_VIEN AS h
         WHERE @q = N''
-           OR MaHV LIKE @q + '%'
-           OR SDT LIKE @q + '%'
-           OR HoTen LIKE N'%' + @q + N'%'
+           OR h.MaHV LIKE @q + '%'
+           OR h.SDT LIKE @q + '%'
+           OR h.HoTen LIKE N'%' + @q + N'%'
         ORDER BY
-          CASE WHEN MaHV LIKE 'HV9999%' THEN 0 ELSE 1 END,
-          MaHV;
+          CASE WHEN h.MaHV LIKE 'HV9999%' THEN 0 ELSE 1 END,
+          h.MaHV;
       `,
       [{ name: 'q', type: sql.NVarChar(100), value: q }]
     );
@@ -88,7 +95,7 @@ router.get('/members', async (req, res) => {
   }
 });
 
-// GET /api/checkin/members/:maHV?mode=... — full member profile + packages + current open visit
+// GET /api/checkin/members/:maHV?mode=... — member card + active packages + open visit
 router.get('/members/:maHV', async (req, res) => {
   const mode = req.query.mode || 'tuned';
   const maHV = req.params.maHV;
@@ -134,7 +141,98 @@ router.get('/members/:maHV', async (req, res) => {
   }
 });
 
-// POST /api/checkin/vao-cong — KB1: dbo.usp_CheckIn_VaoCong
+// POST /api/checkin/scan — Unified turnstile scan flow!
+//   intent: 'auto' (KB2a -> if inside then KB2b Check-out, else KB1 Check-in)
+//         | 'in'   (always KB1 usp_CheckIn_VaoCong — lets you demo duplicate block 53007)
+//         | 'out'  (always KB2b usp_CheckIn_CheckOut)
+router.post('/scan', async (req, res) => {
+  const {
+    mode = 'tuned',
+    identifier = '',
+    maCN = 'CN01',
+    maThietBi = 'TB0001',
+    intent = 'auto',
+    scanTime = '2026-12-12T10:00:00',
+  } = req.body || {};
+
+  const raw = String(identifier).trim();
+  if (!raw) {
+    return res.status(400).json({ ok: false, error: { message: 'Vui lòng nhập Mã hội viên hoặc SĐT.' } });
+  }
+
+  try {
+    // Resolve phone number -> MaHV if user typed a phone number instead of HVxxxxxxxx
+    let maHV = raw;
+    if (!raw.toUpperCase().startsWith('HV')) {
+      const lookup = await execQuery(
+        mode,
+        `SELECT TOP (1) MaHV FROM dbo.HOI_VIEN WHERE SDT = @q ORDER BY MaHV;`,
+        [{ name: 'q', type: sql.VarChar(12), value: raw }]
+      );
+      if (lookup.rows?.[0]?.MaHV) {
+        maHV = lookup.rows[0].MaHV.trim();
+      }
+    }
+
+    // Fetch member name/tier for nice kiosk display (non-blocking if missing -> SP throws 53001)
+    const memberRes = await execQuery(
+      mode,
+      `SELECT MaHV, HoTen, HangHoiVien, DiemHienCo, TrangThai FROM dbo.HOI_VIEN WHERE MaHV = @MaHV;`,
+      [{ name: 'MaHV', type: sql.Char(10), value: maHV }]
+    );
+    const member = memberRes.rows?.[0] || null;
+
+    const dt = scanTime ? new Date(scanTime) : null;
+    let decidedAction = intent;
+    let openLookup = null;
+
+    if (intent === 'auto') {
+      openLookup = await execProc(mode, 'dbo.usp_CheckIn_TraLuotMo', [
+        { name: 'MaHV', type: sql.Char(10), value: maHV },
+      ]);
+      decidedAction = openLookup.ok && openLookup.rows?.length > 0 ? 'out' : 'in';
+    }
+
+    let actionResult;
+    if (decidedAction === 'out') {
+      const openVisit = openLookup?.rows?.[0];
+      // Ensure checkout time >= ThoiGianVao if auto-checkout runs on the same snapshot time
+      let outDt = dt;
+      if (openVisit?.ThoiGianVao && outDt && outDt < new Date(openVisit.ThoiGianVao)) {
+        outDt = new Date(new Date(openVisit.ThoiGianVao).getTime() + 60 * 60 * 1000);
+      }
+      actionResult = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
+        { name: 'MaHV', type: sql.Char(10), value: maHV },
+        { name: 'MaCheckIn', type: sql.Char(10), value: openVisit?.MaCheckIn || null },
+        { name: 'ThoiGianRa', type: sql.DateTime2(0), value: outDt },
+      ]);
+    } else {
+      actionResult = await execProc(
+        mode,
+        'dbo.usp_CheckIn_VaoCong',
+        [
+          { name: 'MaHV', type: sql.Char(10), value: maHV },
+          { name: 'MaCN', type: sql.Char(4), value: maCN },
+          { name: 'MaThietBi', type: sql.Char(6), value: maThietBi },
+          { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
+        ],
+        [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
+      );
+    }
+
+    res.status(actionResult.ok ? 200 : 400).json({
+      ...actionResult,
+      action: decidedAction, // 'in' or 'out'
+      maHV,
+      member,
+      lookupMs: openLookup?.elapsedMs ?? null,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
+  }
+});
+
+// Direct SP endpoints preserved for teammate/testing compatibility
 router.post('/vao-cong', async (req, res) => {
   const { mode = 'tuned', maHV, maCN, maThietBi, thoiGianVao = null } = req.body || {};
   const result = await execProc(
@@ -151,7 +249,6 @@ router.post('/vao-cong', async (req, res) => {
   res.status(result.ok ? 200 : 400).json(result);
 });
 
-// GET /api/checkin/luot-mo/:maHV?mode=baseline|tuned — KB2a: dbo.usp_CheckIn_TraLuotMo
 router.get('/luot-mo/:maHV', async (req, res) => {
   const mode = req.query.mode || 'tuned';
   const result = await execProc(mode, 'dbo.usp_CheckIn_TraLuotMo', [
@@ -160,7 +257,6 @@ router.get('/luot-mo/:maHV', async (req, res) => {
   res.status(result.ok ? 200 : 400).json(result);
 });
 
-// POST /api/checkin/check-out — KB2b: dbo.usp_CheckIn_CheckOut
 router.post('/check-out', async (req, res) => {
   const { mode = 'tuned', maHV, maCheckIn = null, thoiGianRa = null } = req.body || {};
   const result = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
@@ -171,7 +267,7 @@ router.post('/check-out', async (req, res) => {
   res.status(result.ok ? 200 : 400).json(result);
 });
 
-// POST /api/checkin/race-test — FL-08: fire 2 concurrent KB1 scans at 2 branches simultaneously
+// POST /api/checkin/race-test — FL-08 concurrent cross-branch scan test
 router.post('/race-test', async (req, res) => {
   const {
     mode = 'tuned',
@@ -223,42 +319,64 @@ router.post('/race-test', async (req, res) => {
   });
 });
 
-// POST /api/checkin/compare-kb1 — compare KB1 + KB2 round-trip latency on Baseline vs Tuned
+// POST /api/checkin/compare-kb1 — clean Baseline vs Tuned KB1 benchmark
+// Auto-picks a valid member without an open visit if maHV is omitted, runs warm check-in + cleanup.
 router.post('/compare-kb1', async (req, res) => {
-  const { maHV, maCN = 'CN01', maThietBi = 'TB0001', thoiGianVao = '2026-12-12T10:00:00' } = req.body || {};
-
-  async function runOne(mode) {
-    const dt = new Date(thoiGianVao);
-    const outDt = new Date(dt.getTime() + 60 * 60 * 1000);
-    const checkIn = await execProc(
-      mode,
-      'dbo.usp_CheckIn_VaoCong',
-      [
-        { name: 'MaHV', type: sql.Char(10), value: maHV },
-        { name: 'MaCN', type: sql.Char(4), value: maCN },
-        { name: 'MaThietBi', type: sql.Char(6), value: maThietBi },
-        { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
-      ],
-      [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
-    );
-    let checkOut = null;
-    if (checkIn.ok && checkIn.output?.MaCheckIn) {
-      checkOut = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
-        { name: 'MaHV', type: sql.Char(10), value: maHV },
-        { name: 'MaCheckIn', type: sql.Char(10), value: checkIn.output.MaCheckIn },
-        { name: 'ThoiGianRa', type: sql.DateTime2(0), value: outDt },
-      ]);
-      await execQuery(mode, 'DELETE FROM dbo.CHECK_IN WHERE MaCheckIn = @ci;', [
-        { name: 'ci', type: sql.Char(10), value: checkIn.output.MaCheckIn },
-      ]);
-    }
-    return { checkIn, checkOut };
-  }
+  let { maHV = '', maCN = 'CN01', maThietBi = 'TB0001', thoiGianVao = '2026-12-12T10:00:00' } = req.body || {};
 
   try {
+    if (!maHV.trim()) {
+      const pick = await execQuery('tuned', `
+        SELECT TOP (1) h.MaHV
+        FROM dbo.HOA_DON AS h
+        JOIN dbo.GOI_DA_MUA AS g ON g.MaHD = h.MaHD
+        JOIN dbo.GOI_DICH_VU AS d ON d.MaGoi = g.MaGoi
+        WHERE h.TrangThai = N'Đã thanh toán'
+          AND d.MaDV = 'GYM'
+          AND g.TrangThai = N'Đang hiệu lực'
+          AND g.NgayHetHan > '2026-12-12T10:00:00'
+          AND NOT EXISTS (SELECT 1 FROM dbo.CHECK_IN c WHERE c.MaHV = h.MaHV AND c.ThoiGianRa IS NULL)
+        ORDER BY h.MaHV DESC;
+      `);
+      maHV = pick.rows?.[0]?.MaHV?.trim() || 'HV99990001';
+    }
+
+    async function runOne(mode) {
+      const dt = new Date(thoiGianVao);
+      const outDt = new Date(dt.getTime() + 60 * 60 * 1000);
+      const checkIn = await execProc(
+        mode,
+        'dbo.usp_CheckIn_VaoCong',
+        [
+          { name: 'MaHV', type: sql.Char(10), value: maHV },
+          { name: 'MaCN', type: sql.Char(4), value: maCN },
+          { name: 'MaThietBi', type: sql.Char(6), value: maThietBi },
+          { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
+        ],
+        [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
+      );
+      let checkOut = null;
+      if (checkIn.ok && checkIn.output?.MaCheckIn) {
+        checkOut = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
+          { name: 'MaHV', type: sql.Char(10), value: maHV },
+          { name: 'MaCheckIn', type: sql.Char(10), value: checkIn.output.MaCheckIn },
+          { name: 'ThoiGianRa', type: sql.DateTime2(0), value: outDt },
+        ]);
+        await execQuery(mode, 'DELETE FROM dbo.CHECK_IN WHERE MaCheckIn = @ci;', [
+          { name: 'ci', type: sql.Char(10), value: checkIn.output.MaCheckIn },
+        ]);
+      }
+      return { checkIn, checkOut };
+    }
+
     const baseline = await runOne('baseline');
     const tuned = await runOne('tuned');
-    res.json({ ok: true, baseline, tuned });
+    const savedMs =
+      baseline.checkIn?.ok && tuned.checkIn?.ok
+        ? Number((baseline.checkIn.elapsedMs - tuned.checkIn.elapsedMs).toFixed(2))
+        : null;
+
+    res.json({ ok: true, maHV, baseline, tuned, savedMs });
   } catch (err) {
     res.status(500).json({ ok: false, error: { message: err.message } });
   }

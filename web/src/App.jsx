@@ -4,9 +4,10 @@ import CheckInTab from './tabs/CheckInTab';
 import PtTab from './tabs/PtTab';
 import BillingTab from './tabs/BillingTab';
 import ReportingTab from './tabs/ReportingTab';
+import BenchmarkLabTab from './tabs/BenchmarkLabTab';
 
-const NAV = [
-  { id: 'checkin', title: 'Cổng Check-in & Hội viên', sub: 'KB1 · KB2 · FL-08 (Bảo)' },
+const OPS_NAV = [
+  { id: 'checkin', title: 'Quầy Check-in / Ra vào', sub: 'KB1 · KB2 (Bảo)' },
   { id: 'pt', title: 'Lịch hẹn PT & Nhân sự', sub: 'KB3 · KB4 (Thư)' },
   { id: 'billing', title: 'Bán lẻ, Hóa đơn & Hạng', sub: 'KB7 · KB8 · KB9 (Dung)' },
   { id: 'reporting', title: 'Chi nhánh & Báo cáo', sub: 'KB5 · KB6 · FL-07 (Đăng)' },
@@ -43,18 +44,34 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="nav-list">
-          {NAV.map((item) => (
+        <div>
+          <div className="nav-section">Nghiệp vụ vận hành</div>
+          <nav className="nav-list">
+            {OPS_NAV.map((item) => (
+              <button
+                key={item.id}
+                className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+                onClick={() => setActiveTab(item.id)}
+              >
+                <span>{item.title}</span>
+                <small>{item.sub}</small>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div>
+          <div className="nav-section">CSDLNC Demo & Đo kiểm</div>
+          <nav className="nav-list">
             <button
-              key={item.id}
-              className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.id)}
+              className={`nav-item ${activeTab === 'lab' ? 'active' : ''}`}
+              onClick={() => setActiveTab('lab')}
             >
-              <span>{item.title}</span>
-              <small>{item.sub}</small>
+              <span>Phòng Đo Hiệu Năng (Lab)</span>
+              <small>Baseline vs Tuned · Race Test</small>
             </button>
-          ))}
-        </nav>
+          </nav>
+        </div>
 
         <div className="db-panel">
           <div className="db-panel-title">Cấu hình SQL Server</div>
@@ -95,6 +112,7 @@ export default function App() {
         {activeTab === 'pt' && <PtTab mode={mode} />}
         {activeTab === 'billing' && <BillingTab mode={mode} />}
         {activeTab === 'reporting' && <ReportingTab mode={mode} />}
+        {activeTab === 'lab' && <BenchmarkLabTab mode={mode} />}
       </main>
     </div>
   );

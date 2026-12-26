@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../api';
-import ResultPanel from '../components/ResultPanel';
 
 function tierClass(tier) {
   if (tier === 'Platinum') return 'plat';
@@ -8,7 +7,7 @@ function tierClass(tier) {
   return '';
 }
 
-function fmtDate(v) {
+function fmtTime(v) {
   if (!v) return '—';
   return String(v).replace('T', ' ').slice(0, 19);
 }
@@ -17,491 +16,477 @@ export default function CheckInTab({ mode }) {
   const [busy, setBusy] = useState(false);
   const [overview, setOverview] = useState(null);
 
-  // Real member search + selected member detail
-  const [searchQ, setSearchQ] = useState('');
-  const [members, setMembers] = useState([]);
-  const [selectedMaHV, setSelectedMaHV] = useState('');
-  const [memberDetail, setMemberDetail] = useState(null);
+  // Pinned station config (pick once at start of shift)
+  const [branch, setBranch] = useState('CN01');
+  const [gate, setGate] = useState('TB0001');
+  const [intent, setIntent] = useState('auto'); // 'auto' | 'in'
+  const [clock, setClock] = useState('2026-12-12T10:00:00');
+  const [scopeFilter, setScopeFilter] = useState('all'); // 'branch' | 'all'
 
-  // Gate kiosk controls (populated from real CHI_NHANH & CONG_QUET)
-  const [selectedBranch, setSelectedBranch] = useState('CN01');
-  const [selectedGate, setSelectedGate] = useState('TB0001');
-  const [scanTime, setScanTime] = useState('2026-12-12T10:00:00');
-  const [scanResult, setScanResult] = useState(null);
-  const [compareResult, setCompareResult] = useState(null);
+  // Single unified turnstile input + autocomplete
+  const [inputVal, setInputVal] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggest, setShowSuggest] = useState(false);
+  const inputRef = useRef(null);
 
-  // Check-out feedback
-  const [checkoutTime, setCheckoutTime] = useState('2026-12-12T11:00:00');
-  const [checkoutFeedback, setCheckoutFeedback] = useState(null);
+  // Latest kiosk scan feedback + active member detail + live feed
+  const [lastScan, setLastScan] = useState(null);
+  const [activeMember, setActiveMember] = useState(null);
+  const [feed, setFeed] = useState([]);
 
-  // Demo / Race test drawer state
-  const [resetMsg, setResetMsg] = useState(null);
-  const [raceResult, setRaceResult] = useState(null);
-
-  async function loadOverview() {
-    const r = await apiRequest(`/api/checkin/overview?mode=${mode}`);
+  async function refreshOverview(targetScope = scopeFilter, targetBranch = branch) {
+    const qBranch = targetScope === 'branch' ? targetBranch : '';
+    const r = await apiRequest(`/api/checkin/overview?mode=${mode}&maCN=${encodeURIComponent(qBranch)}`);
     if (r.ok) {
       setOverview(r);
-      const firstBranch = r.branches?.[0]?.MaCN?.trim() || 'CN01';
-      setSelectedBranch((prev) => (r.branches?.some((b) => b.MaCN.trim() === prev) ? prev : firstBranch));
-    }
-  }
-
-  async function searchMembers(q = searchQ) {
-    const r = await apiRequest(`/api/checkin/members?mode=${mode}&q=${encodeURIComponent(q)}`);
-    if (r.ok) {
-      setMembers(r.rows || []);
-      if (!selectedMaHV && r.rows?.[0]) {
-        selectMember(r.rows[0].MaHV.trim());
+      if (r.branches?.length && !r.branches.some((b) => b.MaCN.trim() === targetBranch)) {
+        setBranch(r.branches[0].MaCN.trim());
       }
     }
   }
 
-  async function selectMember(maHV) {
-    setSelectedMaHV(maHV);
-    setScanResult(null);
-    setCompareResult(null);
-    const r = await apiRequest(`/api/checkin/members/${encodeURIComponent(maHV)}?mode=${mode}`);
-    if (r.ok) setMemberDetail(r);
-  }
-
   useEffect(() => {
-    loadOverview();
-    searchMembers(searchQ);
-    if (selectedMaHV) selectMember(selectedMaHV);
-  }, [mode]);
+    refreshOverview(scopeFilter, branch);
+  }, [mode, scopeFilter, branch]);
 
   const branchGates = useMemo(() => {
-    const all = overview?.gates || [];
-    return all.filter((g) => g.MaCN.trim() === selectedBranch);
-  }, [overview, selectedBranch]);
+    return (overview?.gates || []).filter((g) => g.MaCN.trim() === branch);
+  }, [overview, branch]);
 
   useEffect(() => {
-    if (branchGates.length && !branchGates.some((g) => g.MaThietBi.trim() === selectedGate)) {
-      setSelectedGate(branchGates[0].MaThietBi.trim());
+    if (branchGates.length && !branchGates.some((g) => g.MaThietBi.trim() === gate)) {
+      setGate(branchGates[0].MaThietBi.trim());
     }
   }, [branchGates]);
 
-  async function handleGateScan() {
-    if (!selectedMaHV) return;
+  // Debounced member autocomplete
+  useEffect(() => {
+    const q = inputVal.trim();
+    if (!q || !showSuggest) {
+      setSuggestions([]);
+      return;
+    }
+    const t = setTimeout(async () => {
+      const r = await apiRequest(`/api/checkin/members?mode=${mode}&q=${encodeURIComponent(q)}`);
+      if (r.ok) setSuggestions(r.rows || []);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [inputVal, mode, showSuggest]);
+
+  async function loadMemberCard(maHV) {
+    const r = await apiRequest(`/api/checkin/members/${encodeURIComponent(maHV)}?mode=${mode}`);
+    if (r.ok) setActiveMember(r);
+  }
+
+  async function triggerScan(identifierToScan, overrideIntent = intent) {
+    const id = String(identifierToScan || inputVal).trim();
+    if (!id) return;
     setBusy(true);
-    setCompareResult(null);
+    setShowSuggest(false);
     try {
-      const r = await apiRequest('/api/checkin/vao-cong', {
+      const r = await apiRequest('/api/checkin/scan', {
         method: 'POST',
         body: {
           mode,
-          maHV: selectedMaHV,
-          maCN: selectedBranch,
-          maThietBi: selectedGate,
-          thoiGianVao: scanTime || null,
+          identifier: id,
+          maCN: branch,
+          maThietBi: gate,
+          intent: overrideIntent,
+          scanTime: clock || null,
         },
       });
-      setScanResult(r);
-      await Promise.all([loadOverview(), selectMember(selectedMaHV)]);
+      setLastScan(r);
+      setFeed((prev) => [
+        {
+          id: `${Date.now()}-${Math.random()}`,
+          at: new Date().toLocaleTimeString('vi-VN'),
+          maHV: r.maHV || id,
+          hoTen: r.member?.HoTen || '—',
+          action: r.action,
+          ok: r.ok,
+          elapsedMs: r.elapsedMs,
+          detail: r.ok
+            ? r.action === 'in'
+              ? `Vào ${branch}/${gate}`
+              : `Check-out thành công`
+            : `#${r.error?.number || ''} ${r.error?.message || ''}`,
+        },
+        ...prev.slice(0, 14),
+      ]);
+
+      if (r.maHV) {
+        loadMemberCard(r.maHV);
+      }
+      await refreshOverview(scopeFilter, branch);
+      setInputVal('');
+      inputRef.current?.focus();
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleCompareScan() {
-    if (!selectedMaHV) return;
-    setBusy(true);
-    setScanResult(null);
-    try {
-      const r = await apiRequest('/api/checkin/compare-kb1', {
-        method: 'POST',
-        body: {
-          maHV: selectedMaHV,
-          maCN: selectedBranch,
-          maThietBi: selectedGate,
-          thoiGianVao: scanTime || '2026-12-12T10:00:00',
-        },
-      });
-      setCompareResult(r);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleCheckOutRow(maHV, maCheckIn) {
+  async function handleQuickCheckOut(visit) {
     setBusy(true);
     try {
+      // Ensure checkout time >= ThoiGianVao
+      let outTime = clock || '2026-12-12T11:00:00';
+      if (visit.ThoiGianVao && new Date(outTime) < new Date(visit.ThoiGianVao)) {
+        outTime = new Date(new Date(visit.ThoiGianVao).getTime() + 60 * 60 * 1000).toISOString().slice(0, 19);
+      }
       const r = await apiRequest('/api/checkin/check-out', {
         method: 'POST',
         body: {
           mode,
-          maHV: maHV.trim(),
-          maCheckIn: maCheckIn.trim(),
-          thoiGianRa: checkoutTime || null,
+          maHV: visit.MaHV.trim(),
+          maCheckIn: visit.MaCheckIn.trim(),
+          thoiGianRa: outTime,
         },
       });
-      setCheckoutFeedback(r);
-      await loadOverview();
-      if (selectedMaHV === maHV.trim()) await selectMember(selectedMaHV);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleResetFL08() {
-    setBusy(true);
-    setResetMsg(null);
-    try {
-      const r = await apiRequest('/api/system/reset-fl08', { method: 'POST', body: { both: true } });
-      setResetMsg(r.ok ? `✓ ${r.message}` : `✗ ${r.error}`);
-      await loadOverview();
-      await searchMembers('');
-      setSearchQ('');
-      await selectMember('HV99990001');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRaceTest() {
-    setBusy(true);
-    try {
-      const g1 = overview?.gates?.find((g) => g.MaCN.trim() === 'CN01' && g.MaDV === 'GYM')?.MaThietBi?.trim() || 'TB0001';
-      const g2 = overview?.gates?.find((g) => g.MaCN.trim() === 'CN02' && g.MaDV === 'GYM')?.MaThietBi?.trim() || 'TB0005';
-      const targetHV = selectedMaHV || 'HV99990001';
-      const r = await apiRequest('/api/checkin/race-test', {
-        method: 'POST',
-        body: {
-          mode,
-          maHV: targetHV,
-          branchA: { maCN: 'CN01', maThietBi: g1 },
-          branchB: { maCN: 'CN02', maThietBi: g2 },
-          thoiGianVao: scanTime || '2026-12-12T10:00:00',
-        },
+      setLastScan({
+        ...r,
+        action: 'out',
+        maHV: visit.MaHV.trim(),
+        member: { HoTen: visit.HoTen, HangHoiVien: visit.HangHoiVien },
       });
-      setRaceResult(r);
-      await loadOverview();
-      if (selectedMaHV) await selectMember(selectedMaHV);
+      setFeed((prev) => [
+        {
+          id: `${Date.now()}-${Math.random()}`,
+          at: new Date().toLocaleTimeString('vi-VN'),
+          maHV: visit.MaHV.trim(),
+          hoTen: visit.HoTen,
+          action: 'out',
+          ok: r.ok,
+          elapsedMs: r.elapsedMs,
+          detail: r.ok ? `Check-out từ ${visit.MaCN.trim()}` : `#${r.error?.number} ${r.error?.message}`,
+        },
+        ...prev.slice(0, 14),
+      ]);
+      await refreshOverview(scopeFilter, branch);
+      loadMemberCard(visit.MaHV.trim());
     } finally {
       setBusy(false);
     }
   }
 
   const stats = overview?.stats || {};
-  const member = memberDetail?.member;
   const openVisits = overview?.openVisits || [];
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h2>Cổng Kiểm soát Ra/Vào & Hội viên</h2>
-          <p>Quẹt thẻ cổng (KB1), tra lượt đang mở & đóng lượt check-out (KB2) trực tiếp trên SQL Server</p>
+      {/* Top Station Bar — set once for your reception desk */}
+      <div className="station-bar">
+        <div className="station-group">
+          <span className="station-label">Trạm đang trực:</span>
+          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
+            {(overview?.branches || []).map((b) => (
+              <option key={b.MaCN} value={b.MaCN.trim()}>
+                {b.MaCN.trim()} — {b.TenCN}
+              </option>
+            ))}
+          </select>
+          <select value={gate} onChange={(e) => setGate(e.target.value)}>
+            {branchGates.map((g) => (
+              <option key={g.MaThietBi} value={g.MaThietBi.trim()}>
+                Cổng {g.MaThietBi.trim()} · {g.TenDV}
+              </option>
+            ))}
+          </select>
         </div>
-        <button className="btn secondary sm" disabled={busy} onClick={() => { loadOverview(); searchMembers(searchQ); }}>
-          ↻ Làm mới dữ liệu
-        </button>
+
+        <div className="station-group">
+          <div className="seg-toggle">
+            <button
+              className={intent === 'auto' ? 'active' : ''}
+              onClick={() => setIntent('auto')}
+              title="Tự kiểm tra lượt mở: chưa vào thì Check-in, đang ở trong thì Check-out"
+            >
+              Tự động Vào / Ra
+            </button>
+            <button
+              className={intent === 'in' ? 'active' : ''}
+              onClick={() => setIntent('in')}
+              title="Luôn gọi cổng vào KB1 (dùng để kiểm chứng chặn quẹt trùng 53007)"
+            >
+              Chỉ cổng Vào (KB1)
+            </button>
+          </div>
+          <input
+            className="clock-input"
+            value={clock}
+            onChange={(e) => setClock(e.target.value)}
+            title="Mốc thời gian quẹt (mặc định mốc dữ liệu 2026-12-12)"
+          />
+        </div>
       </div>
 
-      {/* Live KPI row */}
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-label">Tổng hội viên</div>
-          <div className="kpi-value">{stats.TotalMembers?.toLocaleString('vi-VN') ?? '—'}</div>
+      {/* Hero Turnstile Scanner */}
+      <div className="scanner-hero">
+        <div className="scanner-top">
+          <div>
+            <h2>Quầy Check-in / Check-out</h2>
+            <p>Quẹt thẻ, nhập Mã hội viên hoặc SĐT rồi nhấn <strong>Enter</strong> — hệ thống tự xử lý qua Stored Procedure.</p>
+          </div>
+          <div className="mini-stats">
+            <div className="mini-stat">
+              <span>Đang tập</span>
+              <strong style={{ color: '#38bdf8' }}>{stats.OpenVisitsCount ?? '—'}</strong>
+            </div>
+            <div className="mini-stat">
+              <span>Hội viên</span>
+              <strong>{stats.TotalMembers?.toLocaleString('vi-VN') ?? '—'}</strong>
+            </div>
+            <div className="mini-stat">
+              <span>Lượt CHECK_IN</span>
+              <strong>{stats.TotalCheckIns?.toLocaleString('vi-VN') ?? '—'}</strong>
+            </div>
+          </div>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Đang tập tại chuỗi (lượt mở)</div>
-          <div className="kpi-value" style={{ color: '#38bdf8' }}>{stats.OpenVisitsCount ?? '—'}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Tổng lịch sử CHECK_IN</div>
-          <div className="kpi-value">{stats.TotalCheckIns?.toLocaleString('vi-VN') ?? '—'}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Chi nhánh hoạt động</div>
-          <div className="kpi-value" style={{ color: '#4ade80' }}>{stats.ActiveBranches ?? '—'}</div>
-        </div>
-      </div>
 
-      {/* Main 2-column workspace: Member lookup/card + Gate scanner */}
-      <div className="workspace-grid">
-        {/* Left: Member Search + Profile & Packages */}
-        <div className="card">
-          <h3>1. Tra cứu & Chọn Hội viên</h3>
-          <p className="sub">Tìm theo Mã HV, Họ tên hoặc SĐT từ bảng <code>HOI_VIEN</code></p>
-
-          <form
-            className="search-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              searchMembers(searchQ);
-            }}
-          >
+        <form
+          className="scan-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            triggerScan(inputVal);
+          }}
+        >
+          <div className="scan-input-wrap">
             <input
-              value={searchQ}
-              placeholder="Nhập mã HV (VD: HV00000001), tên hoặc SĐT..."
-              onChange={(e) => setSearchQ(e.target.value)}
+              ref={inputRef}
+              className="scan-input"
+              value={inputVal}
+              placeholder="Quẹt thẻ hoặc gõ Mã HV (VD: HV00080000), Tên hoặc SĐT..."
+              onFocus={() => setShowSuggest(true)}
+              onChange={(e) => {
+                setInputVal(e.target.value);
+                setShowSuggest(true);
+              }}
+              autoComplete="off"
             />
-            <button className="btn secondary" type="submit" disabled={busy}>Tìm</button>
-          </form>
+            {showSuggest && suggestions.length > 0 && (
+              <div className="suggest-menu">
+                {suggestions.map((m) => {
+                  const id = m.MaHV.trim();
+                  return (
+                    <button
+                      type="button"
+                      key={id}
+                      className="suggest-item"
+                      onClick={() => triggerScan(id)}
+                    >
+                      <div>
+                        <strong>{m.HoTen}</strong>{' '}
+                        <span style={{ color: '#94a3b8' }}>({id} · {m.SDT})</span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <span className={`pill ${tierClass(m.HangHoiVien)}`}>{m.HangHoiVien}</span>
+                        {m.IsInside === 1 ? (
+                          <span className="pill warn">Đang trong phòng → Ra</span>
+                        ) : (
+                          <span className="pill ok">Sẵn sàng → Vào</span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <button className="btn emerald scan-submit" type="submit" disabled={busy || !inputVal.trim()}>
+            {intent === 'auto' ? 'Quẹt thẻ (Vào / Ra)' : 'Quẹt vào cổng'}
+          </button>
+        </form>
 
-          <div className="member-list">
-            {members.map((m) => {
-              const id = m.MaHV.trim();
-              return (
-                <div
-                  key={id}
-                  className={`member-row ${selectedMaHV === id ? 'selected' : ''}`}
-                  onClick={() => selectMember(id)}
-                >
-                  <div>
-                    <strong>{m.HoTen}</strong>{' '}
-                    <span style={{ color: '#94a3b8', fontSize: 12 }}>({id} · {m.SDT})</span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <span className={`pill ${tierClass(m.HangHoiVien)}`}>{m.HangHoiVien}</span>
-                    <span className={`pill ${m.TrangThai === 'Đang hoạt động' ? 'ok' : 'err'}`}>{m.TrangThai}</span>
-                  </div>
-                </div>
-              );
-            })}
+        {/* Big clear Turnstile Outcome Display */}
+        {lastScan && (
+          <div
+            className={`turnstile-result ${
+              !lastScan.ok ? 'denied' : lastScan.action === 'out' ? 'checked-out' : 'granted'
+            }`}
+          >
+            <div className="turnstile-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span className="turnstile-badge">
+                  {!lastScan.ok
+                    ? `✗ TỪ CHỐI #${lastScan.error?.number || ''}`
+                    : lastScan.action === 'out'
+                      ? '← CHECK-OUT THÀNH CÔNG'
+                      : '✓ MỜI VÀO — CHECK-IN'}
+                </span>
+                <strong style={{ fontSize: 16 }}>
+                  {lastScan.member?.HoTen || lastScan.maHV}
+                </strong>
+                {lastScan.member?.HangHoiVien && (
+                  <span className={`pill ${tierClass(lastScan.member.HangHoiVien)}`}>
+                    {lastScan.member.HangHoiVien}
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span className={`pill ${lastScan.elapsedMs < 50 ? 'ok' : 'warn'}`}>
+                  SQL: <strong>{lastScan.elapsedMs} ms</strong>
+                  {lastScan.elapsedMs < 50 ? ' (< 50 ms ✓)' : ''}
+                </span>
+                <span className="pill">{lastScan.database}</span>
+              </div>
+            </div>
+
+            {lastScan.ok && lastScan.rows?.[0] ? (
+              <div className="turnstile-meta">
+                <span>Mã lượt: <strong>{lastScan.rows[0].MaCheckIn}</strong></span>
+                <span>Cổng: <strong>{lastScan.rows[0].MaCN?.trim()}/{lastScan.rows[0].MaThietBi?.trim()}</strong></span>
+                <span>Gói: <strong>{lastScan.rows[0].MaGoiDaMua}</strong></span>
+                {lastScan.action === 'in' ? (
+                  <>
+                    <span>Giờ vào: {fmtTime(lastScan.rows[0].ThoiGianVao)}</span>
+                    {lastScan.rows[0].SoBuoiConLai != null && (
+                      <span>Buổi còn lại: <strong>{lastScan.rows[0].SoBuoiConLai}</strong></span>
+                    )}
+                  </>
+                ) : (
+                  <span>Giờ ra: <strong>{fmtTime(lastScan.rows[0].ThoiGianRa)}</strong></span>
+                )}
+              </div>
+            ) : (
+              <div style={{ marginTop: 6, fontSize: 13.5, color: '#fecaca' }}>
+                {lastScan.error?.message}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom 2-column Live Operations: Currently Inside + Member Packages / Feed */}
+      <div className="ops-grid">
+        {/* Left: Live Inside Table */}
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h3>Đang tập trong phòng ({openVisits.length})</h3>
+              <p className="sub" style={{ marginBottom: 0 }}>Lượt đang mở (<code>ThoiGianRa IS NULL</code>) · Bấm Check-out ngay khi khách ra</p>
+            </div>
+            <div className="seg-toggle">
+              <button className={scopeFilter === 'branch' ? 'active' : ''} onClick={() => setScopeFilter('branch')}>
+                Riêng {branch}
+              </button>
+              <button className={scopeFilter === 'all' ? 'active' : ''} onClick={() => setScopeFilter('all')}>
+                Toàn chuỗi
+              </button>
+            </div>
           </div>
 
-          {member && (
-            <div className="profile-card">
-              <div className="profile-top">
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hội viên</th>
+                  <th>Chi nhánh / Cổng</th>
+                  <th>Giờ vào</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {openVisits.map((v) => (
+                  <tr key={v.MaCheckIn}>
+                    <td>
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => loadMemberCard(v.MaHV.trim())}
+                      >
+                        <strong>{v.HoTen}</strong>
+                      </button>
+                      <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                        {v.MaHV.trim()} · {v.HangHoiVien}
+                      </div>
+                    </td>
+                    <td>
+                      {v.MaCN.trim()} · {v.MaThietBi.trim()} ({v.MaDV})
+                    </td>
+                    <td>{fmtTime(v.ThoiGianVao)}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        className="btn secondary sm"
+                        disabled={busy}
+                        onClick={() => handleQuickCheckOut(v)}
+                      >
+                        Check-out
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {openVisits.length === 0 && (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center', color: '#94a3b8', padding: 18 }}>
+                      Không có lượt mở nào ở bộ lọc này.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Right: Active Member Package Summary + Recent Gate Log */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {activeMember?.member && (
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <div>
-                  <strong style={{ fontSize: 15 }}>{member.HoTen}</strong>
+                  <h3>{activeMember.member.HoTen}</h3>
                   <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                    {member.MaHV.trim()} · {member.SDT} · {member.DiemHienCo} điểm
+                    {activeMember.member.MaHV.trim()} · {activeMember.member.SDT} · {activeMember.member.DiemHienCo} điểm
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <span className={`pill ${tierClass(member.HangHoiVien)}`}>{member.HangHoiVien}</span>
-                  <span className={`pill ${memberDetail.openVisit ? 'warn' : 'ok'}`}>
-                    {memberDetail.openVisit
-                      ? `Đang ở ${memberDetail.openVisit.MaCN.trim()} (${memberDetail.openLookupMs} ms)`
-                      : `Chưa vào cổng (${memberDetail.openLookupMs} ms)`}
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>
-                Gói dịch vụ đã mua ({memberDetail.packages?.length || 0}):
+                <span className={`pill ${activeMember.member.TrangThai === 'Đang hoạt động' ? 'ok' : 'err'}`}>
+                  {activeMember.member.TrangThai}
+                </span>
               </div>
               <div className="pkg-list">
-                {(memberDetail.packages || []).slice(0, 4).map((p) => (
+                {(activeMember.packages || []).slice(0, 4).map((p) => (
                   <div className="pkg-chip" key={p.MaGoiDaMua}>
                     <div>
                       <strong>{p.TenGoi}</strong> ({p.MaDV}) ·{' '}
                       <span style={{ color: '#94a3b8' }}>{p.MaCNApDung ? `Chỉ ${p.MaCNApDung.trim()}` : 'Toàn chuỗi'}</span>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      {p.SoBuoiConLai != null && <span className="pill">Còn {p.SoBuoiConLai} buổi</span>}
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {p.SoBuoiConLai != null && <span className="pill">Còn {p.SoBuoiConLai}b</span>}
                       <span className={`pill ${p.TrangThai === 'Đang hiệu lực' ? 'ok' : p.TrangThai === 'Chưa kích hoạt' ? 'warn' : ''}`}>
                         {p.TrangThai}
                       </span>
                     </div>
                   </div>
                 ))}
-                {(!memberDetail.packages || memberDetail.packages.length === 0) && (
-                  <div style={{ fontSize: 12, color: '#94a3b8' }}>Hội viên chưa có gói dịch vụ nào.</div>
-                )}
               </div>
             </div>
           )}
-        </div>
 
-        {/* Right: Turnstile Gate Kiosk (KB1) */}
-        <div className="card">
-          <h3>2. Cổng Quẹt Thẻ Vào Phòng (KB1)</h3>
-          <p className="sub">Gọi <code>dbo.usp_CheckIn_VaoCong</code> · SLA kiểm soát cổng &lt; 50 ms</p>
-
-          <div className="gate-grid">
-            <div className="field">
-              <label>Chi nhánh</label>
-              <select value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)}>
-                {(overview?.branches || []).map((b) => (
-                  <option key={b.MaCN} value={b.MaCN.trim()}>
-                    {b.MaCN.trim()} — {b.TenCN}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label>Thiết bị cổng quét</label>
-              <select value={selectedGate} onChange={(e) => setSelectedGate(e.target.value)}>
-                {branchGates.map((g) => (
-                  <option key={g.MaThietBi} value={g.MaThietBi.trim()}>
-                    {g.MaThietBi.trim()} ({g.TenDV} · {g.MaDV})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label>Thời điểm quẹt (để trống = giờ hệ thống; mặc định mốc snapshot 2026-12-12)</label>
-              <input value={scanTime} onChange={(e) => setScanTime(e.target.value)} />
-            </div>
-          </div>
-
-          <div className="btn-row">
-            <button className="btn emerald" disabled={busy || !selectedMaHV} onClick={handleGateScan}>
-              Quẹt thẻ vào cổng ({selectedMaHV || 'chọn HV'})
-            </button>
-            <button className="btn secondary" disabled={busy || !selectedMaHV} onClick={handleCompareScan}>
-              So sánh tốc độ Baseline vs Tuned
-            </button>
-          </div>
-
-          {scanResult && (
-            <div className={`kiosk-banner ${scanResult.ok ? 'granted' : 'denied'}`}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <strong style={{ fontSize: 15 }}>
-                  {scanResult.ok ? '✓ MỜI VÀO — ACCESS GRANTED' : `✗ TỪ CHỐI — LỖI #${scanResult.error?.number || ''}`}
-                </strong>
-                <span className={`pill ${scanResult.elapsedMs < 50 ? 'ok' : 'warn'}`}>
-                  SQL: {scanResult.elapsedMs} ms {scanResult.elapsedMs < 50 ? '(< 50 ms ✓)' : '(≥ 50 ms)'}
-                </span>
-              </div>
-              {scanResult.ok && scanResult.rows?.[0] ? (
-                <div style={{ fontSize: 13, color: '#cbd5e1' }}>
-                  Mã lượt: <strong>{scanResult.rows[0].MaCheckIn}</strong> · Gói dùng:{' '}
-                  <strong>{scanResult.rows[0].MaGoiDaMua}</strong> ({scanResult.rows[0].TrangThaiGoi}) · Giờ vào:{' '}
-                  {fmtDate(scanResult.rows[0].ThoiGianVao)}
-                </div>
-              ) : (
-                <div style={{ fontSize: 13, color: '#fecaca' }}>{scanResult.error?.message}</div>
-              )}
-            </div>
-          )}
-
-          {compareResult && compareResult.ok && (
-            <div className="compare-grid">
-              {['baseline', 'tuned'].map((k) => {
-                const item = compareResult[k]?.checkIn;
-                const ms = item?.elapsedMs;
-                return (
-                  <div className="compare-card" key={k}>
-                    <div style={{ fontSize: 11.5, color: '#94a3b8', textTransform: 'uppercase' }}>
-                      {k} ({item?.database})
+          <div className="card">
+            <h3>Nhật ký quẹt cổng phiên này</h3>
+            <p className="sub">Ghi nhận các thao tác vừa thực hiện kèm thời gian SQL (ms)</p>
+            {feed.length === 0 ? (
+              <div style={{ fontSize: 13, color: '#94a3b8' }}>Chưa có lượt quẹt nào trong phiên.</div>
+            ) : (
+              <div className="feed-list">
+                {feed.map((f) => (
+                  <div className="feed-item" key={f.id}>
+                    <div>
+                      <span className={`pill ${!f.ok ? 'err' : f.action === 'out' ? 'plat' : 'ok'}`}>
+                        {!f.ok ? 'TỪ CHỐI' : f.action === 'out' ? 'RA' : 'VÀO'}
+                      </span>{' '}
+                      <strong>{f.hoTen}</strong> <span style={{ color: '#94a3b8', fontSize: 12 }}>({f.maHV})</span>
+                      <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{f.detail}</div>
                     </div>
-                    <div className="big-ms" style={{ color: item?.ok && ms < 50 ? '#4ade80' : '#fbbf24' }}>
-                      {ms != null ? `${ms} ms` : 'ERR'}
-                    </div>
-                    <div style={{ fontSize: 12, color: item?.ok ? '#86efac' : '#fca5a5' }}>
-                      {item?.ok ? 'KB1 + KB2 thành công (đã dọn dòng thử)' : item?.error?.message}
+                    <div style={{ textAlign: 'right', fontSize: 12 }}>
+                      <strong>{f.elapsedMs} ms</strong>
+                      <div style={{ color: '#64748b' }}>{f.at}</div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
-
-      {/* Live Open Visits Table (KB2) */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <div>
-            <h3>3. Hội viên đang tập trong hệ thống — Check-out (KB2)</h3>
-            <p className="sub" style={{ marginBottom: 0 }}>
-              Truy xuất qua <code>UX_CHECK_IN_LuotMo</code> · Bấm <strong>Check-out</strong> trực tiếp từng dòng (hỗ trợ cả lượt mở qua đêm)
-            </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <label style={{ fontSize: 12, color: '#94a3b8' }}>Giờ ra:</label>
-            <input
-              style={{ width: 190, background: '#0d1526', border: '1px solid #26344d', color: '#f1f5f9', padding: '6px 8px', borderRadius: 7, fontSize: 12.5 }}
-              value={checkoutTime}
-              onChange={(e) => setCheckoutTime(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Mã lượt</th>
-                <th>Hội viên</th>
-                <th>Hạng</th>
-                <th>Chi nhánh</th>
-                <th>Cổng / Dịch vụ</th>
-                <th>Giờ vào</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {openVisits.map((v) => (
-                <tr key={v.MaCheckIn}>
-                  <td><code>{v.MaCheckIn.trim()}</code></td>
-                  <td><strong>{v.HoTen}</strong> <span style={{ color: '#94a3b8' }}>({v.MaHV.trim()})</span></td>
-                  <td><span className={`pill ${tierClass(v.HangHoiVien)}`}>{v.HangHoiVien}</span></td>
-                  <td>{v.MaCN.trim()} — {v.TenCN}</td>
-                  <td>{v.MaThietBi.trim()} ({v.MaDV})</td>
-                  <td>{fmtDate(v.ThoiGianVao)}</td>
-                  <td>
-                    <button
-                      className="btn sm"
-                      disabled={busy}
-                      onClick={() => handleCheckOutRow(v.MaHV, v.MaCheckIn)}
-                    >
-                      Check-out
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {openVisits.length === 0 && (
-                <tr>
-                  <td colSpan={7} style={{ color: '#94a3b8', textAlign: 'center', padding: 16 }}>
-                    Hiện không có lượt check-in nào đang mở.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <ResultPanel result={checkoutFeedback} slaMs={50} />
-      </div>
-
-      {/* Collapsible Demo & Concurrency Lab Drawer (FL-08) */}
-      <details className="demo-drawer">
-        <summary>Công cụ Demo & Kiểm thử đồng thời (FL-08: Reset Fixture & Race Test 2 chi nhánh)</summary>
-        <div style={{ marginTop: 12 }}>
-          <p className="sub">
-            Dùng để reset 4 hồ sơ mẫu <code>HV99990001..04</code> trên cả 2 DB hoặc bắn đồng thời 2 yêu cầu quẹt cổng tại <code>CN01</code> và <code>CN02</code> cho hội viên đang chọn (<code>{selectedMaHV || 'HV99990001'}</code>).
-          </p>
-          <div className="btn-row">
-            <button className="btn amber" disabled={busy} onClick={handleResetFL08}>
-              Reset Fixture FL-08 (cả 2 DB)
-            </button>
-            <button className="btn secondary" disabled={busy} onClick={handleRaceTest}>
-              Chạy Race Test đồng thời CN01 vs CN02 ({selectedMaHV || 'HV99990001'})
-            </button>
-          </div>
-          {resetMsg && <div style={{ fontSize: 12.5, marginTop: 8, color: '#86efac' }}>{resetMsg}</div>}
-
-          {raceResult && (
-            <div className="result-box">
-              <div className="metrics">
-                <span className={`pill ${raceResult.invariantPassed ? 'ok' : 'err'}`}>
-                  {raceResult.invariantPassed
-                    ? `✓ PASS: Tối đa 1 lượt mở (${raceResult.successCount}/2 thành công)`
-                    : `✗ FAIL: ${raceResult.successCount}/2 thành công`}
-                </span>
-                <span className="pill">Tổng thời gian song song: {raceResult.totalElapsedMs} ms</span>
-              </div>
-              <div className="compare-grid">
-                <div className="compare-card">
-                  <strong>Phiên A (CN01)</strong>
-                  <ResultPanel result={raceResult.sessionA} />
-                </div>
-                <div className="compare-card">
-                  <strong>Phiên B (CN02)</strong>
-                  <ResultPanel result={raceResult.sessionB} />
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </details>
     </div>
   );
 }
