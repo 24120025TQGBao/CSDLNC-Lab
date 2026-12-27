@@ -36,7 +36,7 @@ export default function ResultPanel({ result, slaMs = null }) {
       )}
 
       {result.ok && rows.length === 0 && (
-        <div style={{ fontSize: 13, color: '#94a3b8' }}>Không có dòng nào được trả về.</div>
+        <div className="muted-text" style={{ fontSize: 13 }}>Không có dòng nào được trả về.</div>
       )}
 
       {result.ok && rows.length > 0 && (

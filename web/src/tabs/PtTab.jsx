@@ -7,7 +7,7 @@ export default function PtTab({ mode }) {
       <p className="sub">
         Chế độ DB hiện tại: <strong>{mode}</strong>. Ráp vào <code>api/src/routes/pt.js</code> và file này (<code>web/src/tabs/PtTab.jsx</code>):
       </p>
-      <ul style={{ fontSize: 13.5, color: '#cbd5e1' }}>
+      <ul className="stub-list">
         <li>KB3.1 Đặt lịch PT (<code>usp_LichHenPT_DatLich</code>) + nút gửi 2 request song song demo chống double-booking (FL-09).</li>
         <li>KB3.2 Hoàn thành / Hủy lịch PT (<code>usp_LichHenPT_ChuyenTrangThai</code> — biên 2h00 vs 1h59m59s).</li>
         <li>KB4.1 Hoa hồng tháng PT (<code>usp_PT_TinhHoaHongThang</code> — đo thời gian Baseline vs Tuned <code>I3</code>).</li>
