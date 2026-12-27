@@ -229,7 +229,7 @@ export default function CheckInTab({ mode }) {
           <div className="mini-stats">
             <div className="mini-stat">
               <span>Đang tập</span>
-              <strong style={{ color: '#38bdf8' }}>{stats.OpenVisitsCount ?? '—'}</strong>
+              <strong className="stat-accent">{stats.OpenVisitsCount ?? '—'}</strong>
             </div>
             <div className="mini-stat">
               <span>Hội viên</span>
@@ -275,7 +275,7 @@ export default function CheckInTab({ mode }) {
                     >
                       <div>
                         <strong>{m.HoTen}</strong>{' '}
-                        <span style={{ color: '#94a3b8' }}>({id} · {m.SDT})</span>
+                        <span className="muted-text">({id} · {m.SDT})</span>
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
                         <span className={`pill ${tierClass(m.HangHoiVien)}`}>{m.HangHoiVien}</span>
@@ -347,7 +347,7 @@ export default function CheckInTab({ mode }) {
                 )}
               </div>
             ) : (
-              <div style={{ marginTop: 6, fontSize: 13.5, color: '#fecaca' }}>
+              <div className="turnstile-err-msg">
                 {lastScan.error?.message}
               </div>
             )}
@@ -395,7 +395,7 @@ export default function CheckInTab({ mode }) {
                       >
                         <strong>{v.HoTen}</strong>
                       </button>
-                      <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                      <div className="muted-text" style={{ fontSize: 11.5 }}>
                         {v.MaHV.trim()} · {v.HangHoiVien}
                       </div>
                     </td>
@@ -416,7 +416,7 @@ export default function CheckInTab({ mode }) {
                 ))}
                 {openVisits.length === 0 && (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: '#94a3b8', padding: 18 }}>
+                    <td colSpan={4} className="muted-text" style={{ textAlign: 'center', padding: 18 }}>
                       Không có lượt mở nào ở bộ lọc này.
                     </td>
                   </tr>
@@ -433,7 +433,7 @@ export default function CheckInTab({ mode }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <div>
                   <h3>{activeMember.member.HoTen}</h3>
-                  <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                  <div className="muted-text" style={{ fontSize: 12 }}>
                     {activeMember.member.MaHV.trim()} · {activeMember.member.SDT} · {activeMember.member.DiemHienCo} điểm
                   </div>
                 </div>
@@ -446,7 +446,7 @@ export default function CheckInTab({ mode }) {
                   <div className="pkg-chip" key={p.MaGoiDaMua}>
                     <div>
                       <strong>{p.TenGoi}</strong> ({p.MaDV}) ·{' '}
-                      <span style={{ color: '#94a3b8' }}>{p.MaCNApDung ? `Chỉ ${p.MaCNApDung.trim()}` : 'Toàn chuỗi'}</span>
+                      <span className="muted-text">{p.MaCNApDung ? `Chỉ ${p.MaCNApDung.trim()}` : 'Toàn chuỗi'}</span>
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
                       {p.SoBuoiConLai != null && <span className="pill">Còn {p.SoBuoiConLai}b</span>}
@@ -464,7 +464,7 @@ export default function CheckInTab({ mode }) {
             <h3>Nhật ký quẹt cổng phiên này</h3>
             <p className="sub">Ghi nhận các thao tác vừa thực hiện kèm thời gian SQL (ms)</p>
             {feed.length === 0 ? (
-              <div style={{ fontSize: 13, color: '#94a3b8' }}>Chưa có lượt quẹt nào trong phiên.</div>
+              <div className="muted-text" style={{ fontSize: 13 }}>Chưa có lượt quẹt nào trong phiên.</div>
             ) : (
               <div className="feed-list">
                 {feed.map((f) => (
@@ -473,12 +473,12 @@ export default function CheckInTab({ mode }) {
                       <span className={`pill ${!f.ok ? 'err' : f.action === 'out' ? 'plat' : 'ok'}`}>
                         {!f.ok ? 'TỪ CHỐI' : f.action === 'out' ? 'RA' : 'VÀO'}
                       </span>{' '}
-                      <strong>{f.hoTen}</strong> <span style={{ color: '#94a3b8', fontSize: 12 }}>({f.maHV})</span>
-                      <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{f.detail}</div>
+                      <strong>{f.hoTen}</strong> <span className="muted-text" style={{ fontSize: 12 }}>({f.maHV})</span>
+                      <div className="muted-text" style={{ fontSize: 12, marginTop: 2 }}>{f.detail}</div>
                     </div>
                     <div style={{ textAlign: 'right', fontSize: 12 }}>
                       <strong>{f.elapsedMs} ms</strong>
-                      <div style={{ color: '#64748b' }}>{f.at}</div>
+                      <div className="muted-text">{f.at}</div>
                     </div>
                   </div>
                 ))}
