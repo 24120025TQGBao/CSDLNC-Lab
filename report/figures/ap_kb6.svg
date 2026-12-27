@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 198" width="780" height="198" font-family="Liberation Sans, Noto Sans, DejaVu Sans, sans-serif">
+  <defs>
+    <marker id="arrow-single" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-many" viewBox="0 0 16 10" refX="14.5" refY="5" markerWidth="11" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 M 7 1.5 L 14.5 5 L 7 8.5" fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-entry" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 10.5 6 L 1 10.5 L 3.2 6 Z" fill="#0f172a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="780" height="198" fill="#ffffff"/>
+  <path d="M 247.0 56.0 L 451.0 56.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="349.0" y="47.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 30, 365) — Đọc chính</text>
+  <path d="M 267.0 146.0 L 451.0 146.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="359.0" y="137.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1.4, 5) — Đối soát</text>
+  <path d="M 555.0 123.0 L 555.0 80.0" fill="none" stroke="#1e293b" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#arrow-single)"/>
+  <text x="609.0" y="104.5" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">Upsert cuối ngày</text>
+  <line x1="102.7" y1="22.3" x2="133.5" y2="36.7" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <line x1="88.9" y1="177.3" x2="120.8" y2="165.7" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <ellipse cx="175" cy="56" rx="72" ry="22" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="175" y="29.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 12) [R]</text>
+  <text x="175" y="18.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CHI_NHANH</text>
+  <text x="175" y="53.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaCN /</text>
+  <text x="175" y="64.5" text-anchor="middle" font-size="8.5" fill="#1e293b">TenCN</text>
+  <ellipse cx="555" cy="56" rx="104" ry="24" fill="#fffbeb" stroke="#92400e" stroke-width="1.5"/>
+  <text x="555" y="27.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 4.380) [R,I,U]</text>
+  <text x="555" y="16.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">TH_DOANH_THU_NGAY</text>
+  <text x="555" y="53.5" text-anchor="middle" font-size="8.5" fill="#1e293b">Ngay, MaCN / DoanhThuSP,</text>
+  <text x="555" y="64.5" text-anchor="middle" font-size="8.5" fill="#1e293b">DoanhThuGoi, SoHoaDon</text>
+  <ellipse cx="175" cy="146" rx="92" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="175" y="181.0" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">HOA_DON</text>
+  <text x="175" y="191.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 163.872) [R]</text>
+  <text x="175" y="143.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaHD / MaCN,</text>
+  <text x="175" y="154.5" text-anchor="middle" font-size="8.5" fill="#1e293b">NgayThanhToan, NgayHuy</text>
+  <ellipse cx="555" cy="146" rx="104" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="555" y="181.0" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CHI_TIET_HOA_DON</text>
+  <text x="555" y="191.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 226.690) [R]</text>
+  <text x="555" y="143.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaHD, MaDong / LoaiDong,</text>
+  <text x="555" y="154.5" text-anchor="middle" font-size="8.5" fill="#1e293b">SoLuong, DonGiaChot</text>
+</svg>

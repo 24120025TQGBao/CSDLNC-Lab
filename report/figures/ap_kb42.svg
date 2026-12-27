@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 195" width="780" height="195" font-family="Liberation Sans, Noto Sans, DejaVu Sans, sans-serif">
+  <defs>
+    <marker id="arrow-single" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-many" viewBox="0 0 16 10" refX="14.5" refY="5" markerWidth="11" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 M 7 1.5 L 14.5 5 L 7 8.5" fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-entry" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 10.5 6 L 1 10.5 L 3.2 6 Z" fill="#0f172a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="780" height="195" fill="#ffffff"/>
+  <path d="M 217.4 90.7 L 360.7 68.4" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="279.0" y="69.5" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1.1, 4)</text>
+  <path d="M 218.1 112.9 L 358.5 133.8" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="274.3" y="137.4" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(0, 15, 40)</text>
+  <path d="M 514.6 70.0 L 621.0 90.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="581.8" y="71.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 2, 2)</text>
+  <line x1="68.6" y1="66.4" x2="99.4" y2="80.7" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <ellipse cx="145" cy="102" rx="82" ry="24" fill="#fffbeb" stroke="#92400e" stroke-width="1.5"/>
+  <text x="145" y="73.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 135) [R,U]</text>
+  <text x="145" y="62.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">NHAN_VIEN</text>
+  <text x="145" y="99.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaNV / ChucVu,</text>
+  <text x="145" y="110.5" text-anchor="middle" font-size="8.5" fill="#1e293b">ChiNhanhHienTai</text>
+  <ellipse cx="440" cy="56" rx="94" ry="23" fill="#fffbeb" stroke="#92400e" stroke-width="1.5"/>
+  <text x="440" y="28.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 148) [R,I,U]</text>
+  <text x="440" y="17.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">LICH_SU_CONG_TAC</text>
+  <text x="440" y="53.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaDot / MaNV,</text>
+  <text x="440" y="64.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaCN, TuLuc, DenLuc</text>
+  <ellipse cx="440" cy="146" rx="96" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="440" y="181.0" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">LICH_HEN_PT</text>
+  <text x="440" y="191.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 160.061) [R]</text>
+  <text x="440" y="143.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaLichHen / MaPT, MaCN,</text>
+  <text x="440" y="154.5" text-anchor="middle" font-size="8.5" fill="#1e293b">TrangThai, NgayGioTap</text>
+  <ellipse cx="685" cy="102" rx="74" ry="24" fill="#fffbeb" stroke="#92400e" stroke-width="1.5"/>
+  <text x="685" y="73.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 12) [R,U]</text>
+  <text x="685" y="62.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CHI_NHANH</text>
+  <text x="685" y="99.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaCN / TrangThai,</text>
+  <text x="685" y="110.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaNVQuanLy</text>
+</svg>

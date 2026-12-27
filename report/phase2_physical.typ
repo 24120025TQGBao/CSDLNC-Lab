@@ -4,21 +4,6 @@
 // minh họa Kế hoạch thực thi Trước/Sau tham khảo từ báo cáo mẫu CSDLNC.
 // ============================================================================
 
-#let qcard(code, title, kind, freq-str, proc-str, body) = block(
-  width: 100%,
-  stroke: 0.6pt + luma(160),
-  radius: 3pt,
-  inset: 7pt,
-  below: 0.8em,
-  breakable: true,
-)[
-  #block(fill: luma(236), inset: 5pt, width: 100%, radius: 2pt, below: 5pt)[
-    *#code — #title* \
-    #text(size: 8.8pt)[*Loại:* #kind #h(0.8em) | #h(0.8em) *Tần suất:* #freq-str #h(0.8em) | #h(0.8em) *Thủ tục:* #raw(proc-str)]
-  ]
-  #body
-]
-
 #let plan-compare(title, before-plan, after-plan, before-rows, after-rows, before-lr, after-lr, before-cost, after-cost, before-time, after-time, note) = block(
   width: 100%,
   stroke: 0.5pt + luma(175),
@@ -187,72 +172,14 @@ Trong 15 nhóm kịch bản/truy vấn trọng điểm trên, có *5 nhóm chỉ
 
 == Mẫu phân tích truy vấn và nhận xét
 
-Dưới đây là tổng hợp *Mẫu phân tích truy vấn* cho 9 nhóm kịch bản chính (`KB1`–`KB9`) kèm các truy vấn phụ trọng yếu trực tiếp dẫn tới quyết định chỉ mục và phân vùng (chi tiết đầy đủ từng câu SQL và 31 truy vấn phụ nằm trong 4 tài liệu đặc tả phân hệ trong `docs/`).
+Mục này trình bày đầy đủ *16 Mẫu phân tích truy vấn* theo đúng biểu mẫu chuẩn Chương 7 (gồm: mô tả truy vấn, tần suất trung bình/cao điểm, câu lệnh SQL và các thuộc tính điều kiện/kết/sắp xếp/gom nhóm/hàm/cập nhật, *Đồ thị con đường truy xuất dữ liệu* và bảng *Thông số về truy xuất*), bao phủ toàn bộ *13 kịch bản lõi* (`KB1`, `KB2`, `KB3.1`, `KB3.2`, `KB3.3*`, `KB4.1`, `KB4.2`, `KB4.3*`, `KB5`, `KB6`, `KB7`, `KB8`, `KB9`) cùng *3 truy vấn phụ trọng yếu* trực tiếp dẫn tới quyết định chỉ mục và phân vùng (`BL-TV1`, `BL-TV5`, `CN-TVP2`).
 
-#qcard("KB1", "Check-in vào cổng, kích hoạt gói / trừ vé Spa", "Đọc + Ghi (R, I, U)", "20.000/ngày; TB 1.250/giờ; Đỉnh 3.500/giờ (SLA < 50 ms)", "dbo.usp_CheckIn_VaoCong")[
-  - *Nghiệp vụ & thao tác SQL:* Khóa `HOI_VIEN` theo `MaHV`, kiểm tra hội viên và chi nhánh đang hoạt động trong giờ mở cửa (`CONG_QUET`, `CHI_NHANH`), kiểm tra không có lượt mở trên `CHECK_IN` (`WHERE MaHV = @MaHV AND ThoiGianRa IS NULL`), tìm `TOP (1)` gói hợp lệ qua `GOI_DA_MUA JOIN HOA_DON JOIN GOI_DICH_VU` (ưu tiên gói không giới hạn trước vé Spa lẻ), khóa `GOI_DA_MUA`, kích hoạt/trừ 1 lượt nếu cần (`UPDATE`) và chèn lượt mới vào `CHECK_IN` (`INSERT`).
-  - *Điều kiện lọc / Kết nối / Sắp xếp:* `WHERE` trên `MaHV`, `(MaCN, MaThietBi)`, `ThoiGianRa IS NULL`, `HOA_DON.TrangThai = N'Đã thanh toán'`, `GOI_DICH_VU.MaDV`, `NgayKichHoat`, `NgayHetHan`, `SoBuoiConLai`; `ORDER BY` ưu tiên `SoBuoi IS NULL`, `NgayHetHan ASC`, `MaGoiDaMua`.
-  - *Truy xuất Baseline (chưa có `I1`):* `HOI_VIEN` (1R), `CHI_NHANH` (1R), `CONG_QUET` (1R), `CHECK_IN` (tìm lượt mở qua `UX_CHECK_IN_LuotMo`: 4 reads), `HOA_DON` (*Clustered Index Scan 163.872 dòng / 2.734 logical reads*), `GOI_DA_MUA` (seek `UQ (MaHD, MaDong)` + 1U), `CHECK_IN` (1I).
-  - *Nhận xét:* Điểm nghẽn trên Baseline là *quét toàn bộ `HOA_DON` (164k dòng)* ở mỗi lượt quẹt thẻ, khiến tổng độ trễ KB1+KB2 lên tới `66–69 ms` (vượt mục tiêu `< 50 ms`). Cần chỉ mục `I1: IX_HOA_DON_MaHV_TrangThai (MaHV, TrangThai)`.
-]
+*Quy ước lập biểu mẫu:*
+- Khối lượng quan hệ (`KL`) lấy thống nhất theo bộ dữ liệu benchmark chuẩn ở Mục 5.1.2 (`CHECK_IN: 6.423.103`, `CHI_TIET_HOA_DON: 226.690`, `LICH_SU_DIEM: 174.086`, `HOA_DON: 163.872`, `LICH_HEN_PT: 160.061`, `TH_CHI_TIEU_NGAY: 159.964`, `GOI_DA_MUA: 141.369`, `HOI_VIEN: 80.000`, `TH_DOANH_THU_NGAY: 4.380`, ...).
+- Trong *Đồ thị con đường truy xuất dữ liệu*: mỗi hình bầu dục biểu diễn một quan hệ kèm `KL` và loại truy cập (`[R]` viền xanh-xám, có ghi `[I/U]` nền vàng nhạt); mũi tên đậm chỉ điểm bắt đầu truy xuất; mũi tên đơn (`→`) biểu diễn quan hệ đến-1 và mũi tên kép (`↠`) biểu diễn quan hệ đến-nhiều kèm bộ số lượng `(min, avg, max)`.
+- Số dòng trong bảng *Thông số về truy xuất* thể hiện chi phí *trước khi tối ưu* (chỉ có khóa chính PK và ràng buộc `UNIQUE` cơ bản từ lược đồ luận lý, chưa tính các chỉ mục lọc `UX_*`, bộ chỉ mục hiệu năng `I1`–`I6` và phân vùng tháng), nhằm chỉ rõ các điểm nghẽn quét bảng lớn trực tiếp dẫn đến từng giải pháp ở Mục 5.5. Các truy vấn phụ quản trị/danh mục còn lại (`HV-TVP1–6`, `PT-TVP1–6`, `CN-TVP1,3–6`, `BL-TV2–4,6–7`) được lưu trữ đầy đủ trong 4 tài liệu đặc tả phân hệ tại thư mục `docs/`.
 
-#qcard("KB2", "Tra lượt đang mở toàn chuỗi và Check-out", "Đọc + Ghi (R, U)", "20.000–40.000/ngày; TB 1.875/giờ; Đỉnh 5.250/giờ", "dbo.usp_CheckIn_TraLuotMo / usp_CheckIn_CheckOut")[
-  - *Nghiệp vụ & thao tác SQL:* Tìm lượt chưa đóng theo `MaHV` trên toàn chuỗi (kể cả lượt mở qua đêm từ ngày trước): `SELECT ... FROM CHECK_IN WHERE MaHV = @MaHV AND ThoiGianRa IS NULL`, sau đó `UPDATE CHECK_IN SET ThoiGianRa = @ThoiGianRa WHERE MaCheckIn = @MaCheckIn AND MaHV = @MaHV AND ThoiGianRa IS NULL AND ThoiGianVao <= @ThoiGianRa`. Không kiểm tra lại hạn gói khi check-out.
-  - *Truy xuất Baseline:* Seek toàn cục trên `UX_CHECK_IN_LuotMo` (`12` dòng đang mở, `0,02 MB`) + 1 Key Lookup vào `CX_CHECK_IN_ThoiGianVao` (`11` reads, `0–2 ms`) + 1 `UPDATE` theo `PK`/`CX`.
-  - *Nhận xét:* Đường truy cập lọc theo `MaHV` *không có bộ lọc ngày* nên không tạo *partition elimination* trên `CHECK_IN` phân vùng; hiệu năng phụ thuộc hoàn toàn vào chỉ mục toàn cục `UX_CHECK_IN_LuotMo` đặt trên `[PRIMARY]`.
-]
-
-#qcard("KB3.1 & KB3.2", "Đặt lịch hẹn PT chống trùng & Hoàn thành / Hủy lịch PT", "Đọc + Ghi (R, I, U)", "300–500/ngày mỗi luồng; TB 25/giờ; Đỉnh 67/giờ", "dbo.usp_LichHenPT_DatLich / usp_LichHenPT_ChuyenTrangThai")[
-  - *Nghiệp vụ & thao tác SQL:*
-    - `KB3.1`: Khóa tuần tự `NHAN_VIEN` (`@MaPT`) $arrow$ `HOI_VIEN` $arrow$ `GOI_DA_MUA`; kiểm tra 7 bảng nền và đợt công tác `LICH_SU_CONG_TAC` tại `@NgayGioTap`; chạy 2 câu `EXISTS` tách riêng kiểm trùng HLV và hội viên (`TrangThai = N'Đã đặt'`); chèn `LICH_HEN_PT` và trừ 1 buổi trên `GOI_DA_MUA`.
-    - `KB3.2`: Đọc `MaGoiDaMua` dưới RCSI, khóa `GOI_DA_MUA` trước rồi khóa `LICH_HEN_PT` (tránh deadlock với `KB8`), cập nhật `TrangThai` sang `Đã hoàn thành` hoặc `Hủy` và hoàn 1 buổi nếu thỏa BR56 (`@@ROWCOUNT = 1`).
-  - *Truy xuất Baseline:* `KB3.1` có 8 PK seek bảng nền, 1 seek `UQ (MaNV, TuLuc)` trên `LICH_SU_CONG_TAC`, 2 Index Seek `2` reads trên `UX_LICH_HEN_PT_CaHLV` và `UX_LICH_HEN_PT_CaHoiVien`, 1I + 1U. `KB3.2` chỉ đọc/cập nhật 2–4 dòng theo PK.
-  - *Nhận xét:* Hai filtered unique index `TrangThai = N'Đã đặt'` (`0,09 MB`/index, `1.295` dòng) vừa chặn tuyệt đối *overbooking* (lỗi `2601`) vừa giúp kiểm trùng trong `0 ms`. Các chỉ mục bổ sung trên `LICH_HEN_PT` phải tránh gây *write penalty* cho 300–500 lượt đặt/hủy mỗi ngày.
-]
-
-#qcard("KB4.1, KB4.2 & KB4.3*", "Hoa hồng tháng PT, Điều chuyển nhân sự & Đối soát công tác", "Đọc (R) & Đọc + Ghi (R, I, U)", "KB4.1/4.3*: 1/tháng; KB4.2: 5–10/tháng", "dbo.usp_PT_TinhHoaHongThang / usp_NhanVien_DieuChuyenChiNhanh / usp_PT_DoiSoatLichSuCongTac")[
-  - *Nghiệp vụ & thao tác SQL:*
-    - `KB4.1`: Lọc `LICH_HEN_PT` với `TrangThai = N'Đã hoàn thành'` trong khoảng `[@DauThang, @DauThangSau)`, kết nối `GOI_DA_MUA`, `GOI_DICH_VU`, `CHI_TIET_HOA_DON` tính `30% × thành tiền / SoBuoi`, gom nhóm theo `(MaPT, MaCN)` rồi xuất tổng thu nhập (`LuongCoBan + SUM(HoaHong)`).
-    - `KB4.2`: Khóa `NHAN_VIEN`, chặn nếu HLV còn lịch `Đã đặt` tại chi nhánh cũ từ mốc chuyển, đóng đợt công tác cũ, mở đợt mới, cập nhật `ChiNhanhHienTai` và gỡ `MaNVQuanLy` nếu là quản lý chi nhánh cũ.
-    - `KB4.3*`: Đối soát `LICH_HEN_PT` hoàn thành trong tháng với `LICH_SU_CONG_TAC` theo khoảng `[TuLuc, DenLuc)` để phát hiện lệch chi nhánh (kỳ vọng `0` dòng).
-  - *Truy xuất Baseline:* `KB4.1` và `KB4.3*` phải *Clustered Index Scan toàn bộ 160.061 dòng `LICH_HEN_PT`* (`2.140` logical reads) để lấy `12.708` buổi của 1 tháng.
-  - *Nhận xét:* Cần chỉ mục lọc bao phủ `I3: IX_LICH_HEN_PT_HoanThanh_NgayGioTap (NgayGioTap, MaPT) INCLUDE (MaCN, MaGoiDaMua) WHERE TrangThai = N'Đã hoàn thành'`, vừa giảm `96,6%` reads trên `LICH_HEN_PT`, vừa đạt *0 write penalty* cho `KB3.1`, `KB3.2 (Hủy)` và `PT-TVP3 (DanhGia)`.
-]
-
-#qcard("KB5", "Báo cáo tỷ lệ lấp đầy và hội viên hiện diện theo giờ", "Chỉ đọc (R)", "1–2/ngày/CN (18/ngày); TB 1,1/giờ; Đỉnh 3/giờ", "dbo.usp_BaoCao_LapDayTheoGio")[
-  - *Nghiệp vụ & thao tác SQL:* Sinh 16 mốc đầu giờ mở cửa `06:00–21:00` (`KhungGio`), kết hợp `CHI_NHANH` (`SucChua`) và `LEFT JOIN CHECK_IN` với `ci.MaCN = @MaCN AND ci.ThoiGianVao <= @MocGio AND (ci.ThoiGianRa IS NULL OR ci.ThoiGianRa > @MocGio)`, tính `COUNT(DISTINCT ci.MaHV)` và phần trăm lấp đầy.
-  - *Truy xuất Baseline:* Vì không có cận dưới `ThoiGianVao` (giữ lượt mở qua đêm từ ngày trước) và `CX_CHECK_IN_ThoiGianVao` không có `MaCN` đứng đầu, SQL Server phải quét trộn lẫn cả 12 chi nhánh từ đầu năm (`55.652`–`60.595` LR cho 1 truy vấn; `442.704`–`700.116` LR khi chạy SP song song, mất `4,4 s` đến `16,1 s`).
-  - *Nhận xét:* Cần kết hợp *phân vùng tháng `CHECK_IN`* và *covering index `I2: IX_CHECK_IN_MaCN_ThoiGianVao (MaCN, ThoiGianVao) INCLUDE (ThoiGianRa, MaHV)`* (aligned trên `ps_CheckIn_Thang`).
-]
-
-#qcard("KB6", "Báo cáo doanh thu ngày (tổng hợp) và Đối soát cuối ngày", "Đọc + Ghi (R, I, U)", "Đọc: 24/ngày + 5/tuần; Đối soát: 1/ngày/CN", "dbo.usp_BaoCao_DoanhThuNgay / usp_DoiSoat_DoanhThuNgay")[
-  - *Nghiệp vụ & thao tác SQL:* Nhánh đọc truy vấn trực tiếp `TH_DOANH_THU_NGAY JOIN CHI_NHANH` theo `(Ngay, MaCN)`. Nhánh đối soát khóa dòng `(Ngay, MaCN)` bằng `UPDLOCK, HOLDLOCK`, tính lại doanh thu ròng từ 2 nhánh sự kiện trên `HOA_DON` + `CHI_TIET_HOA_DON` (`+1` theo `NgayThanhToan`, `-1` theo `NgayHuy` khi `NgayThanhToan IS NOT NULL`) rồi upsert `TH_DOANH_THU_NGAY`.
-  - *Truy xuất Baseline:* Đọc `TH_DOANH_THU_NGAY` chỉ tốn `2–55` LR (`0–19 ms`), trong khi truy vấn đối chứng từ hóa đơn gốc tốn `7.588–8.987` LR (`178–2.796 ms`).
-  - *Nhận xét:* Bảng tổng hợp `TH_DOANH_THU_NGAY` (`0,24 MB`) giải quyết triệt để hiệu năng báo cáo mà không cần tạo thêm chỉ mục ngày trên `HOA_DON` hay `(MaCN, Ngay)` trên `TH_DOANH_THU_NGAY`.
-]
-
-#qcard("KB7", "Thanh toán hóa đơn nguyên tử và chống xử lý lặp", "Đọc + Ghi (R, I, U)", "1.500/ngày; TB 94/giờ; Đỉnh 200/giờ", "dbo.usp_ThanhToanHoaDon")[
-  - *Nghiệp vụ & thao tác SQL:* Trong một giao dịch ACID theo thứ tự khóa chung: khóa `HOA_DON` (`UPDLOCK, HOLDLOCK`, nếu đã thanh toán thì trả kết quả cũ chống lặp), khóa `HOI_VIEN`, đọc `CHI_TIET_HOA_DON`, trừ `TON_KHO` theo `(MaCN, MaSP)` tăng dần (`SoLuongTon >= @SoLuong`), chèn `GOI_DA_MUA`, ghi `LICH_SU_DIEM` (`UQ MaYeuCau`), cập nhật điểm/chi tiêu/nâng hạng trên `HOI_VIEN`, upsert `TH_CHI_TIEU_NGAY` và `TH_DOANH_THU_NGAY`, chốt `HOA_DON` và `SELECT` kết quả tổng hợp kèm `LEFT JOIN LICH_SU_DIEM ON d.MaHD = h.MaHD`.
-  - *Truy xuất Baseline:* 11/12 bước đều là PK Seek (`2–24` LR/bảng), nhưng câu `SELECT` cuối thủ tục *Clustered Index Scan toàn bộ `LICH_SU_DIEM` (174.086 dòng, `2.215–2.252` LR)* ở mọi lần thanh toán (chiếm `92–99%` tổng trang đọc, kéo độ trễ lên `26–28 ms`).
-  - *Nhận xét:* Thêm chỉ mục lọc `I4: IX_LICH_SU_DIEM_MaHD (MaHD) INCLUDE (Loai, SoDiem) WHERE MaHD IS NOT NULL` loại bỏ hoàn toàn bước quét bảng này.
-]
-
-#qcard("KB8", "Hủy hóa đơn đã thanh toán trong vòng 7 ngày", "Đọc + Ghi (R, I, U)", "15/ngày (1% hóa đơn); Đỉnh 3/giờ", "dbo.usp_HuyHoaDonDaThanhToan")[
-  - *Nghiệp vụ & thao tác SQL:* Chạm nhiều bảng nhất (11 bảng): khóa `HOA_DON` (kiểm hạn 7 ngày & chi nhánh quản lý), khóa `HOI_VIEN`, hoàn `TON_KHO`, khóa toàn bộ `GOI_DA_MUA` của hóa đơn rồi kiểm tra `EXISTS` xem gói đã phát sinh `CHECK_IN` hay buổi `LICH_HEN_PT` hoàn thành chưa; nếu hợp lệ thì hủy gói & lịch PT `Đã đặt`, đọc điểm cũ trên `LICH_SU_DIEM` để hoàn/thu hồi, trừ `TH_CHI_TIEU_NGAY` ngày gốc, ghi giảm `TH_DOANH_THU_NGAY` ngày hủy và chốt `HOA_DON`.
-  - *Truy xuất Baseline:* Bước kiểm tra `CHECK_IN` theo `MaGoiDaMua` quét toàn bộ *6,42 triệu dòng* (`60.217` LR, `1.436 ms`), kiểm tra `LICH_HEN_PT` tốn `4.280` LR (`50 ms`), đọc `LICH_SU_DIEM` tốn `2.222` LR (`26 ms`) — tổng thời gian `1.589 ms`.
-  - *Nhận xét:* Thay vì tạo chỉ mục `CHECK_IN (MaGoiDaMua)` nặng `199,39 MB` gây chậm `20.000` lượt check-in/ngày, nhóm *tối ưu trực tiếp câu lệnh* bằng điều kiện `c.ThoiGianVao >= @KichHoatSomNhat` (seek trên `CX_CHECK_IN_ThoiGianVao`, giảm xuống `546` LR / `12,26 ms`) kết hợp `I4` trên `LICH_SU_DIEM`.
-]
-
-#qcard("KB9", "Xét lại hạng hội viên hằng đêm và đối soát từ hóa đơn", "Đọc + Ghi lô (R, U)", "1 lần/đêm lúc 02:00 (quét 80.000 hội viên)", "dbo.usp_XetHangHangDem / usp_DoiSoatHangTuHoaDon")[
-  - *Nghiệp vụ & thao tác SQL:* Giữ applock `FitLife_XetHangHangDem`, gom tổng `TH_CHI_TIEU_NGAY` trong cửa sổ trượt 12 tháng vào bảng tạm `#CT`, cập nhật `ChiTieu12Thang` và `HangHoiVien` (gồm hạ hạng) trên `HOI_VIEN` theo từng lô `5.000` hội viên (16 lô). Lên lịch tự động qua SQL Server Agent (`db/06_jobs_banle.sql`).
-  - *Truy xuất Baseline:* `TH_CHI_TIEU_NGAY` quét đúng thứ tự `PK (MaHV, Ngay)` (`901` LR, `63,99 ms`, Stream Aggregate, 0 Sort); tổng cả thủ tục 16 lô mất `484–586 ms` (khoảng `0,5 s`). Đối chứng từ `HOA_DON` + `CHI_TIET_HOA_DON` tốn `10.315` LR (`178–240 ms` chỉ tính phần đọc/gom).
-  - *Nhận xét:* Thiết kế bảng tổng hợp `TH_CHI_TIEU_NGAY` đã tối ưu sẵn; thực nghiệm chứng minh thêm chỉ mục theo `Ngay` thậm chí làm *chậm hơn* (`63,99 ms` $arrow$ `79,14 ms`) vì mất thứ tự `MaHV` và phải chuyển sang Hash Aggregate.
-]
-
-*Truy vấn phụ ảnh hưởng trực tiếp tới bộ chỉ mục cuối cùng:*
-- `BL-TV1` *(Lễ tân tìm hội viên theo `SDT` khi lập hóa đơn — `1.400` lần/ngày, đỉnh `190`/giờ)*: Baseline quét toàn bộ `80.000` dòng `HOI_VIEN` (`1.750` LR, `13,03 ms` warm / `29 ms` cold) $arrow$ cần `I6: IX_HOI_VIEN_SDT (SDT)` (không `INCLUDE` để bảo vệ tốc độ cập nhật điểm của `KB7`).
-- `BL-TV5` *(Xem 20 giao dịch điểm gần nhất của hội viên — `1.000` lần/ngày, đỉnh `130`/giờ)*: Baseline quét toàn bộ `174.086` dòng `LICH_SU_DIEM` kèm Sort (`2.218` LR, `25,79 ms` warm / `50 ms` cold) $arrow$ cần `I5: IX_LICH_SU_DIEM_MaHV_ThoiDiem (MaHV, ThoiDiem DESC) INCLUDE (Loai, SoDiem, MaHD)`.
-- `CN-TVP2` *(Danh sách hội viên check-in theo khung giờ — `48` lần/ngày)*: Hưởng lợi trực tiếp từ `I2` và phân vùng tháng `CHECK_IN` (không cần thêm chỉ mục riêng).
+#include "phase2_query_forms.typ"
 
 == Đề xuất giải pháp vật lý và cài đặt
 
