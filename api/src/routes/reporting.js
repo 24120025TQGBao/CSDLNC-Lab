@@ -301,341 +301,363 @@ router.get('/overview', async (req, res) => {
 
 // GET /api/reporting/lap-day?mode=baseline|tuned&maCN=CN01&ngay=2026-12-01 (KB5)
 router.get('/lap-day', async (req, res) => {
-  const mode = parseMode(req.query.mode);
-  const maCN = cleanStr(req.query.maCN);
-  const parsedDate = parseDateOnly(req.query.ngay);
-  if (!parsedDate.valid) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+  try {
+    const mode = parseMode(req.query.mode);
+    const maCN = cleanStr(req.query.maCN);
+    const parsedDate = parseDateOnly(req.query.ngay);
+    if (!parsedDate.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+      });
+    }
+
+    const result = await execProc(mode, 'dbo.usp_BaoCao_LapDayTheoGio', [
+      { name: 'MaCN', type: sql.Char(4), value: maCN || null },
+      { name: 'NgayBaoCao', type: sql.Date, value: parsedDate.value },
+    ]);
+
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+
+    res.json({
+      ...result,
+      rows: normalizeLapDayRows(result.rows),
     });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
   }
-
-  const result = await execProc(mode, 'dbo.usp_BaoCao_LapDayTheoGio', [
-    { name: 'MaCN', type: sql.Char(4), value: maCN || null },
-    { name: 'NgayBaoCao', type: sql.Date, value: parsedDate.value },
-  ]);
-
-  if (!result.ok) {
-    return res.status(400).json(result);
-  }
-
-  res.json({
-    ...result,
-    rows: normalizeLapDayRows(result.rows),
-  });
 });
 
 // POST /api/reporting/compare-kb5 — sequential Baseline vs Tuned comparison for KB5
 router.post('/compare-kb5', async (req, res) => {
-  const maCN = cleanStr(req.body?.maCN || 'CN01');
-  const ngayStr = cleanStr(req.body?.ngay || '2026-12-01');
-  const parsedDate = parseDateOnly(ngayStr);
-  if (!parsedDate.valid || !parsedDate.value) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+  try {
+    const maCN = cleanStr(req.body?.maCN || 'CN01');
+    const ngayStr = cleanStr(req.body?.ngay || '2026-12-01');
+    const parsedDate = parseDateOnly(ngayStr);
+    if (!parsedDate.valid || !parsedDate.value) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+      });
+    }
+
+    const inputs = [
+      { name: 'MaCN', type: sql.Char(4), value: maCN || null },
+      { name: 'NgayBaoCao', type: sql.Date, value: parsedDate.value },
+    ];
+
+    async function runSide(targetMode) {
+      try {
+        const raw = await execProc(targetMode, 'dbo.usp_BaoCao_LapDayTheoGio', inputs);
+        return raw.ok ? { ...raw, rows: normalizeLapDayRows(raw.rows) } : raw;
+      } catch (err) {
+        return { ok: false, mode: targetMode, error: { message: err.message } };
+      }
+    }
+
+    // Run sequentially to avoid CPU/IO contention skewing Baseline vs Tuned timings
+    const baseline = await runSide('baseline');
+    const tuned = await runSide('tuned');
+
+    const comparison =
+      baseline.ok && tuned.ok
+        ? {
+            ...computeSpeedStats(baseline.elapsedMs, tuned.elapsedMs),
+            ...compareLapDayParity(baseline.rows, tuned.rows),
+          }
+        : null;
+
+    res.json({
+      ok: true,
+      maCN,
+      ngay: ngayStr,
+      baseline,
+      tuned,
+      comparison,
     });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
   }
-
-  const inputs = [
-    { name: 'MaCN', type: sql.Char(4), value: maCN || null },
-    { name: 'NgayBaoCao', type: sql.Date, value: parsedDate.value },
-  ];
-
-  // Run sequentially to avoid CPU/IO contention skewing Baseline vs Tuned timings
-  const baselineRaw = await execProc('baseline', 'dbo.usp_BaoCao_LapDayTheoGio', inputs);
-  const tunedRaw = await execProc('tuned', 'dbo.usp_BaoCao_LapDayTheoGio', inputs);
-
-  const baseline = baselineRaw.ok
-    ? { ...baselineRaw, rows: normalizeLapDayRows(baselineRaw.rows) }
-    : baselineRaw;
-  const tuned = tunedRaw.ok
-    ? { ...tunedRaw, rows: normalizeLapDayRows(tunedRaw.rows) }
-    : tunedRaw;
-
-  const comparison =
-    baseline.ok && tuned.ok
-      ? {
-          ...computeSpeedStats(baseline.elapsedMs, tuned.elapsedMs),
-          ...compareLapDayParity(baseline.rows, tuned.rows),
-        }
-      : null;
-
-  res.json({
-    ok: true,
-    maCN,
-    ngay: ngayStr,
-    baseline,
-    tuned,
-    comparison,
-  });
 });
 
 // GET /api/reporting/doanh-thu?mode=&maCN=&tuNgay=&denNgay=&cheDo=SUMMARY|SOURCE (KB6)
 router.get('/doanh-thu', async (req, res) => {
-  const mode = parseMode(req.query.mode);
-  const maCN = cleanStr(req.query.maCN) || null;
-  const cheDo = cleanStr(req.query.cheDo || 'SUMMARY').toUpperCase();
+  try {
+    const mode = parseMode(req.query.mode);
+    const maCN = cleanStr(req.query.maCN) || null;
+    const cheDo = cleanStr(req.query.cheDo || 'SUMMARY').toUpperCase();
 
-  const parsedTu = parseDateOnly(req.query.tuNgay);
-  const parsedDen = parseDateOnly(req.query.denNgay);
-  if (!parsedTu.valid || !parsedDen.valid) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Khoảng ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+    const parsedTu = parseDateOnly(req.query.tuNgay);
+    const parsedDen = parseDateOnly(req.query.denNgay);
+    if (!parsedTu.valid || !parsedDen.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Khoảng ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+      });
+    }
+
+    const result = await execProc(mode, 'dbo.usp_BaoCao_DoanhThuNgay', [
+      { name: 'MaCN', type: sql.Char(4), value: maCN },
+      { name: 'TuNgay', type: sql.Date, value: parsedTu.value },
+      { name: 'DenNgay', type: sql.Date, value: parsedDen.value },
+      { name: 'CheDoNguon', type: sql.VarChar(10), value: cheDo },
+    ]);
+
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+
+    const isSingleBranch = Boolean(maCN);
+    const rows = normalizeRevenueRows(result.rows, isSingleBranch);
+    res.json({
+      ...result,
+      cheDo,
+      scope: isSingleBranch ? 'branch' : 'all',
+      rows,
+      totals: summarizeRevenueRows(rows, isSingleBranch),
     });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
   }
-
-  const result = await execProc(mode, 'dbo.usp_BaoCao_DoanhThuNgay', [
-    { name: 'MaCN', type: sql.Char(4), value: maCN },
-    { name: 'TuNgay', type: sql.Date, value: parsedTu.value },
-    { name: 'DenNgay', type: sql.Date, value: parsedDen.value },
-    { name: 'CheDoNguon', type: sql.VarChar(10), value: cheDo },
-  ]);
-
-  if (!result.ok) {
-    return res.status(400).json(result);
-  }
-
-  const isSingleBranch = Boolean(maCN);
-  const rows = normalizeRevenueRows(result.rows, isSingleBranch);
-  res.json({
-    ...result,
-    cheDo,
-    scope: isSingleBranch ? 'branch' : 'all',
-    rows,
-    totals: summarizeRevenueRows(rows, isSingleBranch),
-  });
 });
 
 // POST /api/reporting/compare-kb6 — sequential SUMMARY vs SOURCE comparison on selected mode
 router.post('/compare-kb6', async (req, res) => {
-  const mode = parseMode(req.body?.mode);
-  const maCN = cleanStr(req.body?.maCN) || null;
-  const tuNgayStr = cleanStr(req.body?.tuNgay || '2025-12-12');
-  const denNgayStr = cleanStr(req.body?.denNgay || '2026-12-11');
+  try {
+    const mode = parseMode(req.body?.mode);
+    const maCN = cleanStr(req.body?.maCN) || null;
+    const tuNgayStr = cleanStr(req.body?.tuNgay || '2025-12-12');
+    const denNgayStr = cleanStr(req.body?.denNgay || '2026-12-11');
 
-  const parsedTu = parseDateOnly(tuNgayStr);
-  const parsedDen = parseDateOnly(denNgayStr);
-  if (!parsedTu.valid || !parsedDen.valid || !parsedTu.value || !parsedDen.value) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Khoảng ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+    const parsedTu = parseDateOnly(tuNgayStr);
+    const parsedDen = parseDateOnly(denNgayStr);
+    if (!parsedTu.valid || !parsedDen.valid || !parsedTu.value || !parsedDen.value) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Khoảng ngày báo cáo không đúng định dạng YYYY-MM-DD.' },
+      });
+    }
+
+    const isSingleBranch = Boolean(maCN);
+    const baseInputs = [
+      { name: 'MaCN', type: sql.Char(4), value: maCN },
+      { name: 'TuNgay', type: sql.Date, value: parsedTu.value },
+      { name: 'DenNgay', type: sql.Date, value: parsedDen.value },
+    ];
+
+    async function runMode(cheDo) {
+      try {
+        const raw = await execProc(mode, 'dbo.usp_BaoCao_DoanhThuNgay', [
+          ...baseInputs,
+          { name: 'CheDoNguon', type: sql.VarChar(10), value: cheDo },
+        ]);
+        if (!raw.ok) return raw;
+        const rows = normalizeRevenueRows(raw.rows, isSingleBranch);
+        return { ...raw, rows, totals: summarizeRevenueRows(rows, isSingleBranch) };
+      } catch (err) {
+        return { ok: false, mode, error: { message: err.message } };
+      }
+    }
+
+    // Run sequentially for clean elapsed comparison
+    const summary = await runMode('SUMMARY');
+    const source = await runMode('SOURCE');
+
+    const comparison =
+      summary.ok && source.ok
+        ? {
+            ...computeSpeedStats(source.elapsedMs, summary.elapsedMs),
+            ...compareRevenueParity(summary.rows, source.rows, isSingleBranch),
+          }
+        : null;
+
+    res.json({
+      ok: true,
+      mode,
+      maCN,
+      tuNgay: tuNgayStr,
+      denNgay: denNgayStr,
+      scope: isSingleBranch ? 'branch' : 'all',
+      summary,
+      source,
+      comparison,
     });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
   }
-
-  const isSingleBranch = Boolean(maCN);
-  const baseInputs = [
-    { name: 'MaCN', type: sql.Char(4), value: maCN },
-    { name: 'TuNgay', type: sql.Date, value: parsedTu.value },
-    { name: 'DenNgay', type: sql.Date, value: parsedDen.value },
-  ];
-
-  // Run sequentially for clean elapsed comparison
-  const summaryRaw = await execProc(mode, 'dbo.usp_BaoCao_DoanhThuNgay', [
-    ...baseInputs,
-    { name: 'CheDoNguon', type: sql.VarChar(10), value: 'SUMMARY' },
-  ]);
-  const sourceRaw = await execProc(mode, 'dbo.usp_BaoCao_DoanhThuNgay', [
-    ...baseInputs,
-    { name: 'CheDoNguon', type: sql.VarChar(10), value: 'SOURCE' },
-  ]);
-
-  const summary = summaryRaw.ok
-    ? {
-        ...summaryRaw,
-        rows: normalizeRevenueRows(summaryRaw.rows, isSingleBranch),
-        totals: summarizeRevenueRows(normalizeRevenueRows(summaryRaw.rows, isSingleBranch), isSingleBranch),
-      }
-    : summaryRaw;
-
-  const source = sourceRaw.ok
-    ? {
-        ...sourceRaw,
-        rows: normalizeRevenueRows(sourceRaw.rows, isSingleBranch),
-        totals: summarizeRevenueRows(normalizeRevenueRows(sourceRaw.rows, isSingleBranch), isSingleBranch),
-      }
-    : sourceRaw;
-
-  const comparison =
-    summary.ok && source.ok
-      ? {
-          ...computeSpeedStats(source.elapsedMs, summary.elapsedMs),
-          ...compareRevenueParity(summary.rows, source.rows, isSingleBranch),
-        }
-      : null;
-
-  res.json({
-    ok: true,
-    mode,
-    maCN,
-    tuNgay: tuNgayStr,
-    denNgay: denNgayStr,
-    scope: isSingleBranch ? 'branch' : 'all',
-    summary,
-    source,
-    comparison,
-  });
 });
 
 // POST /api/reporting/doi-soat — protected repair (usp_DoiSoat_DoanhThuNgay)
 router.post('/doi-soat', async (req, res) => {
-  const mode = parseMode(req.body?.mode);
-  const maCN = cleanStr(req.body?.maCN) || null;
-  const parsedDate = parseDateOnly(req.body?.ngayDoiSoat);
-  const maNVThucHien = cleanStr(req.body?.maNVThucHien) || null;
+  try {
+    const mode = parseMode(req.body?.mode);
+    const maCN = cleanStr(req.body?.maCN) || null;
+    const parsedDate = parseDateOnly(req.body?.ngayDoiSoat);
+    const maNVThucHien = cleanStr(req.body?.maNVThucHien) || null;
 
-  if (!parsedDate.valid) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Ngày đối soát không đúng định dạng YYYY-MM-DD.' },
+    if (!parsedDate.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Ngày đối soát không đúng định dạng YYYY-MM-DD.' },
+      });
+    }
+
+    const result = await execProc(mode, 'dbo.usp_DoiSoat_DoanhThuNgay', [
+      { name: 'MaCN', type: sql.Char(4), value: maCN },
+      { name: 'NgayDoiSoat', type: sql.Date, value: parsedDate.value },
+      { name: 'MaNVThucHien', type: sql.Char(7), value: maNVThucHien },
+    ]);
+
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+
+    const rows = (result.rows || []).map((r) => ({
+      MaCN: cleanStr(r.MaCN),
+      NgayDoiSoat: formatDateValue(r.NgayDoiSoat),
+      TrangThaiXuLy: cleanStr(r.TrangThaiXuLy),
+      SoHoaDonCu: Number(r.SoHoaDonCu || 0),
+      SoHoaDonMoi: Number(r.SoHoaDonMoi || 0),
+      DoanhThuSPCu: Number(r.DoanhThuSPCu || 0),
+      DoanhThuSPMoi: Number(r.DoanhThuSPMoi || 0),
+      DoanhThuGoiCu: Number(r.DoanhThuGoiCu || 0),
+      DoanhThuGoiMoi: Number(r.DoanhThuGoiMoi || 0),
+    }));
+
+    res.json({
+      ...result,
+      rows,
+      detail: rows[0] || null,
     });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
   }
-
-  const result = await execProc(mode, 'dbo.usp_DoiSoat_DoanhThuNgay', [
-    { name: 'MaCN', type: sql.Char(4), value: maCN },
-    { name: 'NgayDoiSoat', type: sql.Date, value: parsedDate.value },
-    { name: 'MaNVThucHien', type: sql.Char(7), value: maNVThucHien },
-  ]);
-
-  if (!result.ok) {
-    return res.status(400).json(result);
-  }
-
-  const rows = (result.rows || []).map((r) => ({
-    MaCN: cleanStr(r.MaCN),
-    NgayDoiSoat: formatDateValue(r.NgayDoiSoat),
-    TrangThaiXuLy: cleanStr(r.TrangThaiXuLy),
-    SoHoaDonCu: Number(r.SoHoaDonCu || 0),
-    SoHoaDonMoi: Number(r.SoHoaDonMoi || 0),
-    DoanhThuSPCu: Number(r.DoanhThuSPCu || 0),
-    DoanhThuSPMoi: Number(r.DoanhThuSPMoi || 0),
-    DoanhThuGoiCu: Number(r.DoanhThuGoiCu || 0),
-    DoanhThuGoiMoi: Number(r.DoanhThuGoiMoi || 0),
-  }));
-
-  res.json({
-    ...result,
-    rows,
-    detail: rows[0] || null,
-  });
 });
 
 // POST /api/reporting/chi-nhanh — FL-07 create branch + initial services + TON_KHO=0
 router.post('/chi-nhanh', async (req, res) => {
-  const mode = parseMode(req.body?.mode);
-  const maCN = cleanStr(req.body?.maCN).toUpperCase();
-  const tenCN = cleanStr(req.body?.tenCN);
-  const diaChi = cleanStr(req.body?.diaChi);
-  const sdt = cleanStr(req.body?.sdt);
-
-  const openTime = parseTimeOnly(req.body?.gioMoCua);
-  const closeTime = parseTimeOnly(req.body?.gioDongCua);
-  if (!openTime.valid || !closeTime.valid) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Giờ mở/đóng cửa không đúng định dạng HH:mm.' },
-    });
-  }
-
-  const sucChuaRaw = req.body?.sucChua;
-  const sucChua = sucChuaRaw === '' || sucChuaRaw === null || sucChuaRaw === undefined ? null : Number(sucChuaRaw);
-  if (sucChua !== null && !Number.isFinite(sucChua)) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Sức chứa phải là số nguyên hợp lệ.' },
-    });
-  }
-
-  let danhSachMaDV = null;
-  if (Array.isArray(req.body?.danhSachMaDV)) {
-    const joined = req.body.danhSachMaDV.map((s) => cleanStr(s).toUpperCase()).filter(Boolean).join(',');
-    danhSachMaDV = joined || null;
-  } else if (cleanStr(req.body?.danhSachMaDV)) {
-    danhSachMaDV = cleanStr(req.body.danhSachMaDV).toUpperCase();
-  }
-
-  const result = await execProc(mode, 'dbo.usp_ChiNhanh_TaoMoi', [
-    { name: 'MaCN', type: sql.Char(4), value: maCN || null },
-    { name: 'TenCN', type: sql.NVarChar(100), value: tenCN || null },
-    { name: 'DiaChi', type: sql.NVarChar(200), value: diaChi || null },
-    { name: 'SDT', type: sql.VarChar(15), value: sdt || null },
-    { name: 'GioMoCua', type: sql.Time(0), value: openTime.value },
-    { name: 'GioDongCua', type: sql.Time(0), value: closeTime.value },
-    { name: 'SucChua', type: sql.SmallInt, value: sucChua },
-    { name: 'DanhSachMaDV', type: sql.VarChar(200), value: danhSachMaDV },
-  ]);
-
-  if (!result.ok) {
-    return res.status(400).json(result);
-  }
-
-  let initializedStockCount = null;
   try {
-    const tk = await execQuery(
-      mode,
-      `SELECT COUNT(*) AS StockRows FROM dbo.TON_KHO WHERE MaCN = @MaCN AND SoLuongTon = 0;`,
-      [{ name: 'MaCN', type: sql.Char(4), value: maCN }]
-    );
-    initializedStockCount = Number(tk.rows?.[0]?.StockRows ?? 0);
-  } catch {
-    initializedStockCount = null;
-  }
+    const mode = parseMode(req.body?.mode);
+    const maCN = cleanStr(req.body?.maCN).toUpperCase();
+    const tenCN = cleanStr(req.body?.tenCN);
+    const diaChi = cleanStr(req.body?.diaChi);
+    const sdt = cleanStr(req.body?.sdt);
 
-  res.status(201).json({
-    ...result,
-    maCN,
-    initializedStockCount,
-  });
+    const openTime = parseTimeOnly(req.body?.gioMoCua);
+    const closeTime = parseTimeOnly(req.body?.gioDongCua);
+    if (!openTime.valid || !closeTime.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Giờ mở/đóng cửa không đúng định dạng HH:mm.' },
+      });
+    }
+
+    const sucChuaRaw = req.body?.sucChua;
+    const sucChua = sucChuaRaw === '' || sucChuaRaw === null || sucChuaRaw === undefined ? null : Number(sucChuaRaw);
+    if (sucChua !== null && !Number.isFinite(sucChua)) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Sức chứa phải là số nguyên hợp lệ.' },
+      });
+    }
+
+    let danhSachMaDV = null;
+    if (Array.isArray(req.body?.danhSachMaDV)) {
+      const joined = req.body.danhSachMaDV.map((s) => cleanStr(s).toUpperCase()).filter(Boolean).join(',');
+      danhSachMaDV = joined || null;
+    } else if (cleanStr(req.body?.danhSachMaDV)) {
+      danhSachMaDV = cleanStr(req.body.danhSachMaDV).toUpperCase();
+    }
+
+    const result = await execProc(mode, 'dbo.usp_ChiNhanh_TaoMoi', [
+      { name: 'MaCN', type: sql.Char(4), value: maCN || null },
+      { name: 'TenCN', type: sql.NVarChar(100), value: tenCN || null },
+      { name: 'DiaChi', type: sql.NVarChar(200), value: diaChi || null },
+      { name: 'SDT', type: sql.VarChar(15), value: sdt || null },
+      { name: 'GioMoCua', type: sql.Time(0), value: openTime.value },
+      { name: 'GioDongCua', type: sql.Time(0), value: closeTime.value },
+      { name: 'SucChua', type: sql.SmallInt, value: sucChua },
+      { name: 'DanhSachMaDV', type: sql.VarChar(200), value: danhSachMaDV },
+    ]);
+
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+
+    let initializedStockCount = null;
+    try {
+      const tk = await execQuery(
+        mode,
+        `SELECT COUNT(*) AS StockRows FROM dbo.TON_KHO WHERE MaCN = @MaCN AND SoLuongTon = 0;`,
+        [{ name: 'MaCN', type: sql.Char(4), value: maCN }]
+      );
+      initializedStockCount = Number(tk.rows?.[0]?.StockRows ?? 0);
+    } catch {
+      initializedStockCount = null;
+    }
+
+    res.status(201).json({
+      ...result,
+      maCN,
+      initializedStockCount,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
+  }
 });
 
 // PATCH /api/reporting/chi-nhanh/:maCN — FL-07 update branch info and/or ADD/REMOVE service
 router.patch('/chi-nhanh/:maCN', async (req, res) => {
-  const mode = parseMode(req.body?.mode || req.query.mode);
-  const maCN = cleanStr(req.params.maCN).toUpperCase();
+  try {
+    const mode = parseMode(req.body?.mode || req.query.mode);
+    const maCN = cleanStr(req.params.maCN).toUpperCase();
 
-  const hasDiaChi = req.body?.diaChi !== undefined && req.body?.diaChi !== null;
-  const hasSdt = req.body?.sdt !== undefined && req.body?.sdt !== null;
-  const openTime = req.body?.gioMoCua ? parseTimeOnly(req.body.gioMoCua) : { valid: true, value: null };
-  const closeTime = req.body?.gioDongCua ? parseTimeOnly(req.body.gioDongCua) : { valid: true, value: null };
+    const hasDiaChi = req.body?.diaChi !== undefined && req.body?.diaChi !== null;
+    const hasSdt = req.body?.sdt !== undefined && req.body?.sdt !== null;
+    const openTime = req.body?.gioMoCua ? parseTimeOnly(req.body.gioMoCua) : { valid: true, value: null };
+    const closeTime = req.body?.gioDongCua ? parseTimeOnly(req.body.gioDongCua) : { valid: true, value: null };
 
-  if (!openTime.valid || !closeTime.valid) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Giờ mở/đóng cửa không đúng định dạng HH:mm.' },
+    if (!openTime.valid || !closeTime.valid) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Giờ mở/đóng cửa không đúng định dạng HH:mm.' },
+      });
+    }
+
+    const sucChuaRaw = req.body?.sucChua;
+    const sucChua = sucChuaRaw === '' || sucChuaRaw === null || sucChuaRaw === undefined ? null : Number(sucChuaRaw);
+    if (sucChua !== null && !Number.isFinite(sucChua)) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Sức chứa phải là số nguyên hợp lệ.' },
+      });
+    }
+
+    const hanhDongDV = cleanStr(req.body?.hanhDongDV).toUpperCase() || null;
+    const maDV = cleanStr(req.body?.maDV).toUpperCase() || null;
+
+    const result = await execProc(mode, 'dbo.usp_ChiNhanh_CapNhatThongTinVaDichVu', [
+      { name: 'MaCN', type: sql.Char(4), value: maCN || null },
+      { name: 'DiaChi', type: sql.NVarChar(200), value: hasDiaChi ? String(req.body.diaChi) : null },
+      { name: 'SDT', type: sql.VarChar(15), value: hasSdt ? String(req.body.sdt) : null },
+      { name: 'GioMoCua', type: sql.Time(0), value: openTime.value },
+      { name: 'GioDongCua', type: sql.Time(0), value: closeTime.value },
+      { name: 'SucChua', type: sql.SmallInt, value: sucChua },
+      { name: 'HanhDongDV', type: sql.VarChar(10), value: hanhDongDV },
+      { name: 'MaDV', type: sql.VarChar(10), value: maDV },
+    ]);
+
+    res.status(result.ok ? 200 : 400).json({
+      ...result,
+      maCN,
+      hanhDongDV,
+      maDV,
     });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: { message: err.message } });
   }
-
-  const sucChuaRaw = req.body?.sucChua;
-  const sucChua = sucChuaRaw === '' || sucChuaRaw === null || sucChuaRaw === undefined ? null : Number(sucChuaRaw);
-  if (sucChua !== null && !Number.isFinite(sucChua)) {
-    return res.status(400).json({
-      ok: false,
-      error: { message: 'Sức chứa phải là số nguyên hợp lệ.' },
-    });
-  }
-
-  const hanhDongDV = cleanStr(req.body?.hanhDongDV).toUpperCase() || null;
-  const maDV = cleanStr(req.body?.maDV).toUpperCase() || null;
-
-  const result = await execProc(mode, 'dbo.usp_ChiNhanh_CapNhatThongTinVaDichVu', [
-    { name: 'MaCN', type: sql.Char(4), value: maCN || null },
-    { name: 'DiaChi', type: sql.NVarChar(200), value: hasDiaChi ? String(req.body.diaChi) : null },
-    { name: 'SDT', type: sql.VarChar(15), value: hasSdt ? String(req.body.sdt) : null },
-    { name: 'GioMoCua', type: sql.Time(0), value: openTime.value },
-    { name: 'GioDongCua', type: sql.Time(0), value: closeTime.value },
-    { name: 'SucChua', type: sql.SmallInt, value: sucChua },
-    { name: 'HanhDongDV', type: sql.VarChar(10), value: hanhDongDV },
-    { name: 'MaDV', type: sql.VarChar(10), value: maDV },
-  ]);
-
-  res.status(result.ok ? 200 : 400).json({
-    ...result,
-    maCN,
-    hanhDongDV,
-    maDV,
-  });
 });
 
 module.exports = router;
