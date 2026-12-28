@@ -78,6 +78,7 @@ export default function PtTab({ mode }) {
   const [overview, setOverview] = useState(null);
   const [packages, setPackages] = useState([]);
   const [fixtureMsg, setFixtureMsg] = useState(null);
+  const [loadError, setLoadError] = useState(null);
 
   // Filters for appointments table
   const [filterBranch, setFilterBranch] = useState('');
@@ -146,13 +147,14 @@ export default function PtTab({ mode }) {
       fixtureOnly: fx ? '1' : '0',
     });
     const r = await apiRequest(`/api/pt/overview?${qs.toString()}`);
-    if (r.ok) setOverview(r);
+    setOverview(r.ok ? r : null);
+    setLoadError(r.ok ? null : r.error?.message || 'Không tải được dữ liệu.');
   }
 
   async function refreshPackages(maCN = '') {
     const qs = new URLSearchParams({ mode, maCN });
     const r = await apiRequest(`/api/pt/packages?${qs.toString()}`);
-    if (r.ok) setPackages(r.rows || []);
+    setPackages(r.ok ? r.rows || [] : []);
   }
 
   async function loadStaffDetail(maNV) {
@@ -162,9 +164,6 @@ export default function PtTab({ mode }) {
     if (r.ok) {
       setStaffDetail(r);
       const curCN = r.employee?.ChiNhanhHienTai?.trim() || '';
-      const altBranch = (overview?.branches || []).find(
-        (b) => b.TrangThai === 'Đang hoạt động' && b.MaCN.trim() !== curCN
-      );
       const sameBranchColleague = (overview?.staff || []).find(
         (s) =>
           s.ChucVu === 'HLV' &&
@@ -175,14 +174,19 @@ export default function PtTab({ mode }) {
       if (sameBranchColleague) {
         setInlineReassignPt(sameBranchColleague.MaNV.trim());
       }
+      const isFx = maNV.trim().toUpperCase().startsWith('NV89');
+      const allowed = (cn) => cn && cn !== curCN && (isFx || !['CN91', 'CN92'].includes(cn));
+      const fallback = (overview?.branches || []).find(
+        (b) => b.TrangThai === 'Đang hoạt động' && allowed(b.MaCN.trim())
+      );
       setTransferForm((prev) => ({
         ...prev,
         maNV,
-        maCNMoi:
-          prev.maCNMoi && prev.maCNMoi !== curCN
-            ? prev.maCNMoi
-            : altBranch?.MaCN.trim() || 'CN92',
+        useCustomTime: isFx,
+        maCNMoi: allowed(prev.maCNMoi) ? prev.maCNMoi : fallback?.MaCN.trim() || '',
       }));
+    } else {
+      setStaffDetail(null);
     }
   }
 
@@ -272,7 +276,7 @@ export default function PtTab({ mode }) {
         setStatusForm((prev) => ({
           ...prev,
           maLichHen: created.MaLichHen.trim(),
-          thoiDiemThucHien: shiftWallTime(created.NgayGioTap, -7200),
+          thoiDiemThucHien: shiftWallTime(created.NgayGioTap, statusAction === 'complete' ? 3600 : -7200),
         }));
       }
       await Promise.all([refreshOverview(filterBranch, filterStatus, fixtureOnly), refreshPackages()]);
@@ -454,13 +458,14 @@ export default function PtTab({ mode }) {
     if (e) e.preventDefault();
     setBusy(true);
     try {
+      const isFixtureEmp = transferForm.maNV.trim().toUpperCase().startsWith('NV89');
       const r = await apiRequest('/api/pt/dieu-chuyen', {
         method: 'POST',
         body: {
           mode,
           maNV: transferForm.maNV,
           maCNMoi: transferForm.maCNMoi,
-          thoiDiemChuyen: transferForm.useCustomTime ? transferForm.thoiDiemChuyen : null,
+          thoiDiemChuyen: isFixtureEmp && transferForm.useCustomTime ? transferForm.thoiDiemChuyen : null,
         },
       });
       setTransferResult(r);
@@ -523,6 +528,15 @@ export default function PtTab({ mode }) {
     if (selectedAppt && selectedAppt.MaLichHen?.trim() === id) return selectedAppt;
     return null;
   }, [appointments, selectedAppt, statusForm.maLichHen]);
+
+  const isFixtureTransferEmp = transferForm.maNV.trim().toUpperCase().startsWith('NV89');
+  const transferTargetBranches = useMemo(
+    () =>
+      activeBranches.filter(
+        (b) => isFixtureTransferEmp || !['CN91', 'CN92'].includes(b.MaCN.trim())
+      ),
+    [activeBranches, isFixtureTransferEmp]
+  );
 
   const commTotals = useMemo(() => {
     const rows = commResult?.monthlySummary || [];
@@ -667,6 +681,12 @@ export default function PtTab({ mode }) {
           }
         >
           {fixtureMsg.text}
+        </div>
+      )}
+
+      {loadError && (
+        <div className="error-banner" style={{ marginBottom: 16 }}>
+          Không tải được dữ liệu ({mode}): {loadError}
         </div>
       )}
 
@@ -1171,8 +1191,8 @@ export default function PtTab({ mode }) {
             <div className="card">
               <h3>1. Race Test chống Double-booking đồng thời (FL-09 / Vấn đề 2)</h3>
               <p className="sub">
-                Bắn 2 request song song (<code>Promise.all</code>) trên DB <strong>{mode}</strong>. Bấm{' '}
-                <em>Reset Fixture FL-14</em> trước khi chạy lại cùng khung giờ.
+                Bắn 2 request song song (<code>Promise.all</code>) trên DB <strong>{mode}</strong>. Mỗi lần chạy tự reset fixture
+                trên DB này (các thao tác demo trước đó trên fixture sẽ mất).
               </p>
 
               <div style={formGridStyle}>
@@ -1198,7 +1218,9 @@ export default function PtTab({ mode }) {
                 </button>
               </div>
 
-              {raceResult && (
+              {raceResult && !raceResult.ok && <ResultPanel result={raceResult} />}
+
+              {raceResult?.ok && (
                 <div className="result-box">
                   <div className="metrics">
                     <span
@@ -1274,7 +1296,9 @@ export default function PtTab({ mode }) {
                 ▶ Chạy chuỗi demo biên hủy 2h00 vs 1h59m59s
               </button>
 
-              {boundaryResult && (
+              {boundaryResult && !boundaryResult.ok && <ResultPanel result={boundaryResult} />}
+
+              {boundaryResult?.ok && (
                 <div className="result-box">
                   <div className="metrics">
                     <span className={`pill ${boundaryResult.allPassed ? 'ok' : 'err'}`}>
@@ -1512,7 +1536,14 @@ export default function PtTab({ mode }) {
           </div>
 
           {/* Side-by-side Baseline vs Tuned (I3) Panel */}
-          {compareI3Result && compareI3Result.ok && (
+          {compareI3Result && !compareI3Result.ok && (
+            <div className="card" style={{ marginBottom: 16 }}>
+              <h3>Lỗi đo so sánh Baseline vs Tuned (I3)</h3>
+              <ResultPanel result={compareI3Result} />
+            </div>
+          )}
+
+          {compareI3Result?.ok && (
             <div className="card" style={{ marginBottom: 16, borderColor: 'var(--jade)' }}>
               <h3>Kết quả đo trực tiếp Baseline vs Tuned — Filtered Covering Index I3</h3>
               <p className="sub">
@@ -1553,7 +1584,12 @@ export default function PtTab({ mode }) {
                       </div>
 
                       {!item?.ok ? (
-                        <div className="error-banner">{item?.error?.message || 'Không kết nối được DB này.'}</div>
+                        <div className="error-banner">
+                          {item?.error?.message ||
+                            item?.kb41?.error?.message ||
+                            item?.kb43?.error?.message ||
+                            'Không đo được trên DB này.'}
+                        </div>
                       ) : (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                           <div style={subCardBoxStyle}>
@@ -1593,7 +1629,9 @@ export default function PtTab({ mode }) {
           {/* KB4.3* Reconciliation Result */}
           {reconResult && (
             <div className="card" style={{ marginBottom: 16 }}>
-              <h3>Kết quả đối soát lịch sử công tác (KB4.3* — Tháng {reconResult.thang}/{reconResult.nam})</h3>
+              <h3>
+                Kết quả đối soát lịch sử công tác (KB4.3* — Tháng {reconResult.thang ?? commFilter.thang}/{reconResult.nam ?? commFilter.nam})
+              </h3>
               <div className="metrics">
                 <span className={`pill ${reconResult.ok && reconResult.mismatchCount === 0 ? 'ok' : 'err'}`}>
                   {reconResult.ok && reconResult.mismatchCount === 0
@@ -1613,7 +1651,9 @@ export default function PtTab({ mode }) {
           {/* KB4.1 Two-Tier Commission Results */}
           {commResult && (
             <div className="card">
-              <h3>Kết quả KB4.1 — Hoa hồng & Thu nhập tháng {commResult.thang}/{commResult.nam}</h3>
+              <h3>
+                Kết quả KB4.1 — Hoa hồng & Thu nhập tháng {commResult.thang ?? commFilter.thang}/{commResult.nam ?? commFilter.nam}
+              </h3>
               <div className="metrics" style={{ marginBottom: 12 }}>
                 <span className={`pill ${commResult.ok ? 'ok' : 'err'}`}>
                   {commResult.ok ? '✓ Thành công' : `✗ Lỗi #${commResult.error?.number}`}
@@ -1732,7 +1772,7 @@ export default function PtTab({ mode }) {
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               <div>
-                <h3>Danh sách nhân sự ({filteredStaff.length})</h3>
+                <h3>Danh sách nhân sự ({Math.min(filteredStaff.length, 50)}/{filteredStaff.length})</h3>
                 <p className="sub" style={{ marginBottom: 0 }}>Bấm vào nhân viên để xem <code>LICH_SU_CONG_TAC</code> và lịch PT tồn đọng</p>
               </div>
               <label className="soft-text" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
@@ -1894,7 +1934,25 @@ export default function PtTab({ mode }) {
                     <input
                       style={inputStyle}
                       value={transferForm.maNV}
-                      onChange={(e) => setTransferForm({ ...transferForm, maNV: e.target.value })}
+                      onChange={(e) => {
+                        const nextMaNV = e.target.value;
+                        const nextIsFx = nextMaNV.trim().toUpperCase().startsWith('NV89');
+                        setTransferForm((prev) => {
+                          let nextCN = prev.maCNMoi;
+                          if (!nextIsFx && ['CN91', 'CN92'].includes(nextCN.trim().toUpperCase())) {
+                            const safeBranch = activeBranches.find(
+                              (b) => !['CN91', 'CN92'].includes(b.MaCN.trim())
+                            );
+                            nextCN = safeBranch?.MaCN.trim() || '';
+                          }
+                          return {
+                            ...prev,
+                            maNV: nextMaNV,
+                            maCNMoi: nextCN,
+                            useCustomTime: nextIsFx ? prev.useCustomTime : false,
+                          };
+                        });
+                      }}
                     />
                   </div>
                   <div style={fieldStyle}>
@@ -1904,10 +1962,13 @@ export default function PtTab({ mode }) {
                       value={transferForm.maCNMoi}
                       onChange={(e) => setTransferForm({ ...transferForm, maCNMoi: e.target.value })}
                     >
-                      {transferForm.maCNMoi && !activeBranches.some((b) => b.MaCN.trim() === transferForm.maCNMoi) && (
-                        <option value={transferForm.maCNMoi}>{transferForm.maCNMoi} (chưa có — cần Reset Fixture)</option>
-                      )}
-                      {activeBranches.map((b) => (
+                      {transferForm.maCNMoi &&
+                        !transferTargetBranches.some((b) => b.MaCN.trim() === transferForm.maCNMoi) && (
+                          <option value={transferForm.maCNMoi}>
+                            {transferForm.maCNMoi} (chưa có — cần Reset Fixture)
+                          </option>
+                        )}
+                      {transferTargetBranches.map((b) => (
                         <option key={b.MaCN} value={b.MaCN.trim()}>
                           {b.MaCN.trim()} — {b.TenCN}
                         </option>
@@ -1917,15 +1978,34 @@ export default function PtTab({ mode }) {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <label className="soft-text" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
+                  <label
+                    className="soft-text"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12.5,
+                      cursor: isFixtureTransferEmp ? 'pointer' : 'not-allowed',
+                      opacity: isFixtureTransferEmp ? 1 : 0.75,
+                    }}
+                  >
                     <input
                       type="checkbox"
-                      checked={transferForm.useCustomTime}
+                      disabled={!isFixtureTransferEmp}
+                      checked={isFixtureTransferEmp && transferForm.useCustomTime}
                       onChange={(e) => setTransferForm({ ...transferForm, useCustomTime: e.target.checked })}
                     />
-                    Chỉ định mốc snapshot (@ThoiDiemChuyen; bỏ chọn = <code>SYSDATETIME()</code>)
+                    {isFixtureTransferEmp ? (
+                      <>
+                        Chỉ định mốc snapshot (@ThoiDiemChuyen; bỏ chọn = <code>SYSDATETIME()</code>)
+                      </>
+                    ) : (
+                      <>
+                        Nhân viên vận hành luôn dùng <code>SYSDATETIME()</code> (mốc snapshot chỉ bật cho <code>NV89*</code>)
+                      </>
+                    )}
                   </label>
-                  {transferForm.useCustomTime && (
+                  {isFixtureTransferEmp && transferForm.useCustomTime && (
                     <input
                       style={{ ...inputStyle, width: 205 }}
                       value={transferForm.thoiDiemChuyen}

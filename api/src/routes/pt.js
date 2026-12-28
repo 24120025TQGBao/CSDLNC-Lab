@@ -12,13 +12,15 @@ function parseSqlDateTime(val) {
   if (val === null || val === undefined) return null;
   const s = String(val).trim();
   if (!s) return null;
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?Z?$/);
   if (m) {
     const [, y, mo, d, h, mi, sec = '00'] = m;
-    return new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec)));
+    const dt = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec));
+    if (dt.toISOString().slice(0, 19) === `${y}-${mo}-${d}T${h}:${mi}:${sec}`) return dt;
   }
-  const dt = new Date(s);
-  return Number.isNaN(dt.getTime()) ? null : dt;
+  const err = new Error(`Ngày giờ không hợp lệ: "${s}" (định dạng YYYY-MM-DDTHH:mm:ss).`);
+  err.status = 400;
+  throw err;
 }
 
 function cleanStr(val) {
@@ -404,7 +406,7 @@ router.get('/overview', async (req, res) => {
       appointments: appointmentsRes.rows,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -453,7 +455,7 @@ router.get('/packages', async (req, res) => {
     );
     res.json({ ok: true, mode, database: r.database, elapsedMs: r.elapsedMs, rows: r.rows });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -512,7 +514,7 @@ router.get('/staff/:maNV/history', async (req, res) => {
       managedBranches: mgrRes.rows,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -585,7 +587,7 @@ router.post('/dat-lich', async (req, res) => {
 
     res.status(result.ok ? 200 : 400).json(result);
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -605,9 +607,16 @@ router.post('/race-overbook', async (req, res) => {
   const type = String(caseType).toUpperCase();
 
   try {
+    // Validate datetime inputs BEFORE running fixture reset so invalid inputs return 400 immediately
+    const slotStr =
+      ngayGioTap || (type === 'C' ? '2026-12-19T18:00:00' : type === 'B' ? '2026-12-18T19:00:00' : '2026-12-18T18:00:00');
+    const slotDt = parseSqlDateTime(slotStr);
+    const nowDt = type === 'C' ? null : parseSqlDateTime(thoiDiemDat);
+
+    // Mỗi lần race bắt đầu từ fixture sạch để mã lỗi không phụ thuộc thao tác trước đó
+    await execQuery(mode, buildPtFixtureSql('RESET'));
+
     if (type === 'C') {
-      const slotStr = ngayGioTap || '2026-12-19T18:00:00';
-      const slotDt = parseSqlDateTime(slotStr);
       const id1 = 'LH89990001';
       const id2 = 'LH89990002';
 
@@ -686,10 +695,6 @@ router.post('/race-overbook', async (req, res) => {
     }
 
     // Case A or Case B — call dbo.usp_LichHenPT_DatLich concurrently via Promise.all
-    const slotStr = ngayGioTap || (type === 'B' ? '2026-12-18T19:00:00' : '2026-12-18T18:00:00');
-    const slotDt = parseSqlDateTime(slotStr);
-    const nowDt = parseSqlDateTime(thoiDiemDat);
-
     const reqA =
       type === 'B'
         ? { maHV: 'HV89000001', maPT: 'NV89001', maCN: 'CN91', maGoiDaMua: 'GM89000001' }
@@ -776,7 +781,7 @@ router.post('/race-overbook', async (req, res) => {
       sessionB,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -804,7 +809,7 @@ router.post('/chuyen-tt', async (req, res) => {
 
     res.status(result.ok ? 200 : 400).json(result);
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -935,7 +940,7 @@ router.post('/demo-cancel-boundary', async (req, res) => {
       steps,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -955,7 +960,7 @@ router.post('/chuyen-giao', async (req, res) => {
 
     res.status(result.ok ? 200 : 400).json(result);
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -981,7 +986,12 @@ router.get('/hoa-hong', async (req, res) => {
     const mode = req.query.mode || 'tuned';
     const parsed = parsePeriod(req.query.nam, req.query.thang);
     if (parsed.error) {
-      return res.status(400).json({ ok: false, error: { number: 52070, message: parsed.error } });
+      return res.status(400).json({
+        ok: false,
+        nam: req.query.nam,
+        thang: req.query.thang,
+        error: { number: 52070, message: parsed.error },
+      });
     }
     const { nam, thang } = parsed;
     const maPT = cleanStr(req.query.maPT);
@@ -993,7 +1003,7 @@ router.get('/hoa-hong', async (req, res) => {
     ]);
 
     if (!result.ok) {
-      return res.status(400).json(result);
+      return res.status(400).json({ ...result, nam, thang });
     }
 
     const branchBreakdown = result.recordsets?.[0] || [];
@@ -1008,7 +1018,7 @@ router.get('/hoa-hong', async (req, res) => {
       monthlySummary,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -1018,7 +1028,12 @@ router.get('/doi-soat', async (req, res) => {
     const mode = req.query.mode || 'tuned';
     const parsed = parsePeriod(req.query.nam, req.query.thang);
     if (parsed.error) {
-      return res.status(400).json({ ok: false, error: { number: 52075, message: parsed.error } });
+      return res.status(400).json({
+        ok: false,
+        nam: req.query.nam,
+        thang: req.query.thang,
+        error: { number: 52075, message: parsed.error },
+      });
     }
     const { nam, thang } = parsed;
     const maPT = cleanStr(req.query.maPT);
@@ -1037,7 +1052,7 @@ router.get('/doi-soat', async (req, res) => {
       mismatchCount: result.rows?.length || 0,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -1142,7 +1157,7 @@ router.post('/compare-i3', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
@@ -1161,20 +1176,28 @@ router.post('/dieu-chuyen', async (req, res) => {
       maDotMoi = null,
     } = req.body || {};
 
+    const isFixtureStaff = String(maNV || '').trim().toUpperCase().startsWith('NV89');
+    if (!isFixtureStaff && ['CN91', 'CN92'].includes(String(maCNMoi || '').trim().toUpperCase())) {
+      return res.status(400).json({
+        ok: false,
+        error: { message: 'Không điều chuyển nhân viên ngoài fixture vào chi nhánh fixture CN91/CN92.' },
+      });
+    }
+
     const result = await execProc(
       mode,
       'dbo.usp_NhanVien_DieuChuyenChiNhanh',
       [
         { name: 'MaNV', type: sql.Char(7), value: cleanStr(maNV) },
         { name: 'MaCNMoi', type: sql.Char(4), value: cleanStr(maCNMoi) },
-        { name: 'ThoiDiemChuyen', type: sql.DateTime2(0), value: parseSqlDateTime(thoiDiemChuyen) },
+        { name: 'ThoiDiemChuyen', type: sql.DateTime2(0), value: isFixtureStaff ? parseSqlDateTime(thoiDiemChuyen) : null },
       ],
       [{ name: 'MaDotMoi', type: sql.Char(8), value: cleanStr(maDotMoi) }]
     );
 
     res.status(result.ok ? 200 : 400).json(result);
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
