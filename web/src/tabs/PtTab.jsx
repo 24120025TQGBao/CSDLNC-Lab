@@ -179,12 +179,17 @@ export default function PtTab({ mode }) {
       const fallback = (overview?.branches || []).find(
         (b) => b.TrangThai === 'Đang hoạt động' && allowed(b.MaCN.trim())
       );
-      setTransferForm((prev) => ({
-        ...prev,
-        maNV,
-        useCustomTime: isFx,
-        maCNMoi: allowed(prev.maCNMoi) ? prev.maCNMoi : fallback?.MaCN.trim() || '',
-      }));
+      setTransferForm((prev) => {
+        // Quay lại nhân viên fixture thì khôi phục mặc định demo (CN92 + mốc snapshot)
+        const backToFx = isFx && !prev.maNV.trim().toUpperCase().startsWith('NV89');
+        const want = backToFx ? 'CN92' : prev.maCNMoi;
+        return {
+          ...prev,
+          maNV,
+          useCustomTime: isFx && (backToFx || prev.useCustomTime),
+          maCNMoi: allowed(want) ? want : fallback?.MaCN.trim() || '',
+        };
+      });
     } else {
       setStaffDetail(null);
     }
@@ -1938,7 +1943,8 @@ export default function PtTab({ mode }) {
                         const nextMaNV = e.target.value;
                         const nextIsFx = nextMaNV.trim().toUpperCase().startsWith('NV89');
                         setTransferForm((prev) => {
-                          let nextCN = prev.maCNMoi;
+                          const backToFx = nextIsFx && !prev.maNV.trim().toUpperCase().startsWith('NV89');
+                          let nextCN = backToFx ? 'CN92' : prev.maCNMoi;
                           if (!nextIsFx && ['CN91', 'CN92'].includes(nextCN.trim().toUpperCase())) {
                             const safeBranch = activeBranches.find(
                               (b) => !['CN91', 'CN92'].includes(b.MaCN.trim())
@@ -1949,7 +1955,7 @@ export default function PtTab({ mode }) {
                             ...prev,
                             maNV: nextMaNV,
                             maCNMoi: nextCN,
-                            useCustomTime: nextIsFx ? prev.useCustomTime : false,
+                            useCustomTime: nextIsFx && (backToFx || prev.useCustomTime),
                           };
                         });
                       }}
