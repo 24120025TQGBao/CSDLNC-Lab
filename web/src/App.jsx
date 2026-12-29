@@ -7,10 +7,10 @@ import ReportingTab from './tabs/ReportingTab';
 import BenchmarkLabTab from './tabs/BenchmarkLabTab';
 
 const OPS_NAV = [
-  { id: 'checkin', title: 'Quầy Check-in / Ra vào', sub: 'KB1 · KB2 (Bảo)' },
-  { id: 'pt', title: 'Lịch hẹn PT & Nhân sự', sub: 'KB3 · KB4 (Thư)' },
-  { id: 'billing', title: 'Bán lẻ, Hóa đơn & Hạng', sub: 'KB7 · KB8 · KB9 (Dung)' },
-  { id: 'reporting', title: 'Chi nhánh & Báo cáo', sub: 'KB5 · KB6 · FL-07 (Đăng)' },
+  { id: 'checkin', title: 'Quầy Check-in / Ra vào', sub: 'KB1 · KB2' },
+  { id: 'pt', title: 'Lịch hẹn PT & Nhân sự', sub: 'KB3 · KB4' },
+  { id: 'billing', title: 'Bán lẻ, Hóa đơn & Hạng', sub: 'KB7 · KB8 · KB9' },
+  { id: 'reporting', title: 'Chi nhánh & Báo cáo', sub: 'KB5 · KB6 · FL-07' },
 ];
 
 export default function App() {
