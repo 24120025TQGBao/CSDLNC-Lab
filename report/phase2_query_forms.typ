@@ -659,10 +659,13 @@ SELECT DiemHienCo, HangHoiVien, ChiTieu12Thang
 FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaHV = @MaHV;
 SELECT MaDong, LoaiDong, MaSP, MaGoi, SoLuong, DonGiaChot, GiamGiaDong
 FROM CHI_TIET_HOA_DON WHERE MaHD = @MaHD;
+UPDATE CHI_TIET_HOA_DON SET GiamGiaDong = @GiamHang + @GiamDiem
+WHERE MaHD = @MaHD AND MaDong = @MaDong;
 UPDATE TON_KHO SET SoLuongTon = SoLuongTon - @SL
 WHERE MaCN = @MaCN AND MaSP = @MaSP AND SoLuongTon >= @SL;
+-- Gói PT/Spa: kiểm CHI_NHANH_DICH_VU(MaCN, MaDV), không có thì lỗi 51009
 INSERT GOI_DA_MUA(...) SELECT ... FROM GOI_DICH_VU WHERE MaGoi = @MaGoi;
-INSERT LICH_SU_DIEM(...) VALUES (...); -- bảo vệ chống lặp bằng UQ(MaYeuCau)
+INSERT LICH_SU_DIEM(...) VALUES (...); -- MaYeuCau = 'TT-' + MaHD + '-DUNG'/'-TICH', UNIQUE
 UPDATE HOI_VIEN SET DiemHienCo=..., ChiTieu12Thang+=@CT, HangHoiVien=... WHERE MaHV=@MaHV;
 -- Upsert TH_CHI_TIEU_NGAY(MaHV, Ngay) & TH_DOANH_THU_NGAY(Ngay, MaCN)
 UPDATE HOA_DON SET TrangThai=N'Đã thanh toán', NgayThanhToan=@Now WHERE MaHD=@MaHD;
@@ -675,7 +678,7 @@ LEFT JOIN LICH_SU_DIEM d ON d.MaHD = h.MaHD WHERE h.MaHD = @MaHD;
   sx: [Duyệt `TON_KHO` theo `(MaCN, MaSP)` tăng dần chống deadlock],
   gom-nhom: [Không],
   ham: [`FLOOR()`, `SUM()`, `CASE WHEN`, `DATEADD()`, `@@ROWCOUNT`],
-  cap-nhat: [`TON_KHO`, `GOI_DA_MUA` (I), `LICH_SU_DIEM` (I), `HOI_VIEN`, `TH_CHI_TIEU_NGAY`, `TH_DOANH_THU_NGAY`, `HOA_DON`],
+  cap-nhat: [`CHI_TIET_HOA_DON` (`GiamGiaDong`), `TON_KHO`, `GOI_DA_MUA` (I), `LICH_SU_DIEM` (I), `HOI_VIEN`, `TH_CHI_TIEU_NGAY`, `TH_DOANH_THU_NGAY`, `HOA_DON`],
   graph: "figures/ap_kb7.svg",
   graph-height: 4.0cm,
   compact: true,
@@ -683,20 +686,22 @@ LEFT JOIN LICH_SU_DIEM d ON d.MaHD = h.MaHD WHERE h.MaHD = @MaHD;
     ("1", [`HOA_DON` *(khóa PK `UPDLOCK`, kiểm trạng thái Chờ)*], "R", "1", "94", "200"),
     ("2", [`HOI_VIEN` *(khóa PK, 90% hóa đơn có hội viên)*], "R", "0,9", "84,6", "180"),
     ("3", [`CHI_TIET_HOA_DON` *(seek `PK (MaHD, MaDong)`)*], "R", "2", "188", "400"),
-    ("4", [`TON_KHO` *(cập nhật trừ tồn nguyên tử)*], "U", "1,33", "125", "266"),
-    ("5", [`GOI_DICH_VU` *(PK seek thời hạn, số buổi)*], "R", "0,67", "63", "134"),
-    ("6", [`GOI_DA_MUA` *(chèn gói mới chưa kích hoạt)*], "I", "0,67", "63", "134"),
-    ("7", [`LICH_SU_DIEM` *(chèn bút toán dùng/tích điểm)*], "I", "0,97", "91,2", "194"),
-    ("8", [`HOI_VIEN` *(cập nhật điểm, chi tiêu, nâng hạng)*], "U", "0,9", "84,6", "180"),
-    ("9", [`TH_CHI_TIEU_NGAY` *(upsert chi tiêu ngày)*], "I/U", "0,9", "84,6", "180"),
-    ("10", [`TH_DOANH_THU_NGAY` *(upsert doanh thu ngày — hot row)*], "I/U", "1", "94", "200"),
-    ("11", [`HOA_DON` *(chốt trạng thái Đã thanh toán)*], "U", "1", "94", "200"),
-    ("12", [`LICH_SU_DIEM` *(SELECT trả điểm theo `MaHD` — chưa có `I4`)*], "R", "174.086", "16.364.084", "34.817.200"),
+    ("4", [`CHI_TIET_HOA_DON` *(ghi `GiamGiaDong` từng dòng)*], "U", "2", "188", "400"),
+    ("5", [`TON_KHO` *(cập nhật trừ tồn nguyên tử)*], "U", "1,33", "125", "266"),
+    ("6", [`CHI_NHANH_DICH_VU` *(PK seek, kiểm dịch vụ PT/Spa của gói)*], "R", "0,67", "63", "134"),
+    ("7", [`GOI_DICH_VU` *(PK seek thời hạn, số buổi)*], "R", "0,67", "63", "134"),
+    ("8", [`GOI_DA_MUA` *(chèn gói mới chưa kích hoạt)*], "I", "0,67", "63", "134"),
+    ("9", [`LICH_SU_DIEM` *(chèn bút toán dùng/tích điểm)*], "I", "0,97", "91,2", "194"),
+    ("10", [`HOI_VIEN` *(cập nhật điểm, chi tiêu, nâng hạng)*], "U", "0,9", "84,6", "180"),
+    ("11", [`TH_CHI_TIEU_NGAY` *(upsert chi tiêu ngày)*], "I/U", "0,9", "84,6", "180"),
+    ("12", [`TH_DOANH_THU_NGAY` *(upsert doanh thu ngày — hot row)*], "I/U", "1", "94", "200"),
+    ("13", [`HOA_DON` *(chốt trạng thái Đã thanh toán)*], "U", "1", "94", "200"),
+    ("14", [`LICH_SU_DIEM` *(SELECT trả điểm theo `MaHD` — chưa có `I4`)*], "R", "174.086", "16.364.084", "34.817.200"),
   ),
-  tot-q: "174.097,34",
-  tot-avg: "16.365.150",
-  tot-peak: "34.819.468",
-  note: [11/12 bước đã đi qua PK Seek, nhưng bước 12 quét toàn bộ `174.086` dòng `LICH_SU_DIEM` (`2.215` LR, chiếm `92–99%` tổng reads của mỗi lần thanh toán). Chỉ mục lọc `I4: IX_LICH_SU_DIEM_MaHD (MaHD) INCLUDE (Loai, SoDiem) WHERE MaHD IS NOT NULL` rút bước này xuống `3` LR và kéo thời gian thanh toán từ `26,3–28,2 ms` xuống `0,4–5,4 ms`.],
+  tot-q: "174.100,01",
+  tot-avg: "16.365.401",
+  tot-peak: "34.820.002",
+  note: [13/14 bước đã đi qua PK Seek, nhưng bước 14 quét toàn bộ `174.086` dòng `LICH_SU_DIEM` (`2.215` LR, chiếm `92–99%` tổng reads của mỗi lần thanh toán). Chỉ mục lọc `I4: IX_LICH_SU_DIEM_MaHD (MaHD) INCLUDE (Loai, SoDiem) WHERE MaHD IS NOT NULL` rút bước này xuống `3` LR và kéo thời gian thanh toán từ `26,3–28,2 ms` xuống `0,4–5,4 ms`.],
 )
 
 // ============================================================================
@@ -711,13 +716,17 @@ LEFT JOIN LICH_SU_DIEM d ON d.MaHD = h.MaHD WHERE h.MaHD = @MaHD;
 SELECT @MaCN=MaCN, @MaHV=MaHV, @NgayTT=CAST(NgayThanhToan AS date)
 FROM HOA_DON WITH (UPDLOCK, HOLDLOCK)
 WHERE MaHD=@MaHD AND TrangThai=N'Đã thanh toán'
-  AND NgayThanhToan >= DATEADD(day, -7, @Now) AND MaCN = @MaCNQuanLy;
--- Khóa HOI_VIEN, hoàn TON_KHO theo (MaCN, MaSP), khóa toàn bộ GOI_DA_MUA của HĐ
+  AND @Now <= DATEADD(day, 7, NgayThanhToan);
+-- Người hủy phải là quản lý đang làm tại chi nhánh của hóa đơn (lỗi 51023)
+SELECT 1 FROM NHAN_VIEN WHERE MaNV = @MaNVQuanLy AND ChucVu = N'Quản lý chi nhánh'
+  AND TrangThaiLamViec = N'Đang làm' AND ChiNhanhHienTai = @MaCN;
+-- Khóa HOI_VIEN, khóa toàn bộ GOI_DA_MUA của HĐ, kiểm gói chưa dùng
 IF EXISTS (SELECT 1 FROM CHECK_IN c JOIN GOI_DA_MUA g ON c.MaGoiDaMua=g.MaGoiDaMua
            WHERE g.MaHD = @MaHD)
 OR EXISTS (SELECT 1 FROM LICH_HEN_PT l JOIN GOI_DA_MUA g ON l.MaGoiDaMua=g.MaGoiDaMua
            WHERE g.MaHD = @MaHD AND l.TrangThai = N'Đã hoàn thành')
   THROW 51026, N'Gói đã sử dụng, không được hủy', 1;
+UPDATE TON_KHO SET SoLuongTon = SoLuongTon + @SL WHERE MaCN = @MaCN AND MaSP = @MaSP;
 UPDATE GOI_DA_MUA SET TrangThai = N'Đã hủy' WHERE MaHD = @MaHD;
 UPDATE l SET TrangThai = N'Hủy', ThoiDiemHuy = @Now
 FROM LICH_HEN_PT l JOIN GOI_DA_MUA g ON l.MaGoiDaMua = g.MaGoiDaMua
@@ -725,9 +734,9 @@ WHERE g.MaHD = @MaHD AND l.TrangThai = N'Đã đặt';
 -- Đọc LICH_SU_DIEM theo MaHD để hoàn/thu hồi, cập nhật HOI_VIEN,
 -- trừ TH_CHI_TIEU_NGAY ngày gốc, ghi giảm TH_DOANH_THU_NGAY ngày hủy, chốt HOA_DON.
 ```,
-  dieu-kien: [`MaHD`, `TrangThai = N'Đã thanh toán'`, hạn 7 ngày, `MaCN = @MaCNQuanLy`, `g.MaHD = @MaHD`, `l.TrangThai`, `LICH_SU_DIEM.MaHD`],
+  dieu-kien: [`MaHD`, `TrangThai = N'Đã thanh toán'`, hạn 7 ngày, `MaNV`, `ChucVu`, `ChiNhanhHienTai = @MaCN`, `g.MaHD = @MaHD`, `l.TrangThai`, `LICH_SU_DIEM.MaHD`],
   ket: [`CHECK_IN.MaGoiDaMua = GOI_DA_MUA.MaGoiDaMua`; `LICH_HEN_PT.MaGoiDaMua = GOI_DA_MUA.MaGoiDaMua`],
-  sx: [Khóa `TON_KHO` theo `(MaCN, MaSP)` & `GOI_DA_MUA` theo PK tăng dần],
+  sx: [Khóa `GOI_DA_MUA` theo PK, rồi `TON_KHO` theo `(MaCN, MaSP)`, đều tăng dần],
   gom-nhom: [Không],
   ham: [`EXISTS`, `DATEADD()`, `SUM()`, `MIN()` *(điểm thu hồi)*],
   cap-nhat: [`TON_KHO`, `GOI_DA_MUA`, `LICH_HEN_PT`, `LICH_SU_DIEM` (I), `HOI_VIEN`, `TH_CHI_TIEU_NGAY`, `TH_DOANH_THU_NGAY`, `HOA_DON`],
@@ -735,22 +744,23 @@ WHERE g.MaHD = @MaHD AND l.TrangThai = N'Đã đặt';
   graph-height: 4.0cm,
   compact: true,
   rows: (
-    ("1", [`HOA_DON` *(khóa PK, kiểm hạn 7 ngày & chi nhánh)*], "R", "1", "1", "3"),
-    ("2", [`HOI_VIEN` *(khóa PK, đọc điểm hiện có)*], "R", "0,9", "0,9", "2,7"),
-    ("3", [`CHI_TIET_HOA_DON` *(seek theo `MaHD`)*], "R", "2", "2", "6"),
-    ("4", [`TON_KHO` *(hoàn tồn từng sản phẩm)*], "U", "1,33", "1,33", "4"),
+    ("1", [`HOA_DON` *(khóa PK, kiểm trạng thái & hạn 7 ngày)*], "R", "1", "1", "3"),
+    ("2", [`NHAN_VIEN` *(PK seek, kiểm quản lý chi nhánh)*], "R", "1", "1", "3"),
+    ("3", [`HOI_VIEN` *(khóa PK, đọc điểm hiện có)*], "R", "0,9", "0,9", "2,7"),
+    ("4", [`CHI_TIET_HOA_DON` *(seek theo `MaHD`)*], "R", "2", "2", "6"),
     ("5", [`GOI_DA_MUA` *(seek `UQ (MaHD, MaDong)` & khóa)*], "R", "0,67", "0,67", "2"),
     ("6", [`CHECK_IN` *(kiểm `EXISTS` theo `MaGoiDaMua` — Baseline)*], "R", "6.423.103", "6.423.103", "19.269.309"),
     ("7", [`LICH_HEN_PT` *(kiểm `EXISTS` buổi hoàn thành — Baseline)*], "R", "160.061", "160.061", "480.183"),
-    ("8", [`GOI_DA_MUA` *(cập nhật `Đã hủy`)*], "U", "0,67", "0,67", "2"),
-    ("9", [`LICH_HEN_PT` *(hủy các lịch PT `Đã đặt`)*], "U", "0,2", "0,2", "0,6"),
-    ("10", [`LICH_SU_DIEM` *(đọc điểm theo `MaHD` — chưa có `I4`)*], "R", "174.086", "174.086", "522.258"),
-    ("11", [`LICH_SU_DIEM` *(ghi hoàn điểm dùng & thu hồi điểm tích)*], "I", "1", "1", "3"),
-    ("12", [4 bảng đích (`HOI_VIEN`, `TH_CHI_TIEU_NGAY`, `TH_DOANH_THU_NGAY`, `HOA_DON`)], "U", "3,8", "3,8", "11,4"),
+    ("8", [`TON_KHO` *(hoàn tồn từng sản phẩm)*], "U", "1,33", "1,33", "4"),
+    ("9", [`GOI_DA_MUA` *(cập nhật `Đã hủy`)*], "U", "0,67", "0,67", "2"),
+    ("10", [`LICH_HEN_PT` *(hủy các lịch PT `Đã đặt`)*], "U", "0,2", "0,2", "0,6"),
+    ("11", [`LICH_SU_DIEM` *(đọc điểm theo `MaHD` — chưa có `I4`)*], "R", "174.086", "174.086", "522.258"),
+    ("12", [`LICH_SU_DIEM` *(ghi hoàn điểm dùng & thu hồi điểm tích)*], "I", "1", "1", "3"),
+    ("13", [4 bảng đích (`HOI_VIEN`, `TH_CHI_TIEU_NGAY`, `TH_DOANH_THU_NGAY`, `HOA_DON`)], "U", "3,8", "3,8", "11,4"),
   ),
-  tot-q: "6.757.261,57",
-  tot-avg: "6.757.261,57",
-  tot-peak: "20.271.784,7",
+  tot-q: "6.757.262,57",
+  tot-avg: "6.757.262,57",
+  tot-peak: "20.271.787,7",
   note: [Tần suất thấp (`15`/ngày) nhưng chạm 11 bảng, trong đó bước 6 quét `6,42M` dòng `CHECK_IN` (`1.436 ms`). Thay vì tạo index `CHECK_IN (MaGoiDaMua)` nặng `199,39 MB` làm chậm `20.000` check-in/ngày, nhóm tối ưu câu lệnh bằng `c.ThoiGianVao >= @KichHoatSomNhat` (seek `CX`, giảm xuống `546` LR / `12,26 ms`) kết hợp `I4`, rút tổng `KB8a` từ `1.589 ms` xuống `85,3 ms`.],
 )
 
@@ -766,7 +776,7 @@ WHERE g.MaHD = @MaHD AND l.TrangThai = N'Đã đặt';
 WITH CT AS (
   SELECT MaHV, SUM(TongChiTieuHopLe) AS ChiTieu
   FROM dbo.TH_CHI_TIEU_NGAY
-  WHERE Ngay >= DATEADD(month, -12, @AsOf) AND Ngay < @AsOf
+  WHERE Ngay > DATEADD(month, -12, @Ngay) AND Ngay <= @Ngay
   GROUP BY MaHV
 )
 UPDATE h
@@ -781,7 +791,7 @@ WHERE h.MaHV BETWEEN @LoBatDau AND @LoKetThuc
   AND (h.ChiTieu12Thang <> ISNULL(ct.ChiTieu, 0)
        OR h.HangHoiVien <> CASE ... END);
 ```,
-  dieu-kien: [`Ngay ∈ [@AsOf − 12 tháng, @AsOf)`, `h.ChiTieu12Thang` hoặc `h.HangHoiVien` khác giá trị mới],
+  dieu-kien: [`Ngay ∈ (@Ngay − 12 tháng, @Ngay]`, `h.ChiTieu12Thang` hoặc `h.HangHoiVien` khác giá trị mới],
   ket: [`HOI_VIEN.MaHV = CT.MaHV` *(LEFT JOIN)*],
   sx: [Không *(tận dụng sẵn thứ tự `PK (MaHV, Ngay)`)*],
   gom-nhom: [`TH_CHI_TIEU_NGAY.MaHV`],
@@ -798,7 +808,7 @@ WHERE h.MaHV BETWEEN @LoBatDau AND @LoKetThuc
   tot-q: "241.464",
   tot-avg: "241.464",
   tot-peak: "—",
-  note: [Nhờ `TH_CHI_TIEU_NGAY` gom cụm sẵn theo `(MaHV, Ngay)`, bước gom nhóm dùng *Stream Aggregate* không tốn Sort (`901` LR, `63 ms` so với `10.315` LR / `178–240 ms` nếu quét `HOA_DON`). Thực nghiệm chứng minh không nên thêm index theo `Ngay` vì làm mất thứ tự `MaHV` và chậm hơn (`63,99 ms` $arrow$ `79,14 ms`).],
+  note: [Nhờ `TH_CHI_TIEU_NGAY` gom cụm sẵn theo `(MaHV, Ngay)`, bước gom nhóm dùng *Stream Aggregate* không tốn Sort (`901` LR, `63 ms`). Cộng cùng số liệu này từ `HOA_DON` phải đọc `2.865` LR. Thực nghiệm chứng minh không nên thêm index theo `Ngay` vì làm mất thứ tự `MaHV` và chậm hơn (`63,99 ms` $arrow$ `79,14 ms`).],
 )
 
 // ============================================================================
