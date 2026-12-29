@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../api';
 import ResultPanel from '../components/ResultPanel';
 
@@ -106,6 +106,10 @@ export default function PtTab({ mode }) {
     maPTMoi: 'NV89002',
   });
   const [statusResult, setStatusResult] = useState(null);
+  const [kb32Flash, setKb32Flash] = useState(false);
+  const [kb32Notice, setKb32Notice] = useState(null);
+  const kb32CardRef = useRef(null);
+  const kb32FlashTimerRef = useRef(null);
 
   // FL-09 Race Test & FL-14 Boundary Demo state
   const [raceSlotA, setRaceSlotA] = useState('2026-12-18T18:00:00');
@@ -307,6 +311,12 @@ export default function PtTab({ mode }) {
     }));
   }
 
+  useEffect(() => {
+    return () => {
+      if (kb32FlashTimerRef.current) clearTimeout(kb32FlashTimerRef.current);
+    };
+  }, []);
+
   // ---------------- KB3.2 Status / KB3.3* Reassign ----------------
   function selectAppointmentForAction(appt) {
     setSelectedAppt(appt);
@@ -323,11 +333,20 @@ export default function PtTab({ mode }) {
           : shiftWallTime(appt.NgayGioTap, -7200),
       maPTMoi: altTrainer ? altTrainer.MaNV.trim() : prev.maPTMoi,
     }));
+    setStatusResult(null);
+    setKb32Notice(
+      `✓ Đã nạp lịch ${id} (${appt.MaHV.trim()} · ${appt.MaPT.trim()} @ ${appt.MaCN.trim()} · ${fmtTime(appt.NgayGioTap)}) vào biểu mẫu xử lý.`
+    );
+    setKb32Flash(true);
+    if (kb32FlashTimerRef.current) clearTimeout(kb32FlashTimerRef.current);
+    kb32FlashTimerRef.current = setTimeout(() => setKb32Flash(false), 1800);
+    kb32CardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   async function handleStatusSubmit(e) {
     e.preventDefault();
     setBusy(true);
+    setKb32Notice(null);
     try {
       let r;
       if (statusAction === 'reassign') {
@@ -846,11 +865,40 @@ export default function PtTab({ mode }) {
             </div>
 
             {/* Right Card: KB3.2 Hoàn thành / Hủy & KB3.3* Chuyển giao PT */}
-            <div className="card">
+            <div
+              ref={kb32CardRef}
+              className="card"
+              style={
+                kb32Flash
+                  ? {
+                      borderColor: 'var(--jade)',
+                      boxShadow: '0 0 0 3px var(--sage-mist)',
+                      transition: 'border-color 0.25s ease, box-shadow 0.25s ease',
+                    }
+                  : { transition: 'border-color 0.25s ease, box-shadow 0.25s ease' }
+              }
+            >
               <h3>KB3.2 & KB3.3* — Hoàn thành / Hủy / Chuyển giao PT</h3>
               <p className="sub">
                 Chọn 1 lịch ở bảng bên dưới hoặc nhập mã lịch. Khóa <code>GOI_DA_MUA → LICH_HEN_PT</code> chống hoàn buổi đúp (FL-10).
               </p>
+
+              {kb32Notice && (
+                <div
+                  style={{
+                    background: 'var(--ok-bg)',
+                    border: '1px solid var(--ok-border)',
+                    color: 'var(--ok-text)',
+                    borderRadius: 8,
+                    padding: '7px 10px',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    marginBottom: 10,
+                  }}
+                >
+                  {kb32Notice}
+                </div>
+              )}
 
               <div className="seg-toggle" style={{ marginBottom: 12 }}>
                 <button
@@ -1083,9 +1131,22 @@ export default function PtTab({ mode }) {
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
               <div>
-                <h3>Danh sách lịch hẹn PT ({appointments.length} dòng hiển thị)</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h3>Danh sách lịch hẹn PT ({appointments.length} dòng hiển thị)</h3>
+                  {activeAppt && (
+                    <button
+                      type="button"
+                      className="pill ok"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => kb32CardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                      title="Cuộn lên biểu mẫu xử lý KB3.2 / KB3.3*"
+                    >
+                      Đang chọn: {activeAppt.MaLichHen.trim()} ↑ Lên biểu mẫu KB3.2
+                    </button>
+                  )}
+                </div>
                 <p className="sub" style={{ marginBottom: 0 }}>
-                  Ưu tiên hiển thị lịch fixture <code>LH89*</code> và lịch <code>Đã đặt</code> · Bấm <em>Chọn xử lý</em> để nạp nhanh vào KB3.2 / KB3.3*.
+                  Ưu tiên hiển thị lịch fixture <code>LH89*</code> và lịch <code>Đã đặt</code> · Bấm <em>Chọn xử lý</em> để nạp và tự cuộn lên biểu mẫu KB3.2 / KB3.3*.
                 </p>
               </div>
               <div className="station-group">
@@ -1137,41 +1198,48 @@ export default function PtTab({ mode }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {appointments.map((a) => (
-                    <tr key={a.MaLichHen}>
-                      <td><strong>{a.MaLichHen.trim()}</strong></td>
-                      <td>
-                        <strong>{a.TenHV}</strong>
-                        <div className="muted-text" style={{ fontSize: 11.5 }}>{a.MaHV.trim()}</div>
-                      </td>
-                      <td>
-                        {a.TenPT}
-                        <div className="muted-text" style={{ fontSize: 11.5 }}>{a.MaPT.trim()}</div>
-                      </td>
-                      <td>{a.MaCN.trim()}</td>
-                      <td>
-                        {a.MaGoiDaMua.trim()} <span className="pill">Còn {a.SoBuoiConLai}b</span>
-                      </td>
-                      <td>{fmtTime(a.NgayGioTap)}</td>
-                      <td>
-                        <span className={`pill ${statusPillClass(a.TrangThai)}`}>{a.TrangThai}</span>
-                        {a.ThoiDiemHuy && (
-                          <div className="muted-text" style={{ fontSize: 11, marginTop: 2 }}>
-                            Hủy: {fmtTime(a.ThoiDiemHuy)}
-                          </div>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          className="btn secondary sm"
-                          onClick={() => selectAppointmentForAction(a)}
-                        >
-                          Chọn xử lý
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {appointments.map((a) => {
+                    const apptId = a.MaLichHen.trim();
+                    const isSelected = statusForm.maLichHen.trim() === apptId;
+                    return (
+                      <tr
+                        key={a.MaLichHen}
+                        style={isSelected ? { background: 'var(--ok-bg)' } : undefined}
+                      >
+                        <td><strong>{apptId}</strong></td>
+                        <td>
+                          <strong>{a.TenHV}</strong>
+                          <div className="muted-text" style={{ fontSize: 11.5 }}>{a.MaHV.trim()}</div>
+                        </td>
+                        <td>
+                          {a.TenPT}
+                          <div className="muted-text" style={{ fontSize: 11.5 }}>{a.MaPT.trim()}</div>
+                        </td>
+                        <td>{a.MaCN.trim()}</td>
+                        <td>
+                          {a.MaGoiDaMua.trim()} <span className="pill">Còn {a.SoBuoiConLai}b</span>
+                        </td>
+                        <td>{fmtTime(a.NgayGioTap)}</td>
+                        <td>
+                          <span className={`pill ${statusPillClass(a.TrangThai)}`}>{a.TrangThai}</span>
+                          {a.ThoiDiemHuy && (
+                            <div className="muted-text" style={{ fontSize: 11, marginTop: 2 }}>
+                              Hủy: {fmtTime(a.ThoiDiemHuy)}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className={`btn sm ${isSelected ? 'emerald' : 'secondary'}`}
+                            onClick={() => selectAppointmentForAction(a)}
+                          >
+                            {isSelected ? '✓ Đang chọn ↑' : 'Chọn xử lý'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {appointments.length === 0 && (
                     <tr>
                       <td colSpan={8} className="muted-text" style={{ textAlign: 'center', padding: 18 }}>
@@ -1839,8 +1907,12 @@ export default function PtTab({ mode }) {
                           )}
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <button type="button" className="btn secondary sm" onClick={() => loadStaffDetail(id)}>
-                            Chi tiết
+                          <button
+                            type="button"
+                            className={`btn sm ${isSel ? 'emerald' : 'secondary'}`}
+                            onClick={() => loadStaffDetail(id)}
+                          >
+                            {isSel ? '✓ Đang xem' : 'Chi tiết'}
                           </button>
                         </td>
                       </tr>
