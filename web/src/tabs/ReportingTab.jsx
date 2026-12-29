@@ -41,7 +41,7 @@ function occupancyColor(pct) {
   return PALETTE.jade;
 }
 
-function SpeedCompareBar({ label, subLabel, elapsedMs, maxMs, color, rttMs, ok, errorMsg }) {
+function SpeedCompareBar({ label, subLabel, elapsedMs, maxMs, color, ok, errorMsg }) {
   const ratio = ok && typeof elapsedMs === 'number' && maxMs > 0
     ? Math.max((elapsedMs / maxMs) * 100, 2.5)
     : 0;
@@ -54,16 +54,11 @@ function SpeedCompareBar({ label, subLabel, elapsedMs, maxMs, color, rttMs, ok, 
         background: PALETTE.surface,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-        <div>
-          <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color }}>
-            {label}
-          </div>
-          <div className="muted-text" style={{ fontSize: 11.5 }}>{subLabel}</div>
+      <div>
+        <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color }}>
+          {label}
         </div>
-        {typeof rttMs === 'number' && (
-          <span className="pill" style={{ fontSize: 11 }}>RTT {fmtMs(rttMs)}</span>
-        )}
+        <div className="muted-text" style={{ fontSize: 11.5 }}>{subLabel}</div>
       </div>
 
       <div
@@ -562,8 +557,8 @@ export default function ReportingTab({ mode }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) minmax(160px, 1fr) auto auto', gap: 10, alignItems: 'end' }}>
-              <div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+              <div style={{ flex: '1 1 200px' }}>
                 <label style={labelStyle}>Chi nhánh</label>
                 <select style={inputStyle} value={kb5Branch} onChange={(e) => setKb5Branch(e.target.value)}>
                   {overview.branches.length ? (
@@ -577,7 +572,7 @@ export default function ReportingTab({ mode }) {
                   )}
                 </select>
               </div>
-              <div>
+              <div style={{ flex: '1 1 160px' }}>
                 <label style={labelStyle}>Ngày báo cáo</label>
                 <input
                   type="date"
@@ -618,9 +613,9 @@ export default function ReportingTab({ mode }) {
                     Kết quả đo trực tiếp ({kb5Compare.maCN} · {kb5Compare.ngay})
                   </strong>
                   <div className="btn-row" style={{ gap: 6 }}>
-                    {kb5Compare.comparison?.speedup != null && (
+                    {kb5Compare.comparison?.savedMs != null && kb5Compare.baseline?.ok && kb5Compare.tuned?.ok && (
                       <span className="pill ok">
-                        Tuned nhanh hơn <strong>{kb5Compare.comparison.speedup}×</strong> (giảm {fmtMs(kb5Compare.comparison.savedMs)})
+                        <strong>{fmtMs(kb5Compare.baseline.elapsedMs)}</strong> → <strong>{fmtMs(kb5Compare.tuned.elapsedMs)}</strong> (giảm {fmtMs(kb5Compare.comparison.savedMs)})
                       </span>
                     )}
                     {kb5Compare.comparison && (
@@ -630,6 +625,9 @@ export default function ReportingTab({ mode }) {
                           : `✗ Lệch ${kb5Compare.comparison.mismatchCount} khung giờ`}
                       </span>
                     )}
+                    {typeof kb5Compare.clientMs === 'number' && (
+                      <span className="pill">Tổng RTT: {fmtMs(kb5Compare.clientMs)}</span>
+                    )}
                   </div>
                 </div>
 
@@ -638,7 +636,6 @@ export default function ReportingTab({ mode }) {
                     label="Baseline (Unpartitioned · 0 IX_*)"
                     subLabel={kb5Compare.baseline?.database || 'FitLifeHub'}
                     elapsedMs={kb5Compare.baseline?.elapsedMs}
-                    rttMs={kb5Compare.baseline?.clientMs}
                     maxMs={kb5MaxMs}
                     color={PALETTE.pebbleTeal}
                     ok={kb5Compare.baseline?.ok}
@@ -648,7 +645,6 @@ export default function ReportingTab({ mode }) {
                     label="Tuned (Partitioned + Covering Index I2)"
                     subLabel={kb5Compare.tuned?.database || 'FitLifeHubPartitioned'}
                     elapsedMs={kb5Compare.tuned?.elapsedMs}
-                    rttMs={kb5Compare.tuned?.clientMs}
                     maxMs={kb5MaxMs}
                     color={PALETTE.jade}
                     ok={kb5Compare.tuned?.ok}
@@ -776,8 +772,8 @@ export default function ReportingTab({ mode }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(170px, 1.2fr) minmax(140px, 1fr) minmax(140px, 1fr) auto', gap: 10, alignItems: 'end' }}>
-              <div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+              <div style={{ flex: '1.2 1 180px' }}>
                 <label style={labelStyle}>Phạm vi chi nhánh</label>
                 <select style={inputStyle} value={kb6Branch} onChange={(e) => setKb6Branch(e.target.value)}>
                   <option value="">Toàn hệ thống (NULL — 12 CN)</option>
@@ -788,11 +784,11 @@ export default function ReportingTab({ mode }) {
                   ))}
                 </select>
               </div>
-              <div>
+              <div style={{ flex: '1 1 145px' }}>
                 <label style={labelStyle}>Từ ngày</label>
                 <input type="date" style={inputStyle} value={kb6From} onChange={(e) => setKb6From(e.target.value)} />
               </div>
-              <div>
+              <div style={{ flex: '1 1 145px' }}>
                 <label style={labelStyle}>Đến ngày</label>
                 <input type="date" style={inputStyle} value={kb6To} onChange={(e) => setKb6To(e.target.value)} />
               </div>
@@ -838,9 +834,9 @@ export default function ReportingTab({ mode }) {
                     Chênh lệch tốc độ ({kb6Compare.maCN || 'Toàn hệ thống'} · {kb6Compare.tuNgay} → {kb6Compare.denNgay})
                   </strong>
                   <div className="btn-row" style={{ gap: 6 }}>
-                    {kb6Compare.comparison?.speedup != null && (
+                    {kb6Compare.comparison?.savedMs != null && kb6Compare.source?.ok && kb6Compare.summary?.ok && (
                       <span className="pill ok">
-                        SUMMARY nhanh hơn <strong>{kb6Compare.comparison.speedup}×</strong> (giảm {fmtMs(kb6Compare.comparison.savedMs)})
+                        <strong>{fmtMs(kb6Compare.source.elapsedMs)}</strong> → <strong>{fmtMs(kb6Compare.summary.elapsedMs)}</strong> (giảm {fmtMs(kb6Compare.comparison.savedMs)})
                       </span>
                     )}
                     {kb6Compare.comparison && (
@@ -850,6 +846,9 @@ export default function ReportingTab({ mode }) {
                           : `✗ Lệch ${kb6Compare.comparison.mismatchCount} dòng`}
                       </span>
                     )}
+                    {typeof kb6Compare.clientMs === 'number' && (
+                      <span className="pill">Tổng RTT: {fmtMs(kb6Compare.clientMs)}</span>
+                    )}
                   </div>
                 </div>
 
@@ -858,7 +857,6 @@ export default function ReportingTab({ mode }) {
                     label="SOURCE (Quét HOA_DON + CHI_TIET_HOA_DON)"
                     subLabel={`Chế độ đối chứng · ${kb6Compare.source?.rows?.length || 0} dòng`}
                     elapsedMs={kb6Compare.source?.elapsedMs}
-                    rttMs={kb6Compare.source?.clientMs}
                     maxMs={kb6MaxMs}
                     color={PALETTE.pebbleTeal}
                     ok={kb6Compare.source?.ok}
@@ -868,7 +866,6 @@ export default function ReportingTab({ mode }) {
                     label="SUMMARY (Đọc TH_DOANH_THU_NGAY)"
                     subLabel={`Bảng tổng hợp · ${kb6Compare.summary?.rows?.length || 0} dòng`}
                     elapsedMs={kb6Compare.summary?.elapsedMs}
-                    rttMs={kb6Compare.summary?.clientMs}
                     maxMs={kb6MaxMs}
                     color={PALETTE.jade}
                     ok={kb6Compare.summary?.ok}
@@ -877,7 +874,7 @@ export default function ReportingTab({ mode }) {
                 </div>
 
                 <div className="muted-text" style={{ fontSize: 11.5, marginTop: 8 }}>
-                  Tham chiếu benchmark (<code>bench/Report_KB5_KB6.md</code>, 12 tháng toàn hệ thống): <code>SOURCE</code> <strong>2.796 ms</strong> (<code>8.987</code> LR) → <code>SUMMARY</code> <strong>19 ms</strong> (<code>55</code> LR, giảm <strong>163×</strong> reads).
+                  Tham chiếu benchmark (<code>bench/Report_KB5_KB6.md</code>, 12 tháng toàn hệ thống): <code>SOURCE</code> <strong>2.796 ms</strong> (<code>8.987</code> LR) → <code>SUMMARY</code> <strong>19 ms</strong> (<code>55</code> LR).
                 </div>
               </div>
             )}
@@ -972,8 +969,8 @@ export default function ReportingTab({ mode }) {
             <p className="sub">
               Khóa trước dòng/khoảng <code>(Ngay, MaCN)</code> trên <code>TH_DOANH_THU_NGAY</code> bằng <code>UPDLOCK, HOLDLOCK</code> rồi tính lại từ nguồn RCSI (idempotent, chống deadlock với KB7/KB8). Chọn quản lý khác chi nhánh để kiểm chứng chặn lỗi phân quyền <code>#50608</code>.
             </p>
-            <form onSubmit={runProtectedRepair} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 1fr) minmax(150px, 1fr) minmax(220px, 1.4fr) auto', gap: 10, alignItems: 'end' }}>
-              <div>
+            <form onSubmit={runProtectedRepair} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+              <div style={{ flex: '1 1 160px' }}>
                 <label style={labelStyle}>Chi nhánh đối soát</label>
                 <select style={inputStyle} value={repairBranch} onChange={(e) => setRepairBranch(e.target.value)}>
                   {overview.branches.map((b) => (
@@ -981,11 +978,11 @@ export default function ReportingTab({ mode }) {
                   ))}
                 </select>
               </div>
-              <div>
+              <div style={{ flex: '1 1 145px' }}>
                 <label style={labelStyle}>Ngày đối soát</label>
                 <input type="date" style={inputStyle} value={repairDate} onChange={(e) => setRepairDate(e.target.value)} />
               </div>
-              <div>
+              <div style={{ flex: '1.4 1 220px' }}>
                 <label style={labelStyle}>Người thực hiện (@MaNVThucHien)</label>
                 <select style={inputStyle} value={repairManager} onChange={(e) => setRepairManager(e.target.value)}>
                   <option value="">NULL — Ban giám đốc / SQL Agent Job</option>
@@ -1191,7 +1188,7 @@ export default function ReportingTab({ mode }) {
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleCreateService(s.maDV)}
-                          style={{ accentColor: '#7B9669' }}
+                          style={{ accentColor: PALETTE.jade }}
                         />
                         {s.maDV}
                       </label>
@@ -1340,8 +1337,8 @@ export default function ReportingTab({ mode }) {
                         {editingBranch === b.maCN && (
                           <tr style={{ background: PALETTE.surface2 }}>
                             <td colSpan={6} style={{ whiteSpace: 'normal', padding: 12 }}>
-                              <form onSubmit={(e) => handleUpdateBranchInfo(e, b.maCN)} style={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 2fr) minmax(130px, 1fr) 110px 110px 100px auto', gap: 8, alignItems: 'end' }}>
-                                <div>
+                              <form onSubmit={(e) => handleUpdateBranchInfo(e, b.maCN)} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
+                                <div style={{ flex: '2 1 200px' }}>
                                   <label style={labelStyle}>Địa chỉ ({b.maCN})</label>
                                   <input
                                     style={{ ...inputStyle, background: PALETTE.surface }}
@@ -1349,7 +1346,7 @@ export default function ReportingTab({ mode }) {
                                     onChange={(e) => setEditForm((p) => ({ ...p, diaChi: e.target.value }))}
                                   />
                                 </div>
-                                <div>
+                                <div style={{ flex: '1 1 130px' }}>
                                   <label style={labelStyle}>SĐT</label>
                                   <input
                                     style={{ ...inputStyle, background: PALETTE.surface }}
@@ -1357,7 +1354,7 @@ export default function ReportingTab({ mode }) {
                                     onChange={(e) => setEditForm((p) => ({ ...p, sdt: e.target.value }))}
                                   />
                                 </div>
-                                <div>
+                                <div style={{ flex: '0 1 115px' }}>
                                   <label style={labelStyle}>Mở cửa</label>
                                   <input
                                     type="time"
@@ -1366,7 +1363,7 @@ export default function ReportingTab({ mode }) {
                                     onChange={(e) => setEditForm((p) => ({ ...p, gioMoCua: e.target.value }))}
                                   />
                                 </div>
-                                <div>
+                                <div style={{ flex: '0 1 115px' }}>
                                   <label style={labelStyle}>Đóng cửa</label>
                                   <input
                                     type="time"
@@ -1375,7 +1372,7 @@ export default function ReportingTab({ mode }) {
                                     onChange={(e) => setEditForm((p) => ({ ...p, gioDongCua: e.target.value }))}
                                   />
                                 </div>
-                                <div>
+                                <div style={{ flex: '0 1 100px' }}>
                                   <label style={labelStyle}>Sức chứa</label>
                                   <input
                                     type="number"
