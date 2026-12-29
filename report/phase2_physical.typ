@@ -258,6 +258,10 @@ WHERE h.MaHV = @MaHV AND h.TrangThai = N'Đã thanh toán' AND d.MaDV = @MaDV;
   "10 ms (KB1+KB2) / ~3 ms (KB1)",
   "Giảm 56–59 ms cho trọn vòng KB1+KB2 (giảm 25–27 ms cho riêng KB1), đưa check-in cổng xuống rất xa dưới ngưỡng 50 ms."
 )
+#figure(
+  image("figures/plan_i1_kb1.png", width: 96%),
+  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng chỉ mục `I1` trên `KB1` (`KB1_Baseline.sqlplan` vs `KB1_Tuned.sqlplan`).],
+)
 
 ==== Kịch bản Index 2 (`I2`): Báo cáo lấp đầy theo giờ (`KB5`) và danh sách check-in theo khung giờ (`CN-TVP2`)
 
@@ -285,6 +289,10 @@ EXEC dbo.usp_BaoCao_LapDayTheoGio @MaCN = 'CN01', @NgayBaoCao = '2026-12-01';
   "16.089 ms (16,09 s)",
   "200 ms (C4: 216 ms)",
   "Giảm 15,89 giây thời gian thực thi và giảm 668.784 logical reads mà không phát sinh Key Lookup vào bảng chính."
+)
+#figure(
+  image("figures/plan_i2_kb5.png", width: 96%),
+  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng Covering Index `I2` trên `KB5` (`KB5_1_Unpart_Baseline` vs `KB5_2_Unpart_CoveringIdx`).],
 )
 
 ==== Kịch bản Index 3 (`I3`): Tính hoa hồng tháng và đối soát công tác PT (`KB4.1`, `KB4.3*`)
@@ -314,6 +322,10 @@ EXEC dbo.usp_PT_DoiSoatLichSuCongTac @Thang = 11, @Nam = 2026;
   "15–21 ms (KB4.3*) / 166 ms (KB4.1)",
   "Cắt 96,6% logical reads trên LICH_HEN_PT (2.140 -> 73), giảm 11–13 ms cho KB4.3* và ghi nhận +0 logical reads write penalty trên KB3.1, KB3.2 (Hủy) và PT-TVP3."
 )
+#figure(
+  image("figures/plan_i3_kb43.png", width: 96%),
+  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng Filtered Covering Index `I3` trên `KB4.3*` (`FL17_Baseline_All` vs `FL17_Tuned_All`).],
+)
 
 ==== Kịch bản Index 4 (`I4`): Đọc biến động điểm theo hóa đơn khi thanh toán & hủy (`KB7`, `KB8`)
 
@@ -338,6 +350,10 @@ CREATE NONCLUSTERED INDEX IX_LICH_SU_DIEM_MaHD
   "26,32 ms (KB7a–c: 26,5–28,2 ms)",
   "0,415 ms (KB7a–c: 2,08–5,42 ms)",
   "Giảm 21,1–26,1 ms ở MỖI lần thanh toán hóa đơn (tiết kiệm ~3,3 triệu trang đọc/ngày trên toàn chuỗi)."
+)
+#figure(
+  image("figures/plan_i4_kb7.png", width: 96%),
+  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng Filtered Index `I4` trên `KB7d` (`C0_Baseline_KB7d` vs `C2_Nhom1_KB8moi_KB7d`).],
 )
 
 ==== Kịch bản Index 5 (`I5`): Xem 20 giao dịch điểm gần nhất của hội viên (`BL-TV5`)
@@ -367,6 +383,10 @@ FROM dbo.LICH_SU_DIEM WHERE MaHV = @MaHV ORDER BY ThoiDiem DESC;
   "0,082 ms (cold: 4,2–8,4 ms)",
   "Giảm 25,71 ms (warm) và giảm 37–42 ms (cold cache), triệt tiêu hoàn toàn Sort và read-ahead từ đĩa."
 )
+#figure(
+  image("figures/plan_i5_bltv5.png", width: 96%),
+  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng Covering Index `I5` trên `BL-TV5` (triệt tiêu `TopN Sort` và `Clustered Index Scan`).],
+)
 
 ==== Kịch bản Index 6 (`I6`): Lễ tân tra cứu hội viên theo số điện thoại (`BL-TV1`)
 
@@ -391,6 +411,10 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
   "13,03 ms (cold: 24,8–29,0 ms)",
   "0,061 ms (cold: 0–4,1 ms)",
   "Giảm 12,97 ms (warm) và ~25 ms (cold) cho tra cứu quầy lễ tân, đồng thời giữ +0 LR write penalty cho UPDATE điểm/hạng của KB7."
+)
+#figure(
+  image("figures/plan_i6_bltv1.png", width: 96%),
+  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng Index `I6` (`IX_HOI_VIEN_SDT`) trên `BL-TV1`.],
 )
 
 ==== Các ứng viên chỉ mục đã khảo sát và chủ động loại bỏ (tránh over-indexing)
@@ -484,12 +508,16 @@ WHERE ci.MaCN = 'CN01'
   "1 ms (1 ngày) / 2 ms (biên tháng)",
   "Phát hiện quan trọng: nếu truyền hằng chuỗi trần không ép kiểu DATETIME2(0), SQL Server không loại bỏ phân vùng (Actual Partition Count = 15, reads tăng từ 12 lên 59)."
 )
+#figure(
+  image("figures/plan_part_elim.png", width: 96%),
+  caption: [Kế hoạch thực thi kiểm chứng *Partition Elimination* trên `ps_CheckIn_Thang` (cắt xuống đúng 1 phân vùng `P13` cho 1 ngày và 2 phân vùng `P13..P14` cho biên tháng).],
+)
 
 === Hạ chuẩn có kiểm soát, tối ưu thủ tục và đánh giá sử dụng Trigger
 
 - *Hạ chuẩn có kiểm soát:* Hai bảng tổng hợp (`TH_DOANH_THU_NGAY`, `TH_CHI_TIEU_NGAY`) và các cột lưu sẵn (`DiemHienCo`, `ChiTieu12Thang`, `HangHoiVien`) được cập nhật đồng bộ trong cùng giao dịch ACID với hóa đơn nguồn, đi kèm 3 thủ tục đối soát (`usp_DoiSoat_DoanhThuNgay`, `usp_DoiSoatHangTuHoaDon`, `usp_PT_DoiSoatLichSuCongTac`) và tác vụ SQL Server Agent hằng đêm lúc `02:00` (`db/06_jobs_banle.sql`).
 - *Tối ưu truy vấn trong `KB8` (`db/02_procs_banle.sql`):* Sử dụng `@KichHoatSomNhat = MIN(NgayKichHoat)` của các gói thuộc hóa đơn để ràng buộc `c.ThoiGianVao >= @KichHoatSomNhat` khi kiểm tra `CHECK_IN` (xác minh `0/6.423.103` dòng vi phạm; ca test `K16` chứng minh an toàn cả khi giờ check-in ghi trước giờ thanh toán).
-- *Vì sao KHÔNG dùng Trigger cập nhật bảng tổng hợp / hạ chuẩn (`docs/trigger-design.md`):* (1) Trigger kích hoạt ngầm dễ phá vỡ thứ tự khóa tường minh chống deadlock giữa `KB7`/`KB8` và `KB3.2`; (2) trùng lặp logic nguyên tử đã được đóng gói trong Stored Procedure; (3) cộng thêm chi phí ẩn lên bảng nóng `CHECK_IN` và làm nhiễu Execution Plan. Nhóm chỉ đề xuất 3 *guard trigger* kiểm tra toàn vẹn liên bảng trên dữ liệu ít ghi (`TRG_CHI_TIET_HOA_DON_ChanSuaSauChot`, `TRG_CHI_NHANH_KiemTraQuanLy`, `TRG_LICH_SU_CONG_TAC_ChongChongKhoang`) như lớp bảo vệ tùy chọn.
+- *Vì sao KHÔNG dùng Trigger cập nhật bảng tổng hợp / hạ chuẩn (`docs/trigger-design.md`):* (1) Trigger kích hoạt ngầm dễ phá vỡ thứ tự khóa tường minh chống deadlock giữa `KB7`/`KB8` và `KB3.2`; (2) trùng lặp logic nguyên tử đã được đóng gói trong 20 Stored Procedures cùng `CHECK`/`FK` và 5 Filtered Unique Index; (3) cộng thêm chi phí ẩn lên bảng nóng `CHECK_IN` và làm nhiễu Execution Plan. Cấu hình chuẩn trên `master` vận hành với *`0` trigger mặc định*; nhóm tách riêng 3 *guard trigger* kiểm tra toàn vẹn liên bảng trên dữ liệu ít ghi (`db/03_triggers.sql` trên nhánh `feature/guard-triggers` / PR \#20: `TRG_CHI_TIET_HOA_DON_ChanSuaSauChot`, `TRG_CHI_NHANH_KiemTraQuanLy`, `TRG_LICH_SU_CONG_TAC_ChongChongKhoang`) như lớp bảo vệ tùy chọn (*opt-in*) chống sửa trực tiếp ngoài Stored Procedure.
 
 == Phân tích kết quả đo hiệu năng và kiểm thử đồng thời
 
@@ -538,6 +566,11 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
 
 - *Đạt ngưỡng `< 50 ms`:* `I1` cắt `HOA_DON` từ `2.734` xuống `6` logical reads, kéo trọn vòng `KB1 + KB2` từ `66–69 ms` xuống *`10 ms`* (giảm `56–59 ms`). Việc thêm `I2` trên `CHECK_IN` giữ nguyên `42–45` LR khi check-in/check-out vì `ThoiGianRa` đặt ở `INCLUDE`.
 - *Đường truy cập lượt mở (`KB2` / `KB1`):* Actual Execution Plan (`KB2_OpenVisit_GlobalSeek_Part.sqlplan`, `Subtree Cost = 0,6307`) xác nhận `KB2` seek chỉ mục toàn cục `UX_CHECK_IN_LuotMo` (`Partitioned = False`, `12` dòng) rồi Key Lookup đúng 1 dòng vào phân vùng `P14` (`11` LR, `0–2 ms`); khi không có lượt mở chỉ tốn `4` LR. Điều kiện lọc `MaHV` *không có partition elimination theo ngày*.
+
+#figure(
+  image("figures/chart_load_test.png", width: 96%),
+  caption: [Độ trễ `p95` và thông lượng (`req/s`) của `KB1` (`usp_CheckIn_VaoCong`) dưới tải đồng thời (`c = 1, 20, 50` phiên song song trên 12 chi nhánh): Tuned (`+ I1`) giữ `p95 = 40,9 ms` ($< 50$ ms) ngay cả ở `c = 50`, so với `290,6 ms` ở Baseline.],
+)
 
 ==== So sánh 4 cấu hình (`C1`–`C4`): tách biệt tác động của Phân vùng so với Index `I2` trên `KB5`
 
@@ -627,7 +660,7 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
   columns: (0.95fr, 1.85fr, 2.55fr, 0.85fr),
   align: (left, left, left, center),
   table.header([*Bộ test*], [*Kịch bản kiểm chứng*], [*Kết quả thực tế quan sát được*], [*Trạng thái*]),
-  [`FL-08`], [Check-in biên & tranh chấp 2 chi nhánh (`CN01` vs `CN02`)], [Tự kích hoạt gói `GYM12`, chặn hội viên khóa (`#53003`), chặn Spa sai chi nhánh (`#53010`), đóng lượt qua đêm (`#53020` nếu lặp); 2 cổng quét cùng 1 hội viên cùng lúc: đúng 1 cổng thành công, cổng còn lại bị chặn (`#53006`/`#2601`).], [*PASS*],
+  [`FL-08`], [Check-in biên & tranh chấp 2 chi nhánh (`CN01` vs `CN02`)], [Tự kích hoạt gói `GYM12`, chặn hội viên khóa (`#53002`), chặn ngoài giờ mở cửa (`#53006`), chặn Spa sai chi nhánh (`#53008`), đóng lượt qua đêm (`#53020` nếu lặp); 2 cổng quét cùng 1 hội viên cùng lúc: đúng 1 cổng thành công, cổng còn lại bị chặn (`#53007`/`#2601`).], [*PASS*],
   [`FL-09`], [Đặt lịch PT tranh chấp 3 phiên (`Case A/B/C`)], [Case A (2 HV tranh 1 HLV): Phiên 2 chờ `4.020 ms` $arrow$ `#52023`, gói thua giữ nguyên `10` buổi. Case B (1 HV đặt 2 HLV cùng giờ): Phiên 2 chờ `3.962 ms` $arrow$ `#52024`. Case C (3 `INSERT` song song): lỗi `2601` từ `UX_CaHLV` và `UX_CaHoiVien`. Hủy & đặt lại: `4/4` PASS.], [*PASS*],
   [`FL-10`], [Tranh chấp chéo `KB3.2` (hoàn thành PT) vs `KB8` (hủy hóa đơn)], [Order 1 (`KB3.2` trước) $arrow$ `KB8` chờ `3.965 ms`, bị chặn `#51026`, `Deadlock = NO`. Order 2 (`KB8` trước) $arrow$ `KB3.2` chờ `3.974 ms`, bị chặn `#52035`, `Deadlock = NO`. Đối soát điểm/chi tiêu/doanh thu/buổi: `6/6` PASS (`0` sai lệch).], [*PASS*],
   [`FL-14`], [Bộ fixture tái lập phân hệ PT & QLNS (22 ca)], [`22/22` ca SQL (`A1–A7`, `B1–B6`, `C1–C9`) đạt tuyệt đối; chạy 2 lần liên tiếp sau reset cho bảng hoa hồng trùng khớp từng đồng (`NV89001 = 10.600.000`, `NV89004 = 9.000.000`, `NV89005 = 8.300.000`).], [*PASS*],

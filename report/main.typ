@@ -176,24 +176,24 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
   [*100%*],
   [Hoàn thành toàn bộ hạ tầng DB, bộ sinh 6,42 triệu dòng, thủ tục KB1–KB2, benchmark `FL-13`/`FL-16`, tài liệu kiến trúc và ứng dụng demo `FL-20` chạy thật trên bộ benchmark.],
   [24120143], [Đỗ Quỳnh Anh Thư],
-  [Đặc tả kịch bản & mẫu phân tích truy vấn PT/QLNS (13 truy vấn); cài thủ tục KB3.1–KB3.3\*, KB4.1–KB4.3\* (`FL-02`); bộ test đồng thời chống đặt trùng 3 phiên (`FL-09`), test tránh deadlock giữa KB3.2 và KB8 (`FL-10`), bộ fixture tái lập 22 ca (`FL-14`); review Clustered Index & đo hiệu năng Nonclustered Index `I3` kèm write penalty (`FL-17`); chuẩn bị module ứng dụng `FL-21`.],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn PT/QLNS (13 truy vấn); cài thủ tục KB3.1–KB3.3\*, KB4.1–KB4.3\* (`FL-02`); bộ test đồng thời chống đặt trùng 3 phiên (`FL-09`), test tránh deadlock giữa KB3.2 và KB8 (`FL-10`), bộ fixture tái lập 22 ca (`FL-14`); review Clustered Index & đo hiệu năng Nonclustered Index `I3` kèm write penalty (`FL-17`); hoàn thiện phân hệ ứng dụng demo PT & Nhân sự (`FL-21`).],
   [*100%*],
-  [Hoàn thành toàn bộ thủ tục, bộ test đồng thời (`FL-09`/`FL-10`/`FL-14` đạt 100%, 0 deadlock), benchmark `FL-17` kèm file `.sqlplan` SSMS và đối chiếu write penalty thực nghiệm.],
+  [Hoàn thành toàn bộ thủ tục, bộ test đồng thời (`FL-09`/`FL-10`/`FL-14` đạt 100%, 0 deadlock), benchmark `FL-17` kèm file `.sqlplan` SSMS, và tích hợp hoàn chỉnh phân hệ ứng dụng `FL-21` trên `master`.],
   [24120171], [Nguyễn Khánh Đăng],
-  [Đặc tả kịch bản & mẫu phân tích truy vấn Chi nhánh & Báo cáo (8 truy vấn); cài thủ tục KB5 lấp đầy theo giờ, KB6 doanh thu ngày & đối soát, quản trị chi nhánh `CN-TVP5/6` (`FL-05`/`FL-06`/`FL-07`); đo kiểm 4 cấu hình `C1`–`C4` cho KB5 (`KB5a`, `KB5b`, `KB5-SP`) và so sánh KB6 `SUMMARY` vs `SOURCE` kèm 60 file `.sqlplan` (`FL-19`); chuẩn bị module ứng dụng `FL-23`.],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn Chi nhánh & Báo cáo (8 truy vấn); cài thủ tục KB5 lấp đầy theo giờ, KB6 doanh thu ngày & đối soát, quản trị chi nhánh `CN-TVP5/6` (`FL-05`/`FL-06`/`FL-07`); đo kiểm 4 cấu hình `C1`–`C4` cho KB5 (`KB5a`, `KB5b`, `KB5-SP`) và so sánh KB6 `SUMMARY` vs `SOURCE` kèm 60 file `.sqlplan` (`FL-19`); hoàn thiện phân hệ ứng dụng demo Chi nhánh & Báo cáo (`FL-23`).],
   [*100%*],
-  [Hoàn thành toàn bộ thủ tục báo cáo & quản trị chi nhánh, đo kiểm đầy đủ 4 cấu hình `C1`–`C4`, phát hiện điểm tối ưu `DOP=8` trong `usp_BaoCao_LapDayTheoGio` và xác nhận `0` sai lệch đối soát KB6.],
+  [Hoàn thành toàn bộ thủ tục báo cáo & quản trị chi nhánh, đo kiểm đầy đủ 4 cấu hình `C1`–`C4`, xác nhận `0` sai lệch đối soát KB6, và tích hợp hoàn chỉnh phân hệ ứng dụng `FL-23` trên `master`.],
   [24120175], [Nguyễn Hoàng Như Dung],
-  [Đặc tả kịch bản & mẫu phân tích truy vấn Bán lẻ – Tồn kho – Hóa đơn – Điểm thưởng (10 truy vấn); cài thủ tục KB7 thanh toán nguyên tử (`FL-03`), KB8 hủy hóa đơn 7 ngày (`FL-04`), KB9 xét hạng hằng đêm & SQL Agent job (`FL-12`); review Clustered Index 9 bảng, benchmark 3 index `B1`–`B3` (`I4`–`I6`), sửa KB8 dùng `@KichHoatSomNhat`, đo cache lạnh & chi phí ghi (`feature/index-banle`); chuẩn bị module ứng dụng `FL-22`.],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn Bán lẻ – Tồn kho – Hóa đơn – Điểm thưởng (10 truy vấn); cài thủ tục KB7 thanh toán nguyên tử (`FL-03`), KB8 hủy hóa đơn 7 ngày (`FL-04`), KB9 xét hạng hằng đêm & SQL Agent job (`FL-12`); review Clustered Index 9 bảng, benchmark 3 index `B1`–`B3` (`I4`–`I6`), sửa KB8 dùng `@KichHoatSomNhat`, đo cache lạnh & chi phí ghi (`feature/index-banle`); hoàn thiện phân hệ ứng dụng demo Bán lẻ, Hóa đơn & Hạng (`FL-22`).],
   [*100%*],
-  [Hoàn thành toàn bộ thủ tục bán lẻ (`FL-03`/`FL-04`/`FL-12` đạt 47/47 ca test), benchmark đầy đủ warm/cold cache & write penalty, loại được index 199 MB trên `CHECK_IN` nhờ tối ưu câu lệnh KB8.],
+  [Hoàn thành toàn bộ thủ tục bán lẻ (`FL-03`/`FL-04`/`FL-12` đạt 47/47 ca test), benchmark đầy đủ warm/cold cache & write penalty, loại được index 199 MB trên `CHECK_IN`, và tích hợp hoàn chỉnh phân hệ ứng dụng `FL-22` trên `master`.],
 )
 
 - Đánh giá kết quả chung giai đoạn 2:
   - *Thiết kế vật lý & chuẩn hóa dữ liệu thử nghiệm.* Nhóm xây dựng bộ sinh dữ liệu tất định (`seed = 262701`) tạo hơn *7,53 triệu dòng* (trong đó `CHECK_IN` có *6.423.103 dòng* trên 12 tháng, 80.000 hội viên, 163.872 hóa đơn, 160.061 lịch PT), vượt qua 100% kiểm tra toàn vẹn của `data-gen/verify.sql`.
   - *Cài đặt thủ tục & kiểm thử đồng thời.* Toàn bộ *20 Stored Procedures* (KB1–KB9, quản trị chi nhánh, đối soát) cùng thứ tự khóa chung chống deadlock dưới `RCSI` đã vượt qua kiểm thử đơn vị và kiểm thử tranh chấp song song (`0` double-booking, `0` double-check-in, `0` deadlock).
   - *Tối ưu Partition & Index dựa trên số đo thực tế.* Trên SQL Server 2022 Developer, nhóm chốt phân vùng tháng `CHECK_IN` (`15` phân vùng `RANGE RIGHT`) và bộ *6 Nonclustered Index* (`I1`–`I6`, tổng `~301 MB`) sau khi chủ động loại bỏ các ứng viên gây *write penalty* hoặc làm chậm kế hoạch thực thi.
-  - *Ứng dụng demo mức ứng dụng.* Xây dựng ứng dụng web Node.js + Express (`api/`) và React + Vite (`web/`) kết nối song song hai CSDL (`FitLifeHub` Baseline và `FitLifeHubPartitioned` Tuned), đo thời gian thực thi SQL thực tế đến từng mili-giây (`ms`), hoàn thiện phân hệ Check-in & Performance Lab (`FL-20`) và khung tích hợp tách mô-đun cho 3 phân hệ còn lại (`FL-21`–`FL-23`).
+  - *Ứng dụng demo mức ứng dụng.* Xây dựng và hợp nhất hoàn chỉnh ứng dụng web Node.js + Express (`api/`) và React + Vite (`web/`, bảng màu *Jade Pebble Morning*) kết nối song song hai CSDL (`FitLifeHub` Baseline và `FitLifeHubPartitioned` Tuned), đo thời gian thực thi SQL thực tế đến từng mili-giây (`ms`), hoàn thiện cả 4 phân hệ vận hành (`FL-20`–`FL-23`) cùng Phòng Đo Hiệu Năng trên `master`.
 
 == Ghi chú sử dụng LLMs của nhóm trong cả hai giai đoạn
 - Trong giai đoạn 1 và giai đoạn 2, nhóm đã sử dụng các LLMs (Gemini, Claude, ChatGPT) để hỗ trợ:
