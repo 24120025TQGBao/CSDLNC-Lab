@@ -307,10 +307,8 @@ EXEC dbo.usp_BaoCao_LapDayTheoGio @MaCN = 'CN01', @NgayBaoCao = '2026-12-01';
   "200 ms (C4: 216 ms)",
   "Giảm 15,89 giây thời gian thực thi và giảm 668.784 logical reads mà không phát sinh Key Lookup vào bảng chính."
 )
-#figure(
-  image("figures/plan_i2_kb5.png", width: 96%),
-  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng Covering Index `I2` trên `KB5` (`KB5_1_Unpart_Baseline` vs `KB5_2_Unpart_CoveringIdx`).],
-)
+
+#ssms-pair("figures/kb5_c1_baseline.png", "figures/kb5_c3_covering_idx.png", [C1 Baseline (`KB5_1_Unpart_Baseline.sqlplan`): `Clustered Index Seek CX_CHECK_IN_ThoiGianVao`, đọc `74.676.888` dòng, `700.116` LR, gợi ý Missing Index Impact `77,85`], [C3 Tuned + `I2` (`KB5_2_Unpart_CoveringIdx.sqlplan`): `Index Seek IX_CHECK_IN_MaCN_ThoiGianVao`, đọc `5.987.340` dòng, `31.332` LR (`-668.784` LR), `0` Key Lookup], [Actual Execution Plan SSMS — Hiệu quả Covering Index `I2` trên `KB5` (`CN01`, biên tháng `2026-12-01`)])
 
 ==== Kịch bản Index 3 (`I3`): Tính hoa hồng tháng và đối soát công tác PT (`KB4.1`, `KB4.3*`)
 
@@ -529,10 +527,8 @@ WHERE ci.MaCN = 'CN01'
   "1 ms (1 ngày) / 2 ms (biên tháng)",
   "Phát hiện quan trọng: nếu truyền hằng chuỗi trần không ép kiểu DATETIME2(0), SQL Server không loại bỏ phân vùng (Actual Partition Count = 15, reads tăng từ 12 lên 59)."
 )
-#figure(
-  image("figures/plan_part_elim.png", width: 96%),
-  caption: [Kế hoạch thực thi kiểm chứng *Partition Elimination* trên `ps_CheckIn_Thang` (cắt xuống đúng 1 phân vùng `P13` cho 1 ngày và 2 phân vùng `P13..P14` cho biên tháng).],
-)
+
+#ssms-pair("figures/kb5_elim_1day_p13.png", "figures/kb5_elim_boundary_p13_p14.png", [1 ngày giữa tháng (`CN01`, `2026-11-15`): `Actual Partition Count = 1` (`P13`), `12` LR, `1.563` dòng đọc], [2 ngày qua biên tháng (`CN01`, `2026-11-30..12-01`): `Actual Partition Count = 2` (`P13..P14`), `24` LR, `3.346` dòng đọc], [Actual Execution Plan SSMS kiểm chứng *Partition Elimination* trên `ps_CheckIn_Thang` khi có cận dưới ép kiểu `DATETIME2(0)`])
 
 === Hạ chuẩn có kiểm soát, tối ưu thủ tục và đánh giá sử dụng Trigger
 
@@ -616,7 +612,9 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
 2. *Partition Elimination chính xác khi có cận dưới thời gian (`KB5b`, `CN-TVP2`):* Truy vấn 1 ngày đọc đúng *1 phân vùng (`P13`)* (`12` LR, `1 ms`); truy vấn qua biên tháng đọc đúng *2 phân vùng (`P13..P14`)* (`24` LR, `2 ms`).
 3. *Khuyến nghị tối ưu thêm cho `usp_BaoCao_LapDayTheoGio`:* Khi chạy song song `DOP = 8`, `Index Seek` trong CTE `LuotLienQuan` bị lặp 8 lần (`19.808 = 8 × 2.476` LR) kèm `Table Spool` (`Worktable = 25.360` LR). Tách bảng tạm `#LuotLienQuan` hoặc thêm `OPTION (MAXDOP 1)` sẽ triệt tiêu toàn bộ `25.360` Worktable reads và giảm thêm `17.332` reads trên `CHECK_IN`.
 
-=== Phân tích phân hệ Chi nhánh & Báo cáo doanh thu (`KB6` — `FL-19`)
+#ssms-pair("figures/kb5_c4_part_covering.png", "figures/kb5_sp_dop8_spool.png", [C4 Tuned Partitioned + Aligned `I2` (`KB5_3_Part_CoveringIdx.sqlplan`): truy cập `14` phân vùng (`1..14`), `Actual Scans = 168` (`12 × 14`), `31.716` LR], [KB5-SP chạy song song `DOP = 8` (`C3_KB5_SP_2026-11-15.sqlplan`): `Index Seek` bị lặp `Number of Executions = 8` kèm `Table Spool` (`25.360` Worktable LR)], [Actual Execution Plan SSMS — Phân tích chuyên sâu `C4` (không cận dưới ngày) và điểm tối ưu `DOP = 8` trong `usp_BaoCao_LapDayTheoGio` (`FL-19` / `FL-27`)])
+
+=== Phân tích phân hệ Chi nhánh & Báo cáo doanh thu (`KB6` — `FL-19` / `FL-27`)
 
 Đối soát trên toàn bộ 12 chi nhánh xác nhận `MismatchRowCount = 0` giữa `TH_DOANH_THU_NGAY` và hóa đơn gốc (`1.945` hóa đơn hủy sau thanh toán và `636` hóa đơn hủy trước thanh toán):
 
@@ -632,6 +630,16 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
   [`EXEC usp_BaoCao_DoanhThuNgay` (`CN01`, `11/2026`)], [`9` LR \| `2 ms`], [`7.592` LR \| `415 ms`], [`-413 ms`],
 )
 #set text(size: 10.5pt)
+
+#ssms-pair("figures/kb6_source_12m.png", "figures/kb6_summary_1m_all.png", [Đường `SOURCE` 12 tháng toàn chuỗi (`C3_KB6_Source_12m_All.sqlplan`): 2 nhánh scan `HOA_DON` + `CHI_TIET_HOA_DON`, 2 `Merge Join` + 2 `Hash Match`, tổng `8.987` LR (`2.796 ms`)], [Đường `SUMMARY` (`C3_KB6_Summary_1m_All_PK.sqlplan`, ca `3C` 1 tháng toàn chuỗi): `Clustered Index Seek PK_TH_DOANH_THU_NGAY`, `5` LR (`2 ms` tổng cả truy vấn); ca `3D` 12 tháng cùng dạng Seek chỉ tốn `55` LR (`19 ms`)], [Actual Execution Plan SSMS — So sánh `KB6` giữa hóa đơn gốc có dấu (`SOURCE`) và bảng tổng hợp `TH_DOANH_THU_NGAY` (`SUMMARY`)])
+
+==== Quy trình đối soát bảo vệ không deadlock (`dbo.usp_DoiSoat_DoanhThuNgay`)
+
+Để sửa sai lệch trên `TH_DOANH_THU_NGAY` mà không phát sinh deadlock với `KB7`/`KB8` và không gây *lost update*, thủ tục thực hiện 4 bước cố định:
+1. *Phân quyền (`#50608`):* nếu `@MaNVThucHien IS NOT NULL`, chỉ chấp nhận nhân viên đang làm có chức vụ `Quản lý chi nhánh` tại đúng `@MaCN` (khi `NULL` dành cho Ban giám đốc / tác vụ định kỳ).
+2. *Khóa trước dòng hoặc khoảng khóa đích:* `SELECT ... FROM dbo.TH_DOANH_THU_NGAY WITH (UPDLOCK, HOLDLOCK) WHERE Ngay = @NgayDoiSoat AND MaCN = @MaCN`. Vì `TH_DOANH_THU_NGAY` là mắt xích *cuối cùng* trong thứ tự khóa chung của `KB7`/`KB8` và thủ tục đối soát *không bao giờ* xin khóa ghi lên `HOA_DON`, chu trình deadlock bị triệt tiêu hoàn toàn; `HOLDLOCK` còn chặn việc `KB7`/`KB8` chèn dòng mới song song vào đúng ngày đang đối soát.
+3. *Đọc nguồn nhất quán dưới RCSI:* gọi `dbo.fn_FL06_NguonDoanhThuNgay(@MaCN, @NgayDoiSoat, @NgayDoiSoat)` trong *một câu lệnh `SELECT` duy nhất* sau khi giữ khóa (gom theo từng sự kiện hóa đơn trước khi cộng ngày để không đếm trùng `SoHoaDon` trên hóa đơn nhiều dòng).
+4. *Đồng bộ idempotent:* chỉ `UPDATE`/`INSERT` khi lệch giá trị (`UPDATED`/`INSERTED`), bỏ qua ghi khi đã khớp (`NO_CHANGE`/`NO_DATA`), bảo đảm chạy lặp nhiều lần cho cùng kết quả (`MismatchRowCount = 0`).
 
 === Phân tích phân hệ Lịch hẹn PT & Nhân sự (`KB3`, `KB4` — `FL-17`)
 

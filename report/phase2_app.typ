@@ -45,10 +45,7 @@ Phân hệ đã hoàn thiện 100% và kiểm thử chạy thật trực tiếp 
 - *Bảng Hội viên đang tập & Check-out 1 chạm:* hiển thị danh sách lượt `ThoiGianRa IS NULL` tại chi nhánh hiện tại, cho phép lễ tân đóng lượt trực tiếp chỉ bằng 1 lần nhấn.
 - *Hồ sơ, gói tập & nhật ký cổng trực tiếp:* khi chọn một hội viên (`GET /api/checkin/members/:maHV`), hiển thị trạng thái tài khoản, hạng thành viên, toàn bộ gói đang sở hữu (ngày kích hoạt, ngày hết hạn, số buổi còn lại, phạm vi chi nhánh) và nhật ký từng lượt quét kèm độ trễ SQL (`ms`).
 
-#figure(
-  image("figures/ui_checkin.png", width: 98%),
-  caption: [Giao diện Quầy Lễ tân Check-in / Check-out (`CheckInTab.jsx`, bảng màu *Jade Pebble Morning*): quét thẻ `HV99990001` thành công trên `FitLifeHubPartitioned` (`9,62 ms < 50 ms`), cập nhật bảng đang tập và thẻ gói hội viên.],
-)
+#ui-figure("figures/ui_checkin.png", [Giao diện Quầy Lễ tân Check-in / Check-out (`CheckInTab.jsx`, bảng màu *Jade Pebble Morning*): quét thẻ `HV99990001` thành công trên `FitLifeHubPartitioned` (`9,62 ms < 50 ms`), cập nhật bảng đang tập và thẻ gói hội viên], 94%)
 
 === Danh sách chức năng Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`)
 
@@ -56,10 +53,7 @@ Phân hệ đã hoàn thiện 100% và kiểm thử chạy thật trực tiếp 
 - *Kiểm thử tranh chấp đồng thời 2 chi nhánh (`POST /api/checkin/race-test`):* dùng `Promise.all` bắn song song 2 yêu cầu `usp_CheckIn_VaoCong` cho cùng `HV99990001` tại `CN01` và `CN02` ở cùng một mốc thời gian — đúng 1 cổng thành công, cổng còn lại bị từ chối với mã lỗi `#53007` hoặc `#2601` (`UX_CHECK_IN_LuotMo`).
 - *Đặt lại Fixture `FL-08` 1 chạm (`POST /api/system/reset-fl08`) & các ca biên:* reset đồng bộ 4 hội viên mẫu `HV99990001`–`HV99990004` trên cả hai CSDL để demo kích hoạt `GYM12`, đóng lượt qua đêm (`HV99990002`), chặn ngoài giờ mở cửa (`03:00` $arrow$ `#53006`), từ chối vé `SPA1` sai chi nhánh (`HV99990003` tại `CN02` $arrow$ `#53008`) và chặn hội viên khóa (`HV99990004` $arrow$ `#53002`).
 
-#figure(
-  image("figures/ui_benchmark_lab.png", width: 98%),
-  caption: [Giao diện Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`): đối chiếu `KB1` Baseline (`32,42 ms`) vs. Tuned (`3,63 ms`, giảm `28,79 ms`), Race Test đồng thời 2 chi nhánh (`1/2` thành công) và kiểm thử ca biên `#53002`.],
-)
+#ui-figure("figures/ui_benchmark_lab.png", [Giao diện Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`): đối chiếu `KB1` Baseline (`32,42 ms`) vs. Tuned (`3,63 ms`, giảm `28,79 ms`), Race Test đồng thời 2 chi nhánh (`1/2` thành công) và kiểm thử ca biên `#53002`], 94%)
 
 == Phân hệ 2: Lịch hẹn PT & Quản lý nhân sự (`FL-21`)
 
@@ -158,10 +152,7 @@ Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/rou
 - *Báo cáo doanh thu ngày & Đối soát (`KB6` — `usp_BaoCao_DoanhThuNgay`, `usp_DoiSoat_DoanhThuNgay`):* chuyển nhanh giữa `SUMMARY` (`TH_DOANH_THU_NGAY`) và `SOURCE` (hóa đơn gốc có dấu), đối chiếu tốc độ và độ khớp (`MismatchRowCount = 0`), kèm nút đối soát có bảo vệ phân quyền quản lý chi nhánh (`#50608`).
 - *Quản trị chi nhánh & dịch vụ (`CN-TVP5/6` — `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu`):* khai trương chi nhánh mới (tự khởi tạo `TON_KHO = 0` cho mọi sản phẩm đang bán theo BR 7), sửa thông tin vận hành tại chỗ và bật/tắt dịch vụ kèm nhãn số cổng quét tham chiếu (minh họa chặn lỗi `#50005`).
 
-#figure(
-  image("figures/ui_reporting.png", width: 98%),
-  caption: [Giao diện Phân hệ Chi nhánh, Dịch vụ & Báo cáo thống kê (`ReportingTab.jsx` — `FL-23`): báo cáo lấp đầy 16 khung giờ `KB5` biên tháng `2026-12-01` và đối chiếu trực tiếp Baseline (`2,13 s`) vs. Tuned (`113 ms`, khớp 16/16 khung giờ).],
-)
+#ui-figure("figures/ui_reporting.png", [Giao diện Phân hệ Chi nhánh, Dịch vụ & Báo cáo thống kê (`ReportingTab.jsx` — `FL-23`): báo cáo lấp đầy 16 khung giờ `KB5` biên tháng `2026-12-01` và đối chiếu trực tiếp Baseline (`2,13 s`) vs. Tuned (`113 ms`, khớp 16/16 khung giờ)], 94%)
 
 == Quy trình cài đặt và chạy tái lập toàn hệ thống
 
