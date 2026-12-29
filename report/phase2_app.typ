@@ -17,6 +17,12 @@
   ]
 ]
 
+#let ui-figure(path, caption, width) = figure(
+  box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: width)),
+  caption: caption,
+  supplement: [Hình],
+)
+
 = Cài đặt ứng dụng demo gọi thủ tục trên mức ứng dụng
 
 Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục để demo trên mức ứng dụng"* của Giai đoạn 2, nhóm phát triển ứng dụng web 3 tầng *FitLife Hub Operations & Performance Portal* gọi trực tiếp toàn bộ 20 Stored Procedures trên SQL Server 2022, kết nối song song cả hai cơ sở dữ liệu *Baseline* (`FitLifeHub`) và *Tuned* (`FitLifeHubPartitioned`) để vừa vận hành nghiệp vụ phòng tập thực tế vừa đối chiếu tốc độ thực thi đến từng mili-giây (`ms`).
@@ -36,7 +42,7 @@ Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục 
   table.header([*Phân hệ (Ticket)*], [*Phụ trách*], [*Mã nguồn API & UI*], [*Stored Procedures ánh xạ*], [*Tiến độ*]),
   [Hội viên, Check-in & Performance Lab (`FL-20`)], [Bảo], [`routes/checkin.js` \ `CheckInTab.jsx` \ `BenchmarkLabTab.jsx`], [`usp_CheckIn_VaoCong` \ `usp_CheckIn_TraLuotMo` \ `usp_CheckIn_CheckOut` \ + reset fixture `FL-08`], [*Hoàn thiện*],
   [Lịch hẹn PT & Nhân sự (`FL-21`)], [Thư], [`routes/pt.js` \ `PtTab.jsx`], [`usp_LichHenPT_DatLich` \ `usp_LichHenPT_ChuyenTrangThai` \ `usp_LichHenPT_ChuyenGiaoPT` \ `usp_PT_TinhHoaHongThang` \ `usp_NhanVien_DieuChuyenChiNhanh`], [Khung sẵn sàng],
-  [Bán lẻ, Hóa đơn & Hạng (`FL-22`)], [Dung], [`routes/billing.js` \ `BillingTab.jsx`], [`usp_ThanhToanHoaDon` \ `usp_HuyHoaDonDaThanhToan` \ `usp_XetHangHangDem` \ `usp_DoiSoatHangTuHoaDon`], [Khung sẵn sàng],
+  [Bán lẻ, Hóa đơn & Hạng (`FL-22`)], [Dung], [`routes/billing.js` \ `BillingTab.jsx`], [`usp_ThanhToanHoaDon` \ `usp_HuyHoaDonDaThanhToan` \ `usp_XetHangHangDem` \ `usp_DoiSoatHangTuHoaDon`], [*Hoàn thiện*],
   [Chi nhánh & Báo cáo (`FL-23`)], [Đăng], [`routes/reporting.js` \ `ReportingTab.jsx`], [`usp_BaoCao_LapDayTheoGio` \ `usp_BaoCao_DoanhThuNgay` \ `usp_DoiSoat_DoanhThuNgay` \ `usp_ChiNhanh_TaoMoi` \ `usp_ChiNhanh_CapNhatThongTinVaDichVu` \ `usp_ChiNhanh_DoiTrangThai`], [Khung sẵn sàng],
 )
 #set text(size: 10.5pt)
@@ -78,14 +84,47 @@ Sử dụng router `api/src/routes/pt.js` và giao diện `web/src/tabs/PtTab.js
 
 == Phân hệ 3: Bán lẻ, Tồn kho, Hóa đơn & Điểm thưởng (`FL-22`)
 
-Sử dụng router `api/src/routes/billing.js` và giao diện `web/src/tabs/BillingTab.jsx`, ánh xạ 4 thủ tục nghiệp vụ bán lẻ và chương trình thân thiết:
+Phân hệ đã hoàn thiện, gồm router `api/src/routes/billing.js` và giao diện `web/src/tabs/BillingTab.jsx`. Màn hình có 4 chế độ: *Thanh toán* (`KB7`), *Hủy hóa đơn* (`KB8`), *Xét hạng đêm* (`KB9`) và *Tra cứu* (`BL-TV1`, `BL-TV5`). Sau mỗi thao tác ghi, ứng dụng đọc lại dữ liệu và đặt giá trị *trước* và *sau* cạnh nhau, nhờ đó người xem thấy ngay thủ tục đã đổi những bảng nào.
 
-- *Tra cứu hội viên theo SĐT & lập/thanh toán hóa đơn (`BL-TV1`, `KB7` — `usp_ThanhToanHoaDon`):* hiển thị hạng, điểm thưởng, trừ tồn kho nguyên tử, cấp gói đã mua, tích/dùng điểm và hỗ trợ nhấn *Gửi lặp thanh toán* với cùng `MaYeuCau` để chứng minh chống xử lý lặp (*idempotent*, `0,415 ms` trên Tuned).
-- *Hủy hóa đơn đã thanh toán trong 7 ngày (`KB8` — `usp_HuyHoaDonDaThanhToan`):* hoàn tồn kho, hủy gói chưa dùng & lịch PT `Đã đặt`, hoàn/thu hồi điểm, trừ chi tiêu ngày gốc và ghi giảm doanh thu ngày hủy; minh họa chặn hủy khi gói đã check-in hoặc có buổi PT hoàn thành (`#51026`).
-- *Xét lại hạng hội viên hằng đêm (`KB9` — `usp_XetHangHangDem`) và Đối soát từ hóa đơn (`usp_DoiSoatHangTuHoaDon`):* chạy cập nhật 80.000 hội viên theo từng lô `5.000` người và đối chiếu thời gian đọc `TH_CHI_TIEU_NGAY` (`63 ms`) so với quét hóa đơn gốc (`178–240 ms`).
-- *Tra cứu 20 giao dịch điểm gần nhất (`BL-TV5`):* đối chiếu trực tiếp tốc độ Baseline (`25,79 ms`) so với Tuned có `I5` (`0,082 ms`).
+Ứng dụng không lập hóa đơn mới. Các ca demo dùng 9 hóa đơn mẫu có mã bắt đầu bằng `HD9922`; nút *Tạo lại dữ liệu demo* (`POST /api/billing/reset-fixture`) đưa chúng về trạng thái ban đầu trên cả hai CSDL. Người dùng cũng có thể nhập mã của một hóa đơn bất kỳ.
 
-#ui-slot("Phân hệ Bán lẻ, Hóa đơn & Điểm thưởng (BillingTab.jsx)", "Chèn ảnh chụp màn hình thanh toán nguyên tử KB7, hủy hóa đơn KB8 và xét hạng KB9 sau khi hoàn tất FL-22 vào report/figures/ui_billing.png")
+Bốn hình trong mục này chụp ngày 29/12/2026 trên máy cá nhân với bộ dữ liệu `benchmark`. Hai CSDL trên máy này đặt tên `FitLifeDemo` (Baseline) và `FitLifeDemoTuned` (Tuned), tạo từ cùng các script với `FitLifeHub` và `FitLifeHubPartitioned`.
+
+=== Thanh toán hóa đơn (`KB7`, `POST /api/billing/thanh-toan`)
+
+- *Chức năng:* chọn hóa đơn, hình thức thanh toán và số điểm muốn dùng, sau đó API gọi `dbo.usp_ThanhToanHoaDon`. Trong một giao dịch, thủ tục trừ tồn kho, cấp gói, ghi bút toán điểm, cộng chi tiêu 12 tháng, nâng hạng và cộng doanh thu ngày của chi nhánh.
+- *Ví dụ ở hình dưới:* hội viên Silver đã chi `18.500.000` đ trả hóa đơn `2.850.000` đ gồm một sản phẩm và một gói. Tồn kho giảm từ `5.139` xuống `5.138`, hội viên được cộng `28` điểm, chi tiêu 12 tháng đạt `21.350.000` đ nên lên hạng Gold.
+- *Chống thanh toán lặp:* nút *Bấm thanh toán lần nữa* gọi lại thủ tục trên hóa đơn đã trả. Nút *Gửi 2 yêu cầu cùng lúc* dùng `Promise.all` gửi hai yêu cầu song song, giống trường hợp cổng thanh toán gọi lại hai lần. Thủ tục khóa dòng `HOA_DON` bằng `UPDLOCK, HOLDLOCK` rồi mới kiểm tra trạng thái, vì vậy yêu cầu đến sau phải chờ, thấy hóa đơn đã thanh toán và nhận lại kết quả cũ mà không ghi thêm. Ràng buộc `UNIQUE` trên `LICH_SU_DIEM.MaYeuCau` là lớp bảo vệ thứ hai cho sổ điểm.
+- *Các ca bị từ chối:* không đủ tồn kho (`#51008`) và hội viên bị khóa mua gói (`#51012`). Toàn bộ giao dịch được hoàn tác, màn hình hiển thị mã lỗi và cho thấy dữ liệu giữ nguyên.
+- *So sánh Baseline và Tuned (`POST /api/billing/compare-kb7`):* chạy cùng một hóa đơn 5 lần xen kẽ trên hai CSDL, mỗi lần đều `ROLLBACK`, rồi lấy trung vị. Ở lượt chụp, thời gian giảm từ `28,38 ms` xuống `4,26 ms` nhờ `I4`, tức mỗi hóa đơn nhanh hơn `24,12 ms`.
+
+#ui-figure("figures/ui_billing_kb7.png", [Thanh toán hóa đơn `KB7`: dữ liệu trước và sau giao dịch, so sánh Baseline và Tuned], 82%)
+
+=== Hủy hóa đơn trong 7 ngày (`KB8`, `POST /api/billing/huy-hd`)
+
+- *Chức năng:* chọn quản lý duyệt, xác nhận trong hộp thoại rồi gọi `dbo.usp_HuyHoaDonDaThanhToan`. Thủ tục hoàn tồn kho, hủy gói chưa dùng và các lịch PT đang đặt, trả điểm đã dùng, thu hồi điểm đã tích, trừ chi tiêu ở ngày thanh toán gốc và ghi giảm doanh thu ở ngày hủy.
+- *Ví dụ ở hình dưới:* hủy hóa đơn `3.630.000` đ, nhập lại `2` sản phẩm, trả `50` điểm đã dùng và thu hồi `36` điểm đã tích. Chi tiêu 12 tháng còn `18.500.000` đ, thấp hơn mức Gold, nhưng hạng chỉ được hạ khi chạy `KB9`. Hóa đơn thu từ ngày 10/12 nhưng khoản giảm được ghi vào ngày hủy, nên doanh thu ngày 12/12 của chi nhánh giảm từ `5.533.500` đ xuống `1.903.500` đ.
+- *Các ca biên:* hủy đúng 7 ngày 0 giây được chấp nhận; quá 7 ngày 1 giây bị chặn (`#51024`); gói đã có lượt check-in bị chặn (`#51026`).
+
+#ui-figure("figures/ui_billing_kb8.png", [Hủy hóa đơn `KB8`: hoàn kho, đảo bút toán điểm, trừ chi tiêu và doanh thu], 80%)
+
+=== Xét hạng hằng đêm và đối soát (`KB9`, `POST /api/billing/xet-hang`, `POST /api/billing/doi-soat-hang`)
+
+- *Xét hạng:* `dbo.usp_XetHangHangDem` cộng chi tiêu 12 tháng từ `TH_CHI_TIEU_NGAY`, rồi cập nhật chi tiêu và hạng theo lô `5.000` hội viên. Trong hình, hội viên vừa bị hủy hóa đơn ở `KB8` xuống từ Gold còn Silver. Cả lượt chạy xét `80.006` hội viên, chỉ hạ hạng đúng `1` người này và không ghi lại các hội viên không thay đổi.
+- *Đối soát:* `dbo.usp_DoiSoatHangTuHoaDon` tính lại từ `HOA_DON` và liệt kê hội viên có số liệu lệch. Trong hình, đối soát ngay sau khi xét hạng cho kết quả khớp hoàn toàn, `0` hội viên lệch. Nếu nạp thêm dữ liệu mẫu của `FL-08`, bốn hội viên `HV9999*` sẽ bị báo lệch, vì hóa đơn của họ được chèn thẳng mà không qua `KB7`.
+- *So sánh hai nguồn dữ liệu (`POST /api/billing/compare-kb9`):* chỉ so cùng một việc là cộng chi tiêu 12 tháng theo hội viên. Hai cách cho cùng kết quả; ở lượt chụp, đọc `TH_CHI_TIEU_NGAY` mất `90,87 ms`, nhanh hơn `40,14 ms` so với đọc `HOA_DON` (`131,01 ms`). Thời gian của cả hai thủ tục được ghi riêng và không đem so trực tiếp, vì `usp_XetHangHangDem` còn phải đối chiếu và cập nhật `80.000` hội viên, trong khi `usp_DoiSoatHangTuHoaDon` chỉ đọc.
+
+#ui-figure("figures/ui_billing_kb9.png", [Xét hạng `KB9`, đối soát từ hóa đơn gốc và so sánh hai nguồn dữ liệu], 80%)
+
+=== Tra cứu tại quầy (`BL-TV1`, `BL-TV5`)
+
+- *Tìm hội viên theo số điện thoại (`BL-TV1`, `GET /api/billing/tra-sdt`):* trả họ tên, hạng và điểm hiện có. Tuned dùng `I6`.
+- *20 giao dịch điểm gần nhất (`BL-TV5`, `GET /api/billing/lich-su-diem`):* Tuned dùng `I5`, chỉ mục đã sắp sẵn theo thời điểm giảm dần nên không cần bước sắp xếp.
+- Mỗi lần tra cứu chạy trên cả hai CSDL và hiển thị trung vị. Ở lượt chụp, `BL-TV1` giảm từ `19,53 ms` xuống `2,77 ms`, `BL-TV5` giảm từ `21,6 ms` xuống `4,43 ms`.
+
+#ui-figure("figures/ui_billing_tracuu.png", [Tra cứu hội viên theo SĐT và lịch sử điểm trên hai CSDL], 92%)
+
+*Lưu ý khi đọc số đo:* thời gian trong ứng dụng gồm cả đường truyền từ API tới SQL Server, nên lớn hơn số đo bên trong SQL Server ở chương 5 (ví dụ `BL-TV5` trên Tuned là `0,082 ms`). Hai cách đo cho cùng kết luận.
 
 == Phân hệ 4: Chi nhánh, Dịch vụ & Báo cáo thống kê (`FL-23`)
 

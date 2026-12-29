@@ -44,7 +44,7 @@ Toàn bộ lược đồ, thủ tục, kiểm thử đồng thời và đo hiệ
 - *Cô lập giao dịch:* bật `READ_COMMITTED_SNAPSHOT ON` (`RCSI`) trên cả hai cơ sở dữ liệu đối chứng (`FitLifeHub` không phân vùng và `FitLifeHubPartitioned` có phân vùng tháng trên `CHECK_IN`). Các lượt đọc thông thường chạy dưới phiên bản dòng (không chặn ghi), còn các bước đọc để quyết định ghi lấy khóa tường minh (`UPDLOCK, HOLDLOCK`) và xác thực lại sau khi giữ khóa.
 - *Thứ tự khóa cập nhật dùng chung chống deadlock* (`docs/demo-contract.md`):
   `NHAN_VIEN` $arrow$ `HOA_DON` $arrow$ `HOI_VIEN` $arrow$ `TON_KHO` $arrow$ `GOI_DA_MUA` $arrow$ `CHECK_IN` $arrow$ `LICH_HEN_PT` $arrow$ `LICH_SU_DIEM` $arrow$ `TH_CHI_TIEU_NGAY` $arrow$ `TH_DOANH_THU_NGAY`.
-  Mọi thủ tục tuân thủ cùng thứ tự (bỏ qua bảng không dùng), khóa nhiều dòng theo khóa chính tăng dần (riêng `TON_KHO` theo `(MaCN, MaSP)`). Tác vụ xét hạng hằng đêm `KB9` dùng khóa ứng dụng `sp_getapplock` (`FitLife_XetHangHangDem`) phối hợp với luồng bán lẻ.
+  Mọi thủ tục tuân thủ cùng thứ tự (bỏ qua bảng không dùng), khóa nhiều dòng theo khóa chính tăng dần (riêng `TON_KHO` theo `(MaCN, MaSP)`). Ngoại lệ là `KB8`: thủ tục khóa các gói của hóa đơn trước khi hoàn `TON_KHO`, vì phải biết gói chưa được dùng rồi mới hoàn kho. Thứ tự này không tạo vòng chờ với `KB7`, vì `KB7` chỉ chèn gói mới chứ không khóa gói đã có. Tác vụ xét hạng hằng đêm `KB9` dùng khóa ứng dụng `sp_getapplock` (`FitLife_XetHangHangDem`) phối hợp với luồng bán lẻ.
 
 === Quy mô dữ liệu benchmark tất định (`seed = 262701`)
 
@@ -130,7 +130,7 @@ Trong 15 nhóm kịch bản/truy vấn trọng điểm trên, có *5 nhóm chỉ
   ),
   table.cell(colspan: 15, fill: luma(240), align: left)[*Nhóm 1: 6 bảng giao dịch lớn ($>= 140.000$ dòng) — Trọng tâm tối ưu Index & Partition*],
   align(left)[`CHECK_IN` (6,42M)], mcell("R,I"), mcell("R,U"), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), [5/2], [Part, `UX`, `I2`],
-  align(left)[`CHI_TIET_HOA_DON` (227k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R"), mcell("R"), mcell(""), [5/1], [`PK (MaHD)`],
+  align(left)[`CHI_TIET_HOA_DON` (227k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R"), mcell(""), mcell(""), [4/1], [`PK (MaHD)`],
   align(left)[`LICH_SU_DIEM` (174k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,I"), mcell("R,I"), mcell(""), mcell(""), [2/2], [`UQ`, `I4`, `I5`],
   align(left)[`HOA_DON` (164k)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R,U"), mcell("R"), mcell(""), [6/2], [`PK`, `I1`],
   align(left)[`LICH_HEN_PT` (160k)], mcell(""), mcell(""), mcell("R,I"), mcell("R,U"), mcell("R"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R,U"), mcell(""), mcell("R"), [6 / *3*], [`2×UX`, `I3`],
@@ -141,7 +141,7 @@ Trong 15 nhóm kịch bản/truy vấn trọng điểm trên, có *5 nhóm chỉ
   table.cell(colspan: 15, fill: luma(240), align: left)[*Nhóm 3: 10 bảng hồ sơ & danh mục cấu hình (`HOI_VIEN` 80k; 9 bảng nhỏ 5–148 dòng)*],
   align(left)[`HOI_VIEN` (80k)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,U"), mcell("R,U"), mcell("R,U"), mcell(""), [5 / *3*], [`PK`, `UX`, `I6`],
   align(left)[`LICH_SU_CONG_TAC` (148)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R,I,U"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), [2/1], [`UQ`, `UX`],
-  align(left)[`NHAN_VIEN` (135)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell("R,U"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), [4/1], [`PK`],
+  align(left)[`NHAN_VIEN` (135)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell("R,U"), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), [5/1], [`PK`],
   align(left)[`TON_KHO` (72)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("U"), mcell("U"), mcell(""), mcell("I"), [0 / *3*], [`PK` (Lock)],
   align(left)[`CHI_NHANH_DICH_VU` (60)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R,I,D"), [3/1], [`PK`],
   align(left)[`CONG_QUET` (48)], mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [2/0], [`PK`],
@@ -513,8 +513,8 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
   [*KB6*], [Doanh thu 12 tháng toàn chuỗi (`SRC` $arrow$ `SUM`)], [`2.796 ms` $arrow$ *`19 ms`*], [`-2,78 s`], [`8.987` $arrow$ `55`],
   [*KB7*], [Thanh toán hóa đơn (`KB7a`–`KB7d`)], [`26,3–28,2 ms` $arrow$ *`0,4–5,4 ms`*], [`-21,1–26,1 ms`], [`2.225–2.406` $arrow$ `12–201`],
   [*KB8a*], [Hủy hóa đơn có gói chưa dùng], [`1.589 ms` $arrow$ *`85,3 ms`*], [`-1,50 s`], [`66.821` $arrow$ `4.922`],
-  [*KB8b*], [Hủy hóa đơn chỉ có sản phẩm], [`28,4 ms` $arrow$ *`3,1 ms`*], [`-25,3 ms`], [`2.296` $arrow$ `96`],
-  [*KB9*], [Tổng chi tiêu 12 tháng (`HOA_DON` $arrow$ `THCT`)], [`178–240 ms` $arrow$ *`63,0 ms`*], [`-115–177 ms`], [`10.315` $arrow$ `901`],
+  [*KB8b*], [Hủy hóa đơn chỉ có sản phẩm], [`28,4 ms` $arrow$ *`3,2 ms`*], [`-25,2 ms`], [`2.296` $arrow$ `94`],
+  [*KB9*], [Xét hạng cả thủ tục (80.000 HV, 16 lô)], [`484 ms` $arrow$ `544 ms` (dao động giữa các lượt)], [— (không index nào giúp)], [Bước cộng chi tiêu: `901` LR, `63 ms`],
   [*BL-TV1*], [Tra hội viên theo SĐT (warm / cold)], [`13,0 ms` $arrow$ *`0,06 ms`* (`29` $arrow$ `4 ms`)], [`-13,0 ms` (`-25 ms`)], [`1.750` $arrow$ `6`],
   [*BL-TV5*], [20 giao dịch điểm gần nhất (warm / cold)], [`25,8 ms` $arrow$ *`0,08 ms`* (`50` $arrow$ `4–8 ms`)], [`-25,7 ms` (`-42 ms`)], [`2.218` $arrow$ `6`],
 )
@@ -619,6 +619,83 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
 
 - *Đo cache lạnh (`CHECKPOINT; DBCC DROPCLEANBUFFERS`, 3 lượt độc lập):* `BL-TV1`: `24,8–29,0 ms` (`1.736` read-ahead) $arrow$ *`0–4,1 ms`* (`6` physical, `0` read-ahead); `BL-TV5`: `41,4–50,1 ms` (`2.206` read-ahead) $arrow$ *`4,2–8,4 ms`* (`6` physical); `KB8_DIEM`: `93,0–130,4 ms` (`2.206` read-ahead) $arrow$ *`0–4,1 ms`* (`3` physical).
 - *Chi phí ghi (`D0` $arrow$ `D1`):* Bộ 3 chỉ mục bán lẻ (`I4`–`I6`) chiếm `23,20 MB` (tạo mất `397 ms`); `INSERT` 1 bút toán `LICH_SU_DIEM` tăng `+0,06 ms` (`+8` LR khi commit); `UPDATE HOI_VIEN` điểm/hạng tăng `+0` LR; `INSERT` 1 hội viên mới tăng `+8` LR.
+
+==== Giải pháp cho vấn đề 4 của đề: chi phí tính lại hạng hội viên
+
+Đề nêu hiện trạng mỗi lần thanh toán đều cộng lại hóa đơn 12 tháng để xét hạng và tính điểm, làm chậm thao tác in hóa đơn. Phân hệ tách việc này thành hai phần:
+
+- *Lúc thanh toán (`KB7`):* `HOI_VIEN` lưu sẵn `ChiTieu12Thang`, `HangHoiVien` và `DiemHienCo`. Thủ tục chỉ cộng thêm giá trị hóa đơn vừa trả rồi so với ngưỡng `20` và `50` triệu đồng để nâng hạng.
+- *Ban đêm (`KB9`):* tổng 12 tháng thay đổi theo ngày dù hội viên không mua thêm, vì hóa đơn cũ rơi khỏi cửa sổ. Việc tính lại và hạ hạng được dồn vào một lần chạy lúc 02:00, đọc từ `TH_CHI_TIEU_NGAY` thay vì hóa đơn gốc.
+
+#set text(size: 8.6pt)
+#table(
+  columns: (2.3fr, 1.25fr, 1.25fr, 1.9fr),
+  align: (left, right, right, left),
+  table.header([*Cách lấy chi tiêu 12 tháng của một hội viên*], [*Logical reads*], [*Thời gian*], [*Ghi chú*]),
+  [Cộng lại từ `HOA_DON`, Baseline], [`2.732`], [`28,0 ms`], [Quét toàn bộ `163.872` hóa đơn],
+  [Cộng lại từ `HOA_DON`, Tuned (có `I1`)], [`12`], [`0,04 ms`], [Hội viên trong phép đo có 3 hóa đơn; số trang đọc tăng theo số hóa đơn],
+  [*Đọc cột lưu sẵn `ChiTieu12Thang`*], [*`3`*], [—], [Dòng `HOI_VIEN` này `KB7` vẫn phải đọc để khóa, nên không tốn thêm lượt đọc],
+)
+#set text(size: 10.5pt)
+
+Số liệu đo ngày 28/12/2026 trên bộ `benchmark`, thời gian là trung bình 100 lần gọi. Chỉ mục `I1` cũng làm phép cộng lại nhanh lên, nhưng cách lưu sẵn vẫn được chọn vì chi phí không phụ thuộc số hóa đơn của hội viên, và cùng một giá trị phục vụ cả thanh toán, tra cứu lẫn báo cáo hạng. Đổi lại, dữ liệu lưu sẵn có thể lệch với hóa đơn gốc, nên phân hệ có thêm `usp_DoiSoatHangTuHoaDon` để đối soát.
+
+==== Thanh toán nguyên tử và chống xử lý lặp (`KB7`)
+
+`usp_ThanhToanHoaDon` chạy trong một giao dịch với `XACT_ABORT ON`; một bước lỗi thì toàn bộ được hoàn tác. Các bước chính:
+
++ Xin khóa ứng dụng `FitLife_XetHangHangDem` ở chế độ *Shared*, chờ tối đa 5 giây (`#51011`). Các quầy không chặn nhau, nhưng không quầy nào thanh toán xen vào lúc `KB9` đang chạy.
++ Khóa dòng `HOA_DON` bằng `UPDLOCK, HOLDLOCK` rồi đọc trạng thái. Hóa đơn đã thanh toán thì trả kết quả cũ và dừng.
++ Khóa dòng `HOI_VIEN`, kiểm tra trạng thái hội viên và số điểm dùng. Nhờ khóa này, hai quầy không thể cùng tiêu một số điểm.
++ Tính ưu đãi hạng, phân bổ tiền giảm do điểm vào từng dòng và ghi `GiamGiaDong`.
++ Trừ tồn bằng một câu `UPDATE ... WHERE SoLuongTon >= @SL` theo thứ tự `MaSP` tăng dần. Kiểm tra và trừ nằm trong cùng một câu lệnh nên tồn không thể âm.
++ Cấp gói, ghi bút toán điểm, cập nhật hội viên, cộng `TH_CHI_TIEU_NGAY`, sau đó mới tới `TH_DOANH_THU_NGAY` và chốt hóa đơn. Dòng doanh thu `(Ngay, MaCN)` bị mọi quầy của chi nhánh cùng ghi, nên được đặt gần cuối để giữ khóa ngắn nhất.
+
+==== Tách riêng tác động của chỉ mục và của việc sửa câu lệnh (`KB8`)
+
+#set text(size: 8.6pt)
+#table(
+  columns: (1.9fr, 1.35fr, 1.35fr, 1.35fr, 1.35fr),
+  align: (left, right, right, right, right),
+  table.header([*`KB8a`: hủy hóa đơn có gói chưa dùng*], [*Baseline*], [*Chỉ thêm `I4`–`I6`*], [*Thêm index và sửa câu lệnh*], [*Thêm index trên `CHECK_IN`, `LICH_HEN_PT`*]),
+  [Thời gian cả thủ tục], [`1.589 ms`], [`1.649 ms`], [*`85,27 ms`*], [`2,08 ms`],
+  [Logical reads cả thủ tục], [`66.821`], [`64.597`], [*`4.922`*], [`105`],
+  [Trong đó `CHECK_IN`], [`60.217`], [`60.217`], [*`546`*], [`3`],
+  [Trong đó `LICH_SU_DIEM`], [`2.222`], [`16`], [*`15`*], [`15`],
+)
+#set text(size: 10.5pt)
+
+- Chỉ thêm chỉ mục không làm `KB8a` nhanh hơn, vì gần như toàn bộ thời gian nằm ở bước quét `6,42` triệu dòng `CHECK_IN`. Phần cải thiện đến từ điều kiện `c.ThoiGianVao >= @KichHoatSomNhat`: gói chỉ có lượt vào kể từ lúc kích hoạt, nên SQL Server tìm thẳng tới mốc đó trên clustered index theo `ThoiGianVao`. Số `546` đo ở bản sửa đầu, lấy mốc là ngày thanh toán; bản cuối lấy mốc kích hoạt để không sót lượt vào nào, đọc `547` trang nếu gói đã kích hoạt và `0` trang nếu chưa.
+- Cột cuối nhanh nhất nhưng không được chọn. Chỉ mục `CHECK_IN (MaGoiDaMua)` nặng `199,39 MB` và phải cập nhật ở mỗi lượt quét thẻ, trong khi `KB8` chỉ chạy khoảng `15` lần mỗi ngày.
+- `KB8` vẫn cần được tối ưu dù ít chạy, vì trong lúc xử lý nó giữ khóa trên hóa đơn, hội viên và các gói. Giao dịch kéo dài `1,6` giây thì thanh toán hoặc check-in cần đúng những dòng đó phải chờ theo.
+
+==== Xét hạng hằng đêm (`KB9`)
+
+- `usp_XetHangHangDem` cộng chi tiêu trong khoảng `(D − 12 tháng, D]` vào bảng tạm, rồi cập nhật `HOI_VIEN` theo lô `5.000` người, mỗi lô một giao dịch. Chỉ những dòng có chi tiêu hoặc hạng thay đổi mới bị ghi.
+- Cả lần chạy cho `80.000` hội viên mất khoảng `0,5` giây (`484`–`586 ms` ở các cấu hình), không chỉ mục nào giúp nhanh hơn. Khoảng `320.000` trong `329.193` logical reads nằm ở bảng tạm.
+- Thủ tục giữ khóa ứng dụng ở chế độ *Exclusive* suốt lần chạy, nên phải chờ các giao dịch bán lẻ đang mở kết thúc. Chạy lại cùng ngày cho cùng kết quả (ca `X02`), vì mỗi lần đều cộng lại từ bảng tổng hợp chứ không cộng dồn.
+
+==== Kiểm thử đồng thời của phân hệ Bán lẻ
+
+Mỗi ca dùng hai phiên `sqlcmd` chạy song song trên `FitLifeHubPartitioned` (bộ `benchmark`, ngày 28/12/2026). Phiên A cố ý giữ giao dịch bằng `WAITFOR DELAY`, nên thời gian chờ dưới đây chỉ chứng minh phiên B có bị chặn, không phải số đo hiệu năng.
+
+#set text(size: 8.6pt)
+#table(
+  columns: (1.75fr, 1.75fr, 2.5fr, 0.6fr),
+  align: (left, left, left, center),
+  table.header([*Tình huống*], [*Cách chạy (`tests/banle/`)*], [*Kết quả quan sát*], [*Đạt*]),
+  [Hai quầy cùng thanh toán một hóa đơn], [`race_FL03_phien_A.sql` \ `race_FL03_phien_B.sql`], [Phiên B chờ `8.225 ms`, rồi nhận lại kết quả cũ (`RETURN 1`). Hóa đơn có đúng `1` bút toán tích điểm và `1` gói được cấp.], [*PASS*],
+  [Hai quầy tranh món hàng cuối cùng], [`race_ton_kho_phien_A.sql` \ `race_ton_kho_phien_B.sql`], [Phiên B chờ `4.001 ms`, rồi bị từ chối với `#51008`. Tồn kho bằng `0`, không âm; hóa đơn của phiên B vẫn chờ thanh toán.], [*PASS*],
+  [Xét hạng chạy khi quầy đang thanh toán], [`race_FL12_phien_A.sql` \ `race_FL12_phien_B.sql`], [`KB9` chờ giao dịch thanh toán xong mới chạy, tổng cộng `8.735 ms`, không lỗi.], [*PASS*],
+  [Hủy hóa đơn khi HLV đang chốt buổi tập], [`FL-10`, phối hợp với phân hệ PT], [Hai thứ tự đều chỉ một bên thành công, không deadlock (xem bảng ở mục kế tiếp).], [*PASS*],
+)
+#set text(size: 10.5pt)
+
+==== Hạn chế
+
+- `KB8a` còn `85 ms`, phần lớn do quét `LICH_HEN_PT` (`4.280` logical reads). Nhóm chấp nhận mức này để không thêm chi phí ghi cho luồng đặt lịch PT.
+- Khi `KB9` chạy, quầy thanh toán phải chờ. Lịch 02:00 nằm ngoài giờ mở cửa và mỗi lần chạy khoảng `0,5` giây nên ảnh hưởng không đáng kể.
+- Dòng doanh thu ngày của mỗi chi nhánh vẫn là điểm ghi chung. Với cao điểm `200` hóa đơn mỗi giờ trên toàn chuỗi, nhóm chưa thấy cần tách nhỏ dòng này.
 
 === Tổng hợp kết quả kiểm thử chức năng và đồng thời (`FL-08` – `FL-14`)
 

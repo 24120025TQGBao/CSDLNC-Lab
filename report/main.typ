@@ -184,7 +184,7 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
   [*100%*],
   [Hoàn thành toàn bộ thủ tục báo cáo & quản trị chi nhánh, đo kiểm đầy đủ 4 cấu hình `C1`–`C4`, phát hiện điểm tối ưu `DOP=8` trong `usp_BaoCao_LapDayTheoGio` và xác nhận `0` sai lệch đối soát KB6.],
   [24120175], [Nguyễn Hoàng Như Dung],
-  [Đặc tả kịch bản & mẫu phân tích truy vấn Bán lẻ – Tồn kho – Hóa đơn – Điểm thưởng (10 truy vấn); cài thủ tục KB7 thanh toán nguyên tử (`FL-03`), KB8 hủy hóa đơn 7 ngày (`FL-04`), KB9 xét hạng hằng đêm & SQL Agent job (`FL-12`); review Clustered Index 9 bảng, benchmark 3 index `B1`–`B3` (`I4`–`I6`), sửa KB8 dùng `@KichHoatSomNhat`, đo cache lạnh & chi phí ghi (`feature/index-banle`); chuẩn bị module ứng dụng `FL-22`.],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn Bán lẻ – Tồn kho – Hóa đơn – Điểm thưởng (10 truy vấn); cài thủ tục KB7 thanh toán nguyên tử (`FL-03`), KB8 hủy hóa đơn 7 ngày (`FL-04`), KB9 xét hạng hằng đêm & SQL Agent job (`FL-12`); review Clustered Index 9 bảng, benchmark 3 index `B1`–`B3` (`I4`–`I6`), sửa KB8 dùng `@KichHoatSomNhat`, đo cache lạnh & chi phí ghi (`feature/index-banle`); xây dựng phân hệ Bán lẻ, Hóa đơn & Hạng của ứng dụng demo (`FL-22`).],
   [*100%*],
   [Hoàn thành toàn bộ thủ tục bán lẻ (`FL-03`/`FL-04`/`FL-12` đạt 47/47 ca test), benchmark đầy đủ warm/cold cache & write penalty, loại được index 199 MB trên `CHECK_IN` nhờ tối ưu câu lệnh KB8.],
 )
