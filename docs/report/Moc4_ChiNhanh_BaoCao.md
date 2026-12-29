@@ -457,6 +457,4 @@ Toàn bộ 8 ảnh chụp Actual Execution Plan từ **SSMS** đã được lưu
 - [x] Đã giải thích rõ lý do giữ `I2` và bác bỏ `H2`.
 - [x] Đã hoàn thiện sơ đồ + mô tả quy trình đối soát bảo vệ (`usp_DoiSoat_DoanhThuNgay`).
 - [x] Đã nhúng đủ 8 ảnh Execution Plan từ SSMS vào `docs/report/figures/` và đối chiếu khớp số liệu từng chú thích ở Mục 7 (gồm ghi chú phân biệt Hình 8 là ca `3C` 1 tháng).
-- [ ] *(Khuyến nghị)* Dọn các file trùng đuôi `.png.png` cũ trong `docs/report/figures/` trước khi commit.
-- [ ] Chụp 3 ảnh giao diện Demo App FL-23 (KB5, KB6, FL-07 chặn `#50005`) chèn vào Mục 8.
 - [ ] Kiểm tra khớp số liệu với phần `FL-13/FL-16` của Bảo khi xuất PDF nộp nhóm.
