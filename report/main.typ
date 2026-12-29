@@ -574,8 +574,7 @@ Các phụ thuộc hàm (PTH) được xác định theo ý nghĩa nghiệp vụ
 	[MaHV],
 	[
 		MaHV -> HoTen, SDT, Email, CCCD, GioiTinh, NgaySinh, NgayDangKy, TrangThai, DiemHienCo, HangHoiVien, ChiTieu12Thang.
-
-		CCCD -> MaHV (khi CCCD khác NULL).
+		*(CCCD duy nhất có điều kiện khi khác NULL — không phải PTH toàn quan hệ.)*
 	],
 	[BCNF],
 
@@ -688,8 +687,8 @@ Các phụ thuộc hàm (PTH) được xác định theo ý nghĩa nghiệp vụ
 
 *Dạng chuẩn 3 (3NF) và BCNF.* Trong các quan hệ ở bảng trên được ghi BCNF, mọi vế trái của PTH đều là khóa hoặc siêu khóa. Ba quan hệ còn lại không đạt 3NF vì các lý do sau:
 
-- *CHECK_IN và LICH_HEN_PT:* MaHV được xác định bởi MaGoiDaMua (qua GOI_DA_MUA và HOA_DON). Do đó tồn tại phụ thuộc bắc cầu MaCheckIn → MaGoiDaMua → MaHV (tương tự với MaLichHen). Nhóm giữ MaHV trong hai quan hệ này có chủ đích: tra cứu lịch sử theo hội viên và kiểm tra quyền vào cổng không phải nối qua HOA_DON và CHI_TIET_HOA_DON, phù hợp yêu cầu phản hồi dưới 50 ms. Tính nhất quán của MaHV được bảo đảm bởi thủ tục tạo bản ghi (hoặc trigger) kiểm tra MaHV trùng với hội viên của hóa đơn phát sinh gói.
-- *CHI_TIET_HOA_DON:* LoaiDong được suy ra từ cặp (MaSP, MaGoi) theo ràng buộc XOR (dòng có MaSP là loại SP, dòng có MaGoi là loại GOI). Cột này được giữ để lọc dòng theo loại mà không cần kiểm tra NULL; ràng buộc CHECK bảo đảm nhất quán.
+- *CHECK_IN và LICH_HEN_PT:* MaHV được xác định bởi MaGoiDaMua (qua GOI_DA_MUA và HOA_DON). Do đó tồn tại phụ thuộc bắc cầu MaCheckIn → MaGoiDaMua → MaHV (tương tự với MaLichHen). Nhóm giữ MaHV trong hai quan hệ này có chủ đích: tra cứu lịch sử theo hội viên và kiểm tra quyền vào cổng không phải nối qua HOA_DON và CHI_TIET_HOA_DON, phù hợp yêu cầu phản hồi dưới 50 ms. Tính nhất quán của MaHV được bảo đảm bởi hai lớp: thủ tục tạo bản ghi luôn đối chiếu MaHV trùng với hội viên trên hóa đơn phát sinh gói, và hóa đơn đã thanh toán (`RB17`/`RB18`) bất biến không cho phép đổi `HOA_DON.MaHV`, triệt tiêu bất thường cập nhật.
+- *CHI_TIET_HOA_DON:* LoaiDong là thuộc tính phân biệt loại (*type discriminator*) được suy ra từ mẫu khác `NULL` của cặp `(MaSP, MaGoi)` theo ràng buộc XOR (dòng có `MaSP` là loại `SP`, dòng có `MaGoi` là loại `GOI`; kèm ràng buộc bộ `LoaiDong = 'GOI'` $arrow.r.double$ `SoLuong = 1`). Cột này được giữ để lọc dòng theo loại mà không cần kiểm tra `NULL`; ràng buộc `CHECK` bảo đảm nhất quán tuyệt đối.
 
 *Các quan hệ đạt chuẩn dù có dữ liệu suy diễn.* Một số thuộc tính được tính từ quan hệ khác nhưng không tạo ra phụ thuộc hàm vi phạm trong chính quan hệ chứa nó:
 

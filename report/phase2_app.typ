@@ -146,13 +146,25 @@ Bốn hình trong mục này chụp ngày 29/12/2026 trên máy cá nhân với 
 
 == Phân hệ 4: Chi nhánh, Dịch vụ & Báo cáo thống kê (`FL-23`)
 
-Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/routes/reporting.js` và `web/src/tabs/ReportingTab.jsx`), ánh xạ nhóm thủ tục quản trị chi nhánh và báo cáo thống kê:
+Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/routes/reporting.js` và `web/src/tabs/ReportingTab.jsx`, bảng màu *Jade Pebble Morning*), gồm 3 sub-tab gọi trực tiếp nhóm thủ tục quản trị chi nhánh và báo cáo thống kê:
 
-- *Báo cáo lấp đầy theo giờ (`KB5` — `usp_BaoCao_LapDayTheoGio`):* chọn chi nhánh và ngày báo cáo (hỗ trợ các nút chọn nhanh ngày biên tháng `2026-12-01`), hiển thị bảng và thanh tỷ lệ lấp đầy 16 khung giờ `06:00–21:00`, đối chiếu tuần tự Baseline vs. Tuned kèm kiểm chứng khớp tuyệt đối 16/16 khung giờ.
-- *Báo cáo doanh thu ngày & Đối soát (`KB6` — `usp_BaoCao_DoanhThuNgay`, `usp_DoiSoat_DoanhThuNgay`):* chuyển nhanh giữa `SUMMARY` (`TH_DOANH_THU_NGAY`) và `SOURCE` (hóa đơn gốc có dấu), đối chiếu tốc độ và độ khớp (`MismatchRowCount = 0`), kèm nút đối soát có bảo vệ phân quyền quản lý chi nhánh (`#50608`).
-- *Quản trị chi nhánh & dịch vụ (`CN-TVP5/6` — `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu`):* khai trương chi nhánh mới (tự khởi tạo `TON_KHO = 0` cho mọi sản phẩm đang bán theo BR 7), sửa thông tin vận hành tại chỗ và bật/tắt dịch vụ kèm nhãn số cổng quét tham chiếu (minh họa chặn lỗi `#50005`).
+=== Sub-tab 1: Báo cáo lấp đầy theo giờ (`KB5` — `usp_BaoCao_LapDayTheoGio`)
 
-#ui-figure("figures/ui_reporting.png", [Giao diện Phân hệ Chi nhánh, Dịch vụ & Báo cáo thống kê (`ReportingTab.jsx` — `FL-23`): báo cáo lấp đầy 16 khung giờ `KB5` biên tháng `2026-12-01` và đối chiếu trực tiếp Baseline (`2,13 s`) vs. Tuned (`113 ms`, khớp 16/16 khung giờ)], 94%)
+- Chọn chi nhánh và ngày báo cáo (hỗ trợ các nút chọn nhanh ngày biên tháng `2026-12-01`), hiển thị bảng và thanh tỷ lệ lấp đầy 16 khung giờ `06:00–21:00`, đối chiếu tuần tự Baseline (`2,13 s`) vs. Tuned (`113 ms`, giảm `2,02 s`) kèm kiểm chứng khớp tuyệt đối `16/16` khung giờ.
+
+#ui-figure("figures/ui_reporting.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 1 (`KB5`): báo cáo lấp đầy 16 khung giờ biên tháng `2026-12-01` và đối chiếu trực tiếp Baseline (`2,13 s`) vs. Tuned (`113 ms`, khớp `16/16` khung giờ)], 92%)
+
+=== Sub-tab 2: Báo cáo doanh thu ngày & Đối soát sửa bảo vệ (`KB6` — `usp_BaoCao_DoanhThuNgay`, `usp_DoiSoat_DoanhThuNgay`)
+
+- Chuyển nhanh giữa `SUMMARY` (`TH_DOANH_THU_NGAY`) và `SOURCE` (hóa đơn gốc có dấu), đối chiếu trực tiếp tốc độ và độ khớp (trên 12 chi nhánh tháng `11/2026`: `SOURCE 194 ms` $arrow$ `SUMMARY 3,72 ms`, giảm `190 ms`, `Mismatch = 0`), đi kèm biểu mẫu đối soát sửa bảo vệ (`UPDLOCK, HOLDLOCK` trên `(Ngay, MaCN)`, kiểm tra phân quyền quản lý chi nhánh `#50608`).
+
+#ui-figure("figures/ui_reporting_kb6.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 2 (`KB6`): so sánh `SOURCE` (`194 ms`) vs. `SUMMARY` (`3,72 ms`, `Mismatch = 0`) trên toàn chuỗi tháng `11/2026` và biểu mẫu đối soát sửa bảo vệ], 92%)
+
+=== Sub-tab 3: Quản trị chi nhánh & dịch vụ (`FL-07` — `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu`)
+
+- Khai trương chi nhánh mới (tự khởi tạo `TON_KHO = 0` cho mọi sản phẩm đang bán theo BR 7), sửa thông tin vận hành tại chỗ và thêm/gỡ dịch vụ kèm nhãn số cổng quét tham chiếu; khi thử gỡ `GYM` khỏi `CN01` đang có `1` cổng quét, hệ thống chặn ngay với lỗi `#50005` (`17 ms`).
+
+#ui-figure("figures/ui_reporting_fl07.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 3 (`FL-07`): biểu mẫu khai trương chi nhánh mới (`TON_KHO = 0`), danh sách dịch vụ kèm số cổng quét và minh họa chặn gỡ dịch vụ `#50005`], 92%)
 
 == Quy trình cài đặt và chạy tái lập toàn hệ thống
 
