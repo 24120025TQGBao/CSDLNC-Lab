@@ -30,6 +30,23 @@
   #text(size: 8.5pt, style: "italic")[*Nhận xét:* #note]
 ]
 
+// Ảnh Actual Execution Plan chụp từ SSMS: trước (a) ở trên, sau (b) ở dưới.
+#let ssms-pair(before, after, label-before, label-after, caption, width: 100%) = figure(
+  block(width: 100%, breakable: false)[
+    #set text(size: 8.5pt)
+    #set align(left)
+    (a) #label-before
+    #v(-0.5em)
+    #box(stroke: 0.5pt + luma(190), image(before, width: width))
+    #v(-0.2em)
+    (b) #label-after
+    #v(-0.5em)
+    #box(stroke: 0.5pt + luma(190), image(after, width: width))
+  ],
+  caption: caption,
+  supplement: [Hình],
+)
+
 = Thiết kế mức vật lý
 
 Chương này trình bày đầy đủ quá trình chuyển đổi từ lược đồ luận lý 18 quan hệ (Chương 4) sang thiết kế mức vật lý trên *Microsoft SQL Server 2022 Developer*, bám sát đủ các hạng mục yêu cầu của Giai đoạn 2: (1) môi trường, bộ dữ liệu chuẩn và tối ưu lược đồ vật lý; (2) xác định kịch bản gồm cả đọc và ghi dữ liệu; (3) ma trận tham chiếu truy vấn – quan hệ và nhận xét; (4) mẫu phân tích truy vấn và nhận xét; (5) đề xuất giải pháp và cài đặt *Index* và *Partition* kèm đối chiếu Kế hoạch thực thi (*Actual Execution Plan*) trước – sau trên từng kịch bản; và (6) phân tích kết quả đo hiệu năng cùng kiểm thử đồng thời.
@@ -340,6 +357,8 @@ CREATE NONCLUSTERED INDEX IX_LICH_SU_DIEM_MaHD
   "Giảm 21,1–26,1 ms ở MỖI lần thanh toán hóa đơn (tiết kiệm ~3,3 triệu trang đọc/ngày trên toàn chuỗi)."
 )
 
+#ssms-pair("figures/plan_kb7d_truoc.png", "figures/plan_kb7d_sau.png", [Baseline: Clustered Index Scan trên `PK_LICH_SU_DIEM`, `2.215` logical reads], [Có `I4`: Index Seek trên `IX_LICH_SU_DIEM_MaHD`, `3` logical reads], [Execution plan trên SSMS của câu đọc điểm theo hóa đơn (`KB7d`), lấy từ lượt đo riêng câu này (`D0_Baseline_KB7d_DiemTheoHD.sqlplan`, `D1_DeXuat_KB7d_DiemTheoHD.sqlplan`), hóa đơn mẫu có `2` dòng điểm])
+
 ==== Kịch bản Index 5 (`I5`): Xem 20 giao dịch điểm gần nhất của hội viên (`BL-TV5`)
 
 - *Lý do & tần suất:* `BL-TV5` chạy `1.000` lần/ngày (đỉnh `130`/giờ). Sắp sẵn `ThoiDiem DESC` trong khóa chỉ mục kèm `INCLUDE (Loai, SoDiem, MaHD)` triệt tiêu cả toán tử `TopN Sort` lẫn `Key Lookup`.
@@ -368,6 +387,8 @@ FROM dbo.LICH_SU_DIEM WHERE MaHV = @MaHV ORDER BY ThoiDiem DESC;
   "Giảm 25,71 ms (warm) và giảm 37–42 ms (cold cache), triệt tiêu hoàn toàn Sort và read-ahead từ đĩa."
 )
 
+#ssms-pair("figures/plan_tv5_truoc.png", "figures/plan_tv5_sau.png", [Baseline: Clustered Index Scan rồi Sort (Top N Sort), `2.215` logical reads], [Có `I5`: Index Seek trên `IX_LICH_SU_DIEM_MaHV_ThoiDiem`, không còn Sort, `3` logical reads], [Execution plan trên SSMS của `BL-TV5`, khung Properties ứng với toán tử được chọn])
+
 ==== Kịch bản Index 6 (`I6`): Lễ tân tra cứu hội viên theo số điện thoại (`BL-TV1`)
 
 - *Lý do & tần suất:* `BL-TV1` chạy `1.400` lần/ngày (đỉnh `190`/giờ khi lập hóa đơn). Chủ động *không* dùng `INCLUDE (HoTen, HangHoiVien, DiemHienCo)` vì đo thực nghiệm (`D2`) chứng minh `INCLUDE` làm tăng gấp đôi trang đọc khi `KB7` cập nhật điểm/hạng (`6` $arrow$ `12` LR), trong khi 1 Key Lookup chỉ tốn đúng `3` LR.
@@ -392,6 +413,8 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
   "0,061 ms (cold: 0–4,1 ms)",
   "Giảm 12,97 ms (warm) và ~25 ms (cold) cho tra cứu quầy lễ tân, đồng thời giữ +0 LR write penalty cho UPDATE điểm/hạng của KB7."
 )
+
+#ssms-pair("figures/plan_tv1_truoc.png", "figures/plan_tv1_sau.png", [Baseline: Clustered Index Scan trên `PK_HOI_VIEN`, đọc `80.000` dòng, `1.750` logical reads], [Có `I6`: Index Seek trên `IX_HOI_VIEN_SDT` (`3` logical reads) và một Key Lookup], [Execution plan trên SSMS của `BL-TV1`], width: 72%)
 
 ==== Các ứng viên chỉ mục đã khảo sát và chủ động loại bỏ (tránh over-indexing)
 
@@ -669,11 +692,35 @@ Số liệu đo ngày 28/12/2026 trên bộ `benchmark`, thời gian là trung b
 - Cột cuối nhanh nhất nhưng không được chọn. Chỉ mục `CHECK_IN (MaGoiDaMua)` nặng `199,39 MB` và phải cập nhật ở mỗi lượt quét thẻ, trong khi `KB8` chỉ chạy khoảng `15` lần mỗi ngày.
 - `KB8` vẫn cần được tối ưu dù ít chạy, vì trong lúc xử lý nó giữ khóa trên hóa đơn, hội viên và các gói. Giao dịch kéo dài `1,6` giây thì thanh toán hoặc check-in cần đúng những dòng đó phải chờ theo.
 
+#ssms-pair("figures/plan_kb8_truoc.png", "figures/plan_kb8_sau.png", [Trước khi sửa: Clustered Index Scan trên `CHECK_IN`, đọc `6.423.103` dòng, `60.217` logical reads], [Sau khi thêm điều kiện thời gian: Clustered Index Seek, đọc `57.892` dòng, `546` logical reads], [Execution plan trên SSMS của câu kiểm tra lượt check-in trong `KB8`. Ảnh (b) là bản sửa đầu, lấy mốc ngày thanh toán; bản cuối dùng `@KichHoatSomNhat`, cũng tìm theo khoảng thời gian và đọc `547` trang])
+
 ==== Xét hạng hằng đêm (`KB9`)
 
 - `usp_XetHangHangDem` cộng chi tiêu trong khoảng `(D − 12 tháng, D]` vào bảng tạm, rồi cập nhật `HOI_VIEN` theo lô `5.000` người, mỗi lô một giao dịch. Chỉ những dòng có chi tiêu hoặc hạng thay đổi mới bị ghi.
 - Cả lần chạy cho `80.000` hội viên mất khoảng `0,5` giây (`484`–`586 ms` ở các cấu hình), không chỉ mục nào giúp nhanh hơn. Khoảng `320.000` trong `329.193` logical reads nằm ở bảng tạm.
 - Thủ tục giữ khóa ứng dụng ở chế độ *Exclusive* suốt lần chạy, nên phải chờ các giao dịch bán lẻ đang mở kết thúc. Chạy lại cùng ngày cho cùng kết quả (ca `X02`), vì mỗi lần đều cộng lại từ bảng tổng hợp chứ không cộng dồn.
+- *Lịch chạy tự động (`db/06_jobs_banle.sql`):* SQL Server Agent job `FitLife_KB9_XetHang_<tên CSDL>` gọi `usp_XetHangHangDem` lúc 02:00 mỗi ngày, ngoài giờ mở cửa. Nếu bước chạy lỗi, ví dụ không xin được khóa ứng dụng, job thử lại tối đa `3` lần, mỗi lần cách `5` phút. Script cài đặt xóa job cùng tên trước khi tạo nên chạy lại nhiều lần được.
+
+*So sánh nguồn dữ liệu của `KB9`.* Bước cộng chi tiêu 12 tháng có thể đọc từ bảng tổng hợp `TH_CHI_TIEU_NGAY` hoặc cộng lại từ hóa đơn gốc. Hai câu dưới đây làm cùng một việc và cho cùng kết quả: `79.999` hội viên có chi tiêu, tổng `1.287.105.864.500` đ.
+
+#set text(size: 8.6pt)
+#table(
+  columns: (1.7fr, 1.7fr, 1.7fr),
+  align: (left, right, right),
+  table.header([*Chỉ tiêu (`D = 2026-12-12`, warm cache)*], [*Cộng từ `HOA_DON`*], [*Cộng từ `TH_CHI_TIEU_NGAY`*]),
+  [Thời gian, trung vị 5 lượt (khoảng)], [`143 ms` (`123`–`255`)], [*`60 ms`* (`57`–`117`)],
+  [Logical reads], [`2.731`], [*`904`*],
+  [Số dòng đọc], [`163.872`], [`159.964`],
+  [Toán tử đọc bảng], [Clustered Index Scan], [Clustered Index Scan],
+  [Toán tử gom nhóm theo `MaHV`], [Hash Match (Aggregate)], [*Stream Aggregate*],
+)
+#set text(size: 10.5pt)
+
+#ssms-pair("figures/plan_kb9_hoadon.png", "figures/plan_kb9_tonghop.png", [Cộng từ `HOA_DON`: gom nhóm bằng Hash Match, `2.731` logical reads], [Cộng từ `TH_CHI_TIEU_NGAY`: gom nhóm bằng Stream Aggregate, `904` logical reads], [Execution plan trên SSMS của bước cộng chi tiêu 12 tháng trong `KB9`])
+
+- Đo ngày 29/12/2026, hai câu chạy xen kẽ. Bảng tổng hợp giúp giảm khoảng `83 ms` và `1.827` trang đọc.
+- Cả hai đều quét toàn bảng với số dòng gần bằng nhau, nên lợi ích không đến từ việc đọc ít dòng hơn. Dòng của `TH_CHI_TIEU_NGAY` ngắn hơn nên chiếm ít trang hơn, và khóa chính `(MaHV, Ngay)` đã sắp sẵn theo hội viên nên không cần bảng băm.
+- So sánh này chỉ tính bước cộng. Cả thủ tục vẫn mất khoảng `0,5` giây vì phần lớn thời gian dùng để đối chiếu và ghi hạng. Nhóm giữ hóa đơn gốc làm nguồn đối chứng trong `usp_DoiSoatHangTuHoaDon`.
 
 ==== Kiểm thử đồng thời của phân hệ Bán lẻ
 
