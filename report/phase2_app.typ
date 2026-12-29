@@ -20,7 +20,7 @@ Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục 
   align: (left, left, left, left, center),
   table.header([*Phân hệ (Ticket)*], [*Phụ trách*], [*Mã nguồn API & UI*], [*Stored Procedures ánh xạ*], [*Tiến độ*]),
   [Hội viên, Check-in & Performance Lab (`FL-20`)], [Bảo], [`routes/checkin.js` \ `CheckInTab.jsx` \ `BenchmarkLabTab.jsx`], [`usp_CheckIn_VaoCong` \ `usp_CheckIn_TraLuotMo` \ `usp_CheckIn_CheckOut` \ + reset fixture `FL-08`], [*Hoàn thiện*],
-  [Lịch hẹn PT & Nhân sự (`FL-21`)], [Thư], [`routes/pt.js` \ `PtTab.jsx`], [`usp_LichHenPT_DatLich` \ `usp_LichHenPT_ChuyenTrangThai` \ `usp_LichHenPT_ChuyenGiaoPT` \ `usp_PT_TinhHoaHongThang` \ `usp_NhanVien_DieuChuyenChiNhanh` \ `usp_PT_DoiSoatLichSuCongTac`], [*Hoàn thiện*],
+  [Lịch hẹn PT & Nhân sự (`FL-21`)], [Thư], [`routes/pt.js` \ `PtTab.jsx`], [`usp_LichHenPT_DatLich` \ `usp_LichHenPT_ChuyenTrangThai` \ `usp_LichHenPT_ChuyenGiaoPT` \ `usp_PT_TinhHoaHongThang` \ `usp_PT_DoiSoatLichSuCongTac` \ `usp_NhanVien_DieuChuyenChiNhanh`], [*Hoàn thiện*],
   [Bán lẻ, Hóa đơn & Hạng (`FL-22`)], [Dung], [`routes/billing.js` \ `BillingTab.jsx` \ `BillingTab.css`], [`usp_ThanhToanHoaDon` \ `usp_HuyHoaDonDaThanhToan` \ `usp_XetHangHangDem` \ `usp_DoiSoatHangTuHoaDon`], [*Hoàn thiện*],
   [Chi nhánh & Báo cáo (`FL-23`)], [Đăng], [`routes/reporting.js` \ `ReportingTab.jsx`], [`usp_BaoCao_LapDayTheoGio` \ `usp_BaoCao_DoanhThuNgay` \ `usp_DoiSoat_DoanhThuNgay` \ `usp_ChiNhanh_TaoMoi` \ `usp_ChiNhanh_CapNhatThongTinVaDichVu` \ `usp_ChiNhanh_DoiTrangThai`], [*Hoàn thiện*],
 )
@@ -57,18 +57,48 @@ Phân hệ đã hoàn thiện 100% và kiểm thử chạy thật trực tiếp 
 
 == Phân hệ 2: Lịch hẹn PT & Quản lý nhân sự (`FL-21`)
 
-Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/routes/pt.js` và `web/src/tabs/PtTab.jsx`, bảng màu *Jade Pebble Morning*), gọi trực tiếp toàn bộ *6 thủ tục* phân hệ PT & Nhân sự kèm bộ fixture tái lập `FL-09`/`FL-14` (`HV89*`, `NV89*`, `CN91`/`CN92`):
+Phân hệ đã hoàn thiện và hợp nhất lên `master` (PR \#13 & PR \#16), gồm router `api/src/routes/pt.js` (*13 API endpoints*) và giao diện `web/src/tabs/PtTab.jsx` (*4 sub-tab*), gọi trực tiếp toàn bộ *6 Stored Procedures* của phân hệ PT & Quản lý nhân sự. Toàn bộ ca demo và kiểm thử tranh chấp dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`, `GM89000001..06`, `LH89000001..05`); thanh công cụ đầu trang cung cấp nút *Reset Fixture FL-14 (cả 2 DB)* (`POST /api/pt/reset-fixture`) và *Dọn Fixture* để giữ nguyên trạng bộ dữ liệu benchmark dùng chung.
 
-- *Đặt lịch hẹn PT 1-1 (`KB3.1` — `usp_LichHenPT_DatLich`):* chọn hội viên, gói PT (tự điền chi nhánh/HLV khớp gói), 5 nút ca biên `FL-14` (`#52002`, `#52003`, `#52012`, `#52018`, `#52022`) và bộ bắn tranh chấp đồng thời 3 kịch bản (`Case A` tranh HLV `#52023`, `Case B` trùng lịch hội viên `#52024`, `Case C` `INSERT` trực tiếp đụng Filtered Unique Index `#2601`).
-- *Chuyển trạng thái & hoàn buổi (`KB3.2` — `usp_LichHenPT_ChuyenTrangThai`):* xác nhận `Đã hoàn thành` sau 60 phút hoặc `Hủy` kèm tự động hoàn buổi nếu hủy trước 2 giờ (`@LyDoHuy`), cùng kịch bản tự động 4 bước kiểm chứng biên `2h00m00s` vs `1h59m59s`.
-- *Chuyển giao lịch PT (`KB3.3*` — `usp_LichHenPT_ChuyenGiaoPT`):* bàn giao lịch `Đã đặt` sang HLV khác cùng chi nhánh trực tiếp từ bảng lịch hẹn hoặc bảng lịch tồn đọng của nhân sự trước khi điều chuyển.
-- *Tính hoa hồng & thu nhập tháng (`KB4.1` — `usp_PT_TinhHoaHongThang`) và Đối soát công tác (`KB4.3*` — `usp_PT_DoiSoatLichSuCongTac`):* hiển thị đầy đủ 2 tập kết quả (chi tiết theo chi nhánh và tổng thu nhập tháng `LuongCoBan + SUM(HoaHong)`), đối chiếu trực tiếp Baseline vs. Tuned (`I3`, đo cả `elapsedMs` và `logical reads`).
-- *Điều chuyển nhân sự (`KB4.2` — `usp_NhanVien_DieuChuyenChiNhanh`):* điều chuyển chi nhánh nguyên tử (đóng đợt cũ, mở đợt mới, cập nhật `ChiNhanhHienTai`, chặn `#52086` nếu HLV còn lịch tồn đọng và `#52087` nếu lùi ngày).
-
-#figure(
-  image("figures/ui_pt.png", width: 98%),
-  caption: [Giao diện Phân hệ Lịch hẹn PT & Quản lý nhân sự (`PtTab.jsx` — `FL-21`): đối chiếu trực tiếp Baseline vs. Tuned cho Filtered Covering Index `I3` (giảm `96,7%` logical reads `LICH_HEN_PT`) và bảng hoa hồng tháng `KB4.1`.],
+#let pt-fig(path, caption, width) = figure(
+  box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: width)),
+  caption: caption,
+  supplement: [Hình],
 )
+
+=== Sub-tab 1: Đặt lịch, Chuyển trạng thái & Chuyển giao PT (`KB3.1`, `KB3.2`, `KB3.3*`)
+
+- *API:* `GET /api/pt/overview`, `GET /api/pt/packages`, `POST /api/pt/dat-lich`, `POST /api/pt/chuyen-tt`, `POST /api/pt/chuyen-giao`.
+- *Chức năng:* đặt lịch PT 1-1 mới kèm kích hoạt gói lần đầu (`usp_LichHenPT_DatLich`), chọn nhanh 1 chạm các lịch hiện có để xác nhận *Hoàn thành* (sau 60 phút), *Hủy biên 2 giờ* (`usp_LichHenPT_ChuyenTrangThai`) hoặc *Chuyển giao sang HLV khác cùng chi nhánh* (`usp_LichHenPT_ChuyenGiaoPT`).
+- *Minh họa thực tế:* đặt lịch kích hoạt lần đầu gói `GM89000002` sinh mã `LH90000201` (`SQL 50,57 ms`, gói còn `9/10` buổi), và hủy lịch `LH89000004` đúng biên `2h00m00s` hoàn đủ 1 buổi (`9` $arrow$ `10`, `SQL 67,46 ms`).
+
+#pt-fig("figures/ui_pt_1_booking.png", [Phân hệ PT — Sub-tab 1: Đặt lịch `KB3.1` kích hoạt `GM89000002` (`LH90000201`) và hủy `KB3.2` (`LH89000004`) đúng biên `2h00m00s` hoàn 1 buổi], 92%)
+
+=== Sub-tab 2: Kiểm thử chống đặt trùng & Biên hủy 2 giờ (`FL-09`, `FL-14`)
+
+- *API:* `POST /api/pt/race-overbook`, `POST /api/pt/demo-cancel-boundary`.
+- *Tranh chấp đồng thời (`FL-09`):* bắn 2 request song song bằng `Promise.all` cho cả 3 kịch bản — Case A (2 hội viên tranh 1 HLV $arrow$ `#52023`), Case B (1 hội viên dùng 2 gói đặt 2 HLV cùng giờ $arrow$ `#52024`) và Case C (`INSERT` trực tiếp đụng Filtered Unique Index `UX_LICH_HEN_PT_CaHLV`: Phiên 1 thành công `13,28 ms`, Phiên 2 bị chặn `#2601` sau `16,37 ms`, `0` deadlock).
+- *Chuỗi biên hủy 2 giờ (`FL-14`):* chạy tự động 4 bước liên tiếp qua `usp_LichHenPT_ChuyenTrangThai`: hủy đúng `2h00m00s` (hoàn buổi `9` $arrow$ `10`, giữ mốc kích hoạt/hết hạn), bấm hủy lặp bị chặn `#52037`, đặt lại & hủy trễ đúng 1 giây tại `1h59m59s` (không hoàn buổi), và hủy sát giờ do `PT` (vẫn hoàn buổi) — đạt `PASS 4/4`.
+
+#pt-fig("figures/ui_pt_2_race_boundary.png", [Phân hệ PT — Sub-tab 2: Race Test Case C đụng Filtered Unique Index (`#2601`, `0` deadlock) và chuỗi biên hủy `2h00m00s` vs. `1h59m59s` (`PASS 4/4`)], 92%)
+
+=== Sub-tab 3: Hoa hồng tháng, Đối soát công tác & So sánh trực tiếp `I3` (`KB4.1`, `KB4.3*`)
+
+- *API:* `GET /api/pt/hoa-hong`, `GET /api/pt/doi-soat`, `POST /api/pt/compare-i3`.
+- *Chức năng:* hiển thị bảng hoa hồng 2 tầng (`usp_PT_TinhHoaHongThang` — chi tiết `(MaPT, MaCN)` và tổng thu nhập tháng không cộng lặp `LuongCoBan`, giữ đủ HLV `0` buổi `NV89004` và nhân viên đổi chức vụ `NV89005`), chạy đối soát công tác (`usp_PT_DoiSoatLichSuCongTac`, `0` dòng lệch), và đo đối chiếu trực tiếp *Baseline (`FitLifeHub`)* vs. *Tuned (`FitLifeHubPartitioned`)* kèm `SET STATISTICS IO ON`.
+- *Ghi chú đối chiếu số đo App Demo vs. SSMS (`FL-17`):* Trên lượt chụp giao diện (xem hình dưới), `I3` cắt số trang đọc trên `LICH_HEN_PT` của `KB4.1` từ `2.246` xuống `75` reads (`-96,7%`, tổng reads `6.129` $arrow$ `3.785`), và cắt của `KB4.3*` từ `2.140` xuống `75` reads (`-96,5%`, tổng reads `2.148` $arrow$ `83` giảm `96,1%`, thời gian `30,78 ms` $arrow$ `15,3 ms`, `0` sai lệch). Riêng thời gian `KB4.1` trên 1 lượt đo giữa hai DB riêng biệt (`106,26 ms` vs. `121,84 ms`) bị nhiễu bởi phần Hash/Merge Join sang `GOI_DA_MUA` và `CHI_TIET_HOA_DON` trên warm cache, đồng thời tỷ lệ reads lệch nhẹ `0,1%–0,2%` so với bảng SSMS ở Mục 5.6.4 (`-96,6%`/`-96,3%`) do DB demo đã nạp thêm 5 dòng fixture `FL-14` (`160.066` dòng tổng, `1.298` lịch `Đã đặt`). Số liệu chính thức dùng để đánh giá chỉ mục `I3` là số đo warm cache trên SSMS (`FL-17`).
+
+#pt-fig("figures/ui_pt_3_commission_i3.png", [Phân hệ PT — Sub-tab 3: So sánh trực tiếp Baseline vs. Tuned (`I3`), đối soát `KB4.3*` (`0` sai lệch) và bảng hoa hồng 2 tầng `KB4.1`], 92%)
+
+=== Sub-tab 4: Điều chuyển nhân sự & Lịch sử công tác (`KB4.2`, `KB3.3*`)
+
+- *API:* `GET /api/pt/staff/:maNV/history`, `POST /api/pt/dieu-chuyen`.
+- *Chức năng:* tra cứu danh sách nhân sự, xem dòng thời gian `LICH_SU_CONG_TAC`, và trình diễn chuỗi nghiệp vụ `FL-14` (`C1` $arrow$ `C2` $arrow$ `C3` $arrow$ `C5` $arrow$ `C9`):
+  - Bước `C1`: thử điều chuyển HLV `NV89001` từ `CN91` sang `CN92` khi còn lịch `LH89000003` (`Đã đặt`) bị chặn ngay với lỗi `#52086` (`SQL 20,41 ms`), đồng thời liệt kê sẵn lịch tồn đọng cần bàn giao (Hình dưới).
+  - Bước `C2` & `C9`: chuyển giao `LH89000003` từ `NV89001` sang `NV89002` (`KB3.3*`, `SQL 19,07 ms`, không trừ thêm buổi) và điều chuyển quản lý `NV89003` từ `CN91` sang `CN92` (`SQL 59,33 ms`, đóng `CT890003` tại `2026-12-12 11:00:00`, mở đợt `CT900103` đang mở `NULL` và tự động gỡ nhãn `QL CN` / `CN91.MaNVQuanLy = NULL`).
+
+#pt-fig("figures/ui_pt_4_hr_transfer.png", [Phân hệ PT — Sub-tab 4 (`C1`): Chặn điều chuyển HLV `NV89001` với mã lỗi `#52086` khi còn lịch tồn đọng `LH89000003` tại `CN91`], 92%)
+
+#pt-fig("figures/ui_pt_5_transfer_timeline.png", [Phân hệ PT — Sub-tab 4 (`C2` & `C9`): Chuyển giao `KB3.3*` (`LH89000003`), điều chuyển quản lý `NV89003` (`CN91` $arrow$ `CN92`, gỡ `MaNVQuanLy`) và timeline `LICH_SU_CONG_TAC`], 92%)
 
 == Phân hệ 3: Bán lẻ, Tồn kho, Hóa đơn & Điểm thưởng (`FL-22`)
 

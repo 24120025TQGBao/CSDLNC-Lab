@@ -371,7 +371,7 @@ WHERE MaNV = @PTMoi AND MaCN = @MaCN
 
 IF EXISTS (SELECT 1 FROM dbo.LICH_HEN_PT
            WHERE MaPT = @PTMoi AND NgayGioTap = @NgayGioTap
-             AND TrangThai = N'Đã đặt') THROW 52023, N'Trùng lịch', 1;
+             AND TrangThai = N'Đã đặt') THROW 52058, N'Trùng lịch', 1;
 
 UPDATE dbo.LICH_HEN_PT SET MaPT = @PTMoi
 WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
@@ -405,7 +405,7 @@ WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
   code: "KB4.1",
   title: [Tổng hợp số buổi dạy, hoa hồng PT theo chi nhánh và tổng thu nhập tháng (`dbo.usp_PT_TinhHoaHongThang`)],
   freq-avg: [Trung bình: 1 lần/tháng (chạy chốt lương cuối tháng, ngoài giờ cao điểm)],
-  freq-peak: [Cao điểm: 1 lần/tháng (~12.708 buổi hoàn thành/tháng, 96 HLV)],
+  freq-peak: [Cao điểm: 1 lần/tháng (đo thực tháng 11/2026 trên bộ benchmark: `12.708` buổi hoàn thành trên `96` HLV; so với ước tính ban đầu `~9.600` buổi / `~180` PT)],
   sql: ```sql
 SELECT lh.MaPT, lh.MaCN, COUNT(*) AS SoBuoiCN,
        SUM(CAST(0.30 * (ct.SoLuong * ct.DonGiaChot - ct.GiamGiaDong)
@@ -498,7 +498,7 @@ UPDATE dbo.CHI_NHANH SET MaNVQuanLy = NULL WHERE MaCN = @MaCNCu AND MaNVQuanLy =
   tot-q: "160.067 – 160.071",
   tot-avg: "1.280.536 – 1.280.568",
   tot-peak: "1.600.670 – 1.600.710",
-  note: [Bước 3 hưởng lợi trực tiếp từ `UX_LICH_HEN_PT_CaHLV (MaPT, NgayGioTap) WHERE TrangThai = N'Đã đặt'`, còn tính duy nhất một đợt công tác đang mở được bảo vệ cứng bởi `UX_LICH_SU_CONG_TAC_DotMo (MaNV) WHERE DenLuc IS NULL`.],
+  note: [Tính duy nhất một đợt công tác đang mở được bảo vệ cứng bởi `UX_LICH_SU_CONG_TAC_DotMo (MaNV) WHERE DenLuc IS NULL`. Với bước 3 kiểm tra lịch tồn đọng tại chi nhánh cũ, kế hoạch thực thi thực tế (`FL17_*_All.sqlplan`) dùng `Clustered Index Scan` đọc `155.020/160.061` dòng (`~97%` bảng, `2.075` LR, `14–35 ms` trên phép đo 1 lượt). Do tần suất điều chuyển rất thấp (`5–10` lần/tháng), nhóm giữ gọn `UX_LICH_HEN_PT_CaHLV` (`0,09 MB`) mà không mở rộng `INCLUDE` để bảo vệ tốc độ đặt lịch `KB3.1`.],
 )
 
 // ============================================================================
