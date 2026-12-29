@@ -315,6 +315,20 @@ EXEC dbo.usp_PT_DoiSoatLichSuCongTac @Thang = 11, @Nam = 2026;
   "Cắt 96,6% logical reads trên LICH_HEN_PT (2.140 -> 73), giảm 11–13 ms cho KB4.3* và ghi nhận +0 logical reads write penalty trên KB3.1, KB3.2 (Hủy) và PT-TVP3."
 )
 
+#let ep-fig(path, caption) = figure(
+  box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: 100%)),
+  caption: caption,
+  supplement: [Hình],
+)
+
+#ep-fig("figures/ep_pt_kb41_baseline.png", [Actual Execution Plan SSMS — `KB4.1` (Query 8) trước tối ưu (`FL17_Baseline_All.sqlplan`): `Clustered Index Scan [PK_LICH_HEN_PT]` đọc `160.061` dòng, `Estimated Subtree Cost = 1,75787`, kèm cảnh báo Missing Index])
+
+#ep-fig("figures/ep_pt_kb41_tuned.png", [Actual Execution Plan SSMS — `KB4.1` (Query 8) sau tối ưu `I3` (`FL17_Tuned_All.sqlplan`): `Index Seek [IX_LICH_HEN_PT_HoanThanh_NgayGioTap]` đọc `12.708` dòng, `0` Key Lookup, `Estimated Subtree Cost = 0,129991`])
+
+#ep-fig("figures/ep_pt_kb43_baseline.png", [Actual Execution Plan SSMS — `KB4.3*` (Query 12) trước tối ưu (`FL17_Baseline_All.sqlplan`): `Clustered Index Scan [PK_LICH_HEN_PT]` chiếm `44%` chi phí toàn truy vấn (`160.061` dòng đọc, `0,021 s`)])
+
+#ep-fig("figures/ep_pt_kb43_tuned.png", [Actual Execution Plan SSMS — `KB4.3*` (Query 12) sau tối ưu `I3` (`FL17_Tuned_All.sqlplan`): `Index Seek [IX_LICH_HEN_PT_HoanThanh_NgayGioTap]` giảm còn `6%` chi phí (`12.708` dòng đọc, `0,001 s`, `0` Key Lookup)])
+
 ==== Kịch bản Index 4 (`I4`): Đọc biến động điểm theo hóa đơn khi thanh toán & hủy (`KB7`, `KB8`)
 
 - *Lý do & tần suất:* `KB7` (`1.500` lần/ngày, đỉnh `200`/giờ) và `KB8` (`15` lần/ngày) truy vấn `LICH_SU_DIEM` theo `MaHD`. Bộ lọc `WHERE MaHD IS NOT NULL` loại bỏ bút toán điều chỉnh không gắn hóa đơn và vẫn được Optimizer sử dụng với tham số `@MaHD` vì phép so sánh bằng ngầm loại `NULL`.
@@ -581,9 +595,11 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
 
 === Phân tích phân hệ Lịch hẹn PT & Nhân sự (`KB3`, `KB4` — `FL-17`)
 
+Thử nghiệm `FL-17` được chạy tự động qua `bench/run_FL17_benchmark.ps1` (`bench/FL17_pt_qlns_index_benchmark.sql`) trên SQL Server cục bộ (`FitLifeHub`, `160.061` dòng `LICH_HEN_PT`), gồm 1 lượt warm-up và ghi nhận lượt 2 (warm cache) kèm 2 tệp Actual Execution Plan xuất từ SSMS (`bench/plans/FL17_Baseline_All.sqlplan` và `bench/plans/FL17_Tuned_All.sqlplan`):
+
 #set text(size: 8.3pt)
 #table(
-  columns: (2.35fr, 1.35fr, auto, auto, auto),
+  columns: (2.35fr, 1.45fr, auto, auto, auto),
   align: (left, left, right, right, right),
   table.header([*Kịch bản / Phép đo*], [*Toán tử trên `LICH_HEN_PT`*], [*`LH_PT` LR*], [*Tổng LR*], [*Elapsed*]),
   [`KB3.1` kiểm trùng HLV / HV], [Seek `UX_CaHLV` / `UX_CaHV`], [`2` $arrow$ `2`], [`2` $arrow$ `2`], [`0 ms` $arrow$ `0 ms`],
@@ -591,12 +607,45 @@ Toàn bộ kết quả dưới đây là *số đo thực tế trên SQL Server 
   [`KB4.1` `EXEC` \ `usp_PT_TinhHoaHongThang`], [Scan `PK` $arrow$ *Covering Seek `I3`*], [`2.140` $arrow$ *`73`*], [`5.789` $arrow$ *`3.722`*], [`168` $arrow$ *`166 ms`*],
   [`KB4.3*` Đối soát công tác (`SELECT`)], [Scan `PK` $arrow$ *Covering Seek `I3`*], [`2.140` $arrow$ *`73`*], [`2.146` $arrow$ *`79`*], [`28` $arrow$ *`15 ms`*],
   [`KB4.3*` `EXEC` \ `usp_PT_DoiSoatLichSuCongTac`], [Scan `PK` $arrow$ *Covering Seek `I3`*], [`2.140` $arrow$ *`73`*], [`2.146` $arrow$ *`79`*], [`32` $arrow$ *`21 ms`*],
+  [`KB4.2` Kiểm lịch tồn đọng HLV (1 lượt)], [Clustered Scan (`155.020` dòng)], [`2.075` $arrow$ `2.075`], [`2.075` $arrow$ `2.075`], [`14` $arrow$ `35 ms`],
   [Write Penalty — `KB3.1` `INSERT` (`Đã đặt`)], [Không chạm `I3`], [`7` $arrow$ *`7`* (`+0`)], [`17` $arrow$ `17`], [`2` $arrow$ `0 ms`],
   [Write Penalty — `KB3.2` `UPDATE` $arrow$ `Hủy`], [Không chạm `I3`], [`7` $arrow$ *`7`* (`+0`)], [`7` $arrow$ `7`], [`0` $arrow$ `0 ms`],
   [Write Penalty — `PT-TVP3` `UPDATE DanhGia`], [Không chạm `I3`], [`3` $arrow$ *`3`* (`+0`)], [`3` $arrow$ `3`], [`0` $arrow$ `0 ms`],
   [Write Penalty — `KB3.2` `UPDATE` $arrow$ `Hoàn thành`], [Chèn 1 dòng vào `I3`], [`7` $arrow$ `10` (`+3`)], [`7` $arrow$ `10`], [`0` $arrow$ `0 ms`],
+  [Đối chứng `PT-TVP5` — Hiệu suất HLV `CN02`], [Clustered Scan (cần `DanhGia`)], [`2.140` $arrow$ `2.140`], [`2.158` $arrow$ `2.158`], [`19` $arrow$ `29 ms`],
+  [Đối chứng `KB8` — Tra theo `MaGoiDaMua`], [Clustered Scan `PK_LICH_HEN_PT`], [`2.140` $arrow$ `2.140`], [`2.140` $arrow$ `2.140`], [`25` $arrow$ `29 ms`],
 )
 #set text(size: 10.5pt)
+
+==== Phân tích chuyên sâu `I3`, chi phí ghi và các truy vấn đối chứng
+
+- *Hiệu quả trên `KB4.1` và `KB4.3*`:* Cả 4 phép đo (`SELECT` và `EXEC SP`) đều chuyển hoàn toàn từ `Clustered Index Scan` (`160.061` dòng, `2.140` LR, `Subtree Cost = 1,75787`) sang `Filtered Covering Index Seek` trên `I3` (`12.708` dòng, *`73` LR, `-96,6%`*, `Subtree Cost = 0,12999`, `0` Key Lookup). Với `KB4.3*`, hai bảng nối (`NHAN_VIEN` `4` LR, `LICH_SU_CONG_TAC` `2` LR) rất nhỏ nên tổng logical reads giảm `2.146` $arrow$ *`79`* (`-96,3%`), thời gian giảm `28` $arrow$ *`15 ms`* (`SELECT`) và `32` $arrow$ *`21 ms`* (`SP`), đồng thời xác nhận *`0` dòng sai lệch* trên toàn bộ `12.708` buổi hoàn thành tháng 11/2026.
+- *Lý giải phần I/O còn lại của `KB4.1`:* Sau khi rút nhánh `LICH_HEN_PT` còn `73` LR, phần tổng `3.722` LR còn lại thuộc phép Hash/Merge Join sang `GOI_DA_MUA` (`1.725` LR) và `CHI_TIET_HOA_DON` (`1.718` LR) do `12.708` buổi hoàn thành trải trên hàng chục nghìn gói PT khác nhau. Do toàn bộ bảng nằm trong RAM ở trạng thái warm cache, thời gian tổng trên SSMS chỉ chênh nhẹ (`168` $arrow$ `166 ms`), nhưng CPU riêng nhánh đọc `LICH_HEN_PT` giảm `13×` (`26 ms` $arrow$ `2 ms`).
+- *Write Penalty bằng `0` trên 3 luồng ghi nóng:* `KB3.1` `INSERT` (`7` $arrow$ `7`), `KB3.2` `UPDATE` $arrow$ `Hủy` (`7` $arrow$ `7`) và `PT-TVP3` `UPDATE DanhGia` (`3` $arrow$ `3`) đều ghi nhận *`+0` LR / `0 ms`* nhờ bộ lọc `WHERE TrangThai = N'Đã hoàn thành'` và không đưa `DanhGia` vào `INCLUDE`. Riêng `KB3.2` `UPDATE` $arrow$ `Đã hoàn thành` chỉ tăng đúng `+3` LR (`7` $arrow$ `10`, `0 ms`).
+- *Các truy vấn đối chứng (`KB4.2`, `PT-TVP5`, `KB8`):* Ở phép đo `[4]` (`KB4.2`), kế hoạch thực tế quét `155.020/160.061` dòng (`~97%` bảng, `2.075` LR); mức chênh `14 ms` (Baseline) so với `35 ms` (Tuned) là nhiễu đo trên phép đo một lượt vì `I3` không tác động lên câu truy vấn này. Với tần suất rất thấp (`KB4.2`: `5–10` lần/tháng, `PT-TVP5`: `8` lần/ngày, `KB8`: `15` lần/ngày), cả ba truy vấn đều hoàn tất trong vài chục mili-giây nên nhóm chủ động *không* tạo thêm chỉ mục phụ trên `LICH_HEN_PT` hoặc mở rộng `INCLUDE` vào `UX_LICH_HEN_PT_CaHLV`.
+
+==== Danh mục 6 Stored Procedures, thứ tự khóa và dải mã lỗi `520xx` (`db/02_procs_pt_qlns.sql`)
+
+Toàn bộ 6 thủ tục phân hệ PT & Nhân sự dùng dải mã lỗi chuẩn hóa `52001–52092` (tách biệt với các phân hệ khác) và 2 `SEQUENCE` (`SEQ_LICH_HEN_PT` từ `90000000`, `SEQ_LICH_SU_CONG_TAC` từ `900000`):
+
+#set text(size: 8.3pt)
+#table(
+  columns: (1.85fr, 1.4fr, 2.75fr),
+  align: (left, left, left),
+  table.header([*Thủ tục (`dbo.*`)*], [*Kịch bản & Dải lỗi*], [*Thứ tự khóa & Bất biến nghiệp vụ chính*]),
+  [`usp_LichHenPT_DatLich`], [`KB3.1` \ (`52001–52025`)], [Khóa `NHAN_VIEN` $arrow$ `HOI_VIEN` $arrow$ `GOI_DA_MUA` $arrow$ `LICH_HEN_PT` (`UPDLOCK, HOLDLOCK`); kiểm đợt công tác (`#52022`), chặn trùng HLV (`#52023`) và hội viên (`#52024`), trừ 1 buổi & kích hoạt gói lần đầu.],
+  [`usp_LichHenPT_ChuyenTrangThai`], [`KB3.2` \ (`52030–52040`)], [Đọc `MaGoiDaMua` bằng RCSI, khóa `GOI_DA_MUA` *trước* `LICH_HEN_PT` chống deadlock với `KB8`; chặn gói đã hủy (`#52035`), chặn hoàn thành sớm `< 60p` (`#52038`), hoàn 1 buổi đúng biên `2h00m00s` (giữ mốc hạn dùng).],
+  [`usp_LichHenPT_ChuyenGiaoPT`], [`KB3.3*` \ (`52050–52059`)], [Khóa `NHAN_VIEN (@MaPTMoi)` $arrow$ `LICH_HEN_PT`; chặn trùng HLV cũ (`#52056`), sai đợt công tác (`#52057`), PT mới trùng ca (`#52058`); không trừ thêm buổi (BR 55).],
+  [`usp_PT_TinhHoaHongThang`], [`KB4.1` \ (`52070–52071`)], [Chỉ đọc RCSI, tận dụng `I3` (lọc hằng literal), gom `#HoaHongCN` xuất 2 tập kết quả: chi tiết `(MaPT, MaCN)` và tổng thu nhập tháng không cộng lặp `LuongCoBan` (giữ HLV `0` buổi qua `LEFT JOIN` và NV đổi chức vụ có buổi dạy — BR 66).],
+  [`usp_PT_DoiSoatLichSuCongTac`], [`KB4.3*` \ (`52075–52076`)], [Chỉ đọc RCSI, tận dụng `I3`, đối chiếu `LICH_HEN_PT.MaCN` với đợt công tác `[TuLuc, DenLuc)` trên `LICH_SU_CONG_TAC`; kỳ vọng trả về `0` dòng lệch.],
+  [`usp_NhanVien_DieuChuyenChiNhanh`], [`KB4.2` \ (`52080–52092`)], [Khóa `NHAN_VIEN` $arrow$ `LICH_SU_CONG_TAC` $arrow$ `CHI_NHANH`; chặn HLV còn lịch `Đã đặt` tại CN cũ (`#52086`), chặn chồng khoảng (`#52087`, `#52090`), đóng đợt cũ/mở đợt mới, cập nhật `ChiNhanhHienTai` và tự gỡ `CHI_NHANH.MaNVQuanLy = NULL`.],
+)
+#set text(size: 10.5pt)
+
+==== Hạn chế và đánh đổi kỹ thuật phân hệ PT & Nhân sự
+
+- *Yêu cầu bắt buộc của Filtered Index:* Mọi kết nối ứng dụng và script cập nhật `LICH_HEN_PT` / `LICH_SU_CONG_TAC` bắt buộc bật đủ 7 tùy chọn `SET` chuẩn (tránh lỗi `1934`), và các câu truy vấn đọc `KB4.1`/`KB4.3*` phải giữ hằng literal `TrangThai = N'Đã hoàn thành'` để Optimizer khớp `I3`.
+- *Phân vùng & chi phí join của `KB4.1`:* Toàn bảng `LICH_HEN_PT` chỉ `16,72 MB` nên giữ nguyên khối; nếu chuỗi vận hành nhiều năm ở quy mô hàng triệu buổi PT, có thể cân nhắc lưu trữ lịch sử theo năm hoặc chốt bảng hoa hồng tháng kèm thủ tục đối soát `KB4.3*` để cắt thêm phần đọc `GOI_DA_MUA` và `CHI_TIET_HOA_DON`.
 
 === Phân tích phân hệ Bán lẻ, Hóa đơn & Điểm thưởng (`KB7`, `KB8`, `KB9`, `BL-TV1..6`)
 
