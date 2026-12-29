@@ -77,7 +77,7 @@ function SoSanh({ cham, nhanh, tenCham, tenNhanh }) {
     <div>
       <p className={`bl-lan ${hon ? '' : 'kem'}`}>
         {hon
-          ? `${tenNhanh} nhanh hơn ${(cham.trungVi / nhanh.trungVi).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} lần`
+          ? `${tenNhanh} nhanh hơn ${ms(cham.trungVi - nhanh.trungVi)}`
           : 'Lần đo này chưa thấy nhanh hơn. Bộ dữ liệu nhỏ (smoke) hoặc máy đang bận sẽ cho kết quả như vậy.'}
       </p>
       <Bar ten={tenCham} kq={cham} max={max} />
