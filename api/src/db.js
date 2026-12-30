@@ -1,6 +1,7 @@
 const sql = require('mssql');
 
 const pools = new Map();
+const connectingPools = new Map();
 
 function resolveDbName(mode) {
   const baseline = process.env.DB_BASELINE || 'FitLifeHub';
@@ -10,9 +11,16 @@ function resolveDbName(mode) {
 
 async function getPool(mode = 'baseline') {
   const database = resolveDbName(mode);
-  if (pools.has(database)) {
-    const existing = pools.get(database);
+  const existing = pools.get(database);
+  if (existing) {
     if (existing.connected) return { pool: existing, database };
+    pools.delete(database);
+    existing.close().catch(() => {});
+  }
+
+  if (connectingPools.has(database)) {
+    const pool = await connectingPools.get(database);
+    return { pool, database };
   }
 
   const config = {
@@ -35,9 +43,19 @@ async function getPool(mode = 'baseline') {
   };
 
   const pool = new sql.ConnectionPool(config);
-  await pool.connect();
-  pools.set(database, pool);
-  return { pool, database };
+  const connectPromise = pool
+    .connect()
+    .then(() => {
+      pools.set(database, pool);
+      return pool;
+    })
+    .finally(() => {
+      connectingPools.delete(database);
+    });
+  connectingPools.set(database, connectPromise);
+
+  const connectedPool = await connectPromise;
+  return { pool: connectedPool, database };
 }
 
 /**
@@ -48,24 +66,27 @@ async function getPool(mode = 'baseline') {
  * @param {Array<{name: string, type: any, value?: any}>} outputs
  */
 async function execProc(mode, procName, inputs = [], outputs = []) {
-  const { pool, database } = await getPool(mode);
-  const request = pool.request();
-
-  for (const param of inputs) {
-    request.input(param.name, param.type, param.value);
-  }
-  for (const param of outputs) {
-    if (param.value !== undefined) {
-      request.output(param.name, param.type, param.value);
-    } else {
-      request.output(param.name, param.type);
-    }
-  }
-
   const start = process.hrtime.bigint();
+  let database = resolveDbName(mode);
   try {
+    const conn = await getPool(mode);
+    database = conn.database;
+    const request = conn.pool.request();
+
+    for (const param of inputs) {
+      request.input(param.name, param.type, param.value);
+    }
+    for (const param of outputs) {
+      if (param.value !== undefined) {
+        request.output(param.name, param.type, param.value);
+      } else {
+        request.output(param.name, param.type);
+      }
+    }
+
+    const execStart = process.hrtime.bigint();
     const result = await request.execute(procName);
-    const elapsedMs = Number(process.hrtime.bigint() - start) / 1e6;
+    const elapsedMs = Number(process.hrtime.bigint() - execStart) / 1e6;
     return {
       ok: true,
       mode,

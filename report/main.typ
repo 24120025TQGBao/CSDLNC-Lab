@@ -158,7 +158,7 @@
 
 == Phân chia công việc và đánh giá kết quả giai đoạn 2
 
-Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira (`FL-01` đến `FL-23`) và GitHub (quy trình nhánh tính năng + Pull Request review chéo trước khi gộp vào `master`):
+Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira (`FL-01` đến `FL-28`, lưu vết qua `jira_import_*.csv`) và GitHub (quy trình nhánh tính năng + Pull Request review chéo trước khi gộp vào `master`):
 
 #table(
   columns: (auto, 1.1fr, 2.85fr, 0.72fr, 1.85fr),
@@ -528,12 +528,12 @@ ERD thể hiện các thực thể, mối liên kết và lực lượng tham gi
 - *Điểm, chi tiêu và doanh thu.* Điểm hiện có không âm và bằng tổng biến động điểm đã ghi nhận. Mỗi biến động điểm chỉ được ghi một lần. Khi hủy hóa đơn đã thanh toán, doanh thu được ghi giảm vào ngày hủy, còn chi tiêu dùng để xét hạng được điều chỉnh tại ngày thanh toán gốc.
 
 - *Lịch sử công tác.* Các đợt công tác của cùng một nhân viên không được chồng thời gian. Chi nhánh công tác hiện tại phải khớp với đợt công tác đang mở. Khi điều chuyển PT, các lịch đã đặt tại chi nhánh cũ từ thời điểm điều chuyển trở đi phải được xử lý trước.
-#pagebreak()
+
 = Thiết kế mức luận lý
 == Lược đồ cơ sở dữ liệu quan hệ
 #figure(
-image("RM.png", scaling: "smooth"),  caption: [Lược đồ quan hệ được đề xuất],
-  
+  image("RM.png", width: 98%, height: 17.2cm, fit: "contain", scaling: "smooth"),
+  caption: [Lược đồ quan hệ được đề xuất],
 )
 === Khóa, tập phụ thuộc hàm, dạng chuẩn
 
@@ -1120,9 +1120,9 @@ Trong các bảng dưới đây, PK là khóa chính và FK là khóa ngoại. U
   ([`MaHV`], [Mã hội viên.], [PK.]),
   ([`HoTen`], [Họ và tên hội viên.], []),
   ([`SDT`], [Số điện thoại liên hệ.], []),
-  ([`Email`], [Địa chỉ email liên hệ.], []),
+  ([`Email`], [Địa chỉ email liên hệ.], [Cho phép NULL.]),
   ([`CCCD`], [Số căn cước công dân.], [Cho phép NULL. Giá trị đã nhập phải duy nhất.]),
-  ([`GioiTinh`], [Giới tính ghi trong hồ sơ.], []),
+  ([`GioiTinh`], [Giới tính ghi trong hồ sơ.], [Cho phép NULL. Nam, Nữ hoặc Khác.]),
   ([`NgaySinh`], [Ngày sinh của hội viên.], []),
   ([`NgayDangKy`], [Ngày tạo hồ sơ hội viên.], []),
   ([`TrangThai`], [Tình trạng sử dụng hồ sơ.], [Đang hoạt động, bị khóa hoặc ngừng sử dụng.]),
@@ -1277,7 +1277,7 @@ Trong các bảng dưới đây, PK là khóa chính và FK là khóa ngoại. U
   ([`SDT`], [Số điện thoại liên hệ của nhân viên.], []),
   ([`ChucVu`], [Chức vụ đang ghi nhận của nhân viên.], [PT, lễ tân, quản lý chi nhánh hoặc nhân viên bán hàng.]),
   ([`LuongCoBan`], [Mức lương cơ bản hiện hành.], [Lớn hơn 0.]),
-  ([`ChiNhanhHienTai`], [Chi nhánh công tác hiện tại của nhân viên.], [FK đến `CHI_NHANH`. Đối chiếu với đợt công tác đang mở.]),
+  ([`ChiNhanhHienTai`], [Chi nhánh công tác hiện tại của nhân viên.], [FK đến `CHI_NHANH`. Cho phép NULL khi `TrangThaiLamViec = 'Đã nghỉ'`; ngược lại bắt buộc khớp đợt công tác đang mở.]),
   ([`TrangThaiLamViec`], [Tình trạng làm việc của nhân viên.], []),
 )
 

@@ -22,7 +22,7 @@ export default function BenchmarkLabTab({ mode }) {
     setResetMsg(null);
     try {
       const r = await apiRequest('/api/system/reset-fl08', { method: 'POST', body: { both: true } });
-      setResetMsg(r.ok ? `✓ ${r.message}` : `✗ ${r.error}`);
+      setResetMsg(r.ok ? `✓ ${r.message}` : `✗ ${r.error?.message || r.error}`);
     } finally {
       setBusy(false);
     }
@@ -50,7 +50,7 @@ export default function BenchmarkLabTab({ mode }) {
           mode,
           maHV: raceMaHV,
           branchA: { maCN: 'CN01', maThietBi: 'TB0001' },
-          branchB: { maCN: 'CN02', maThietBi: 'TB0005' },
+          branchB: { maCN: 'CN02', maThietBi: 'TB0001' },
           thoiGianVao: '2026-12-12T10:00:00',
         },
       });
@@ -169,7 +169,7 @@ export default function BenchmarkLabTab({ mode }) {
                   <ResultPanel result={raceResult.sessionA} />
                 </div>
                 <div className="compare-card">
-                  <strong>Phiên B (CN02 / TB0005)</strong>
+                  <strong>Phiên B (CN02 / TB0001)</strong>
                   <ResultPanel result={raceResult.sessionB} />
                 </div>
               </div>
@@ -204,7 +204,7 @@ export default function BenchmarkLabTab({ mode }) {
               runEdgeCase('Vé SPA1 chỉ CN01 nhưng quẹt tại CN02 (kỳ vọng lỗi 53008)', {
                 maHV: 'HV99990003',
                 maCN: 'CN02',
-                maThietBi: 'TB0008',
+                maThietBi: 'TB0004',
                 thoiGianVao: '2026-12-12T10:00:00',
               })
             }

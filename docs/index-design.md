@@ -1,6 +1,6 @@
-# Thiết kế Chỉ mục (Indexes) & Tài liệu Họp chốt Mốc 2 — FitLife Hub
+# Thiết kế Chỉ mục (Indexes) — Cấu hình Chốt Sau Đo kiểm Mốc 2 — FitLife Hub
 
-Tài liệu này tổng hợp phân tích truy vấn từ các Stored Procedures ở Mốc 1 (`FL-01`–`FL-07`), đề xuất **bộ lõi tinh gọn 4 Nonclustered Index** cho cấu hình **Tuned** (`db/04_indexes.sql`), giải thích rõ các ứng viên đã **chủ động loại bỏ** để tránh *over-indexing / write penalty*, và hướng dẫn đo kiểm 4 cấu hình cho Mốc 2 (`FL-08`–`FL-15`).
+Tài liệu này tổng hợp phân tích truy vấn từ các Stored Procedures ở Mốc 1 (`FL-01`–`FL-07`) và kết quả đo kiểm thực nghiệm Mốc 2 (`FL-13`–`FL-17`, `bench/banle/`), chốt **bộ lõi 6 Nonclustered Index (`I1`–`I6`)** cho cấu hình **Tuned** (`db/04_indexes.sql`), đồng thời giải thích rõ các ứng viên đã **chủ động loại bỏ** để tránh *over-indexing / write penalty*.
 
 Tham chiếu: [docs/schema.md](schema.md), [docs/demo-contract.md](demo-contract.md), [docs/data-generation.md](data-generation.md), [docs/diagrams/FitLife_Query_Relation_Matrix.drawio](diagrams/FitLife_Query_Relation_Matrix.drawio), [db/01_schema.sql](../db/01_schema.sql), [db/05_partition.sql](../db/05_partition.sql).
 
@@ -12,14 +12,14 @@ Chỉ mục hiệu năng tập trung vào **8 bảng lớn (`>= 70.000` dòng)**
 
 | Bảng | Số dòng Benchmark | Clustered Index hiện tại (Baseline) | Hiện trạng truy cập & Ghi chú |
 |---|---:|---|---|
-| `CHECK_IN` | 6.423.103 | `CX_CHECK_IN_ThoiGianVao (ThoiGianVao, MaCheckIn)` (16B cố định) | Ghi nặng (~20k lượt/ngày), phân vùng tháng trên `FitLifeHubPartitioned`. **Cần `I2`** cho KB5/FL-13 |
+| `CHECK_IN` | 6.423.103 | `CX_CHECK_IN_ThoiGianVao (ThoiGianVao, MaCheckIn)` (`470,45 MB` / `472,30 MB` part.) | Ghi nặng (~20k lượt/ngày), phân vùng tháng trên `FitLifeHubPartitioned`. **Cần `I2`** cho KB5/FL-13 |
 | `CHI_TIET_HOA_DON` | 226.690 | `PK_CHI_TIET_HOA_DON (MaHD, MaDong)` | Đã tối ưu sẵn (seek theo `MaHD` từ `HOA_DON`) |
-| `LICH_SU_DIEM` | 174.086 | `PK_LICH_SU_DIEM (MaGD)` | Có `UQ (MaYeuCau)`, **chưa có index theo `MaHD`** → **Cần `I4`** cho KB7/KB8 |
+| `LICH_SU_DIEM` | 174.086 | `PK_LICH_SU_DIEM (MaGD)` | Có `UQ (MaYeuCau)`, **cần `I4` (theo `MaHD`)** cho KB7/KB8 và **`I5` (theo `MaHV, ThoiDiem DESC`)** cho BL-TV5 |
 | `HOA_DON` | 163.872 | `PK_HOA_DON (MaHD)` | **Chưa có index theo `MaHV`** → **Cần `I1`** cho KB1 (`< 50 ms`) |
 | `LICH_HEN_PT` | 160.061 | `PK_LICH_HEN_PT (MaLichHen)` | Có 2 filtered unique theo `Đã đặt`, **chưa có index cho `Đã hoàn thành`** → **Cần `I3`** cho KB4.1/4.3 |
 | `TH_CHI_TIEU_NGAY` | 159.964 | `PK_TH_CHI_TIEU_NGAY (MaHV, Ngay)` | Đã tối ưu sẵn cho KB9 (Stream Aggregate theo `MaHV`, không cần Sort) |
 | `GOI_DA_MUA` | 141.369 | `PK_GOI_DA_MUA (MaGoiDaMua)` | Đã có `UQ (MaHD, MaDong)` (seek nhanh + 1–2 Key Lookup nhỏ → không cần thêm index) |
-| `HOI_VIEN` | 80.000 | `PK_HOI_VIEN (MaHV)` | Đã có `PK (MaHV)` + `UX_HOI_VIEN_CCCD` (đủ cho KB1–KB9) |
+| `HOI_VIEN` | 80.000 | `PK_HOI_VIEN (MaHV)` | Có `PK (MaHV)` + `UX_HOI_VIEN_CCCD`; thêm **`I6 (SDT)` hẹp** (không `INCLUDE`) cho BL-TV1 lễ tân |
 
 ---
 
@@ -35,39 +35,44 @@ Bắt buộc có mặt ở **cả Baseline và Tuned** để bảo vệ toàn v�
 
 ---
 
-## 3. Bộ lõi 4 Chỉ mục Hiệu năng (`db/04_indexes.sql`)
+## 3. Bộ lõi 6 Chỉ mục Hiệu năng Chốt (`db/04_indexes.sql`)
 
-Nguyên tắc chọn: **chỉ giữ những index mang lại giảm đọc từ 10x–1.000x cho các kịch bản chính (KB1–KB9)**, tối giản cột khóa & `INCLUDE` để giảm thiểu *write penalty*.
+Nguyên tắc chọn: **chỉ giữ những index mang lại giảm đọc rõ rệt cho các kịch bản chính (KB1–KB9) và truy vấn quầy tần suất cao (`BL-TV1`, `BL-TV5`)**, tối giản cột khóa & `INCLUDE` để kiểm soát *write penalty* (`+0` đến `+8` LR).
 
 | Mã | Tên Index | Bảng | Định nghĩa | Kịch bản hưởng lợi | Baseline → Tuned |
 |---|---|---|---|---|---|
-| **I1** | `IX_HOA_DON_MaHV_TrangThai` | `HOA_DON` (164k) | `(MaHV, TrangThai)` *(không cần `INCLUDE`, vì `MaHD` đã nằm sẵn ở trang lá qua Clustered Key)* | **KB1** (Check-in cổng `< 50 ms`, 20k lượt/ngày) | Quét 164k dòng `HOA_DON` mỗi lần quẹt thẻ (vì `GOI_DA_MUA` không có `MaHV`) → **Covering Index Seek ~3 trang** |
-| **I2** | `IX_CHECK_IN_MaCN_ThoiGianVao` | `CHECK_IN` (6.42M) | `(MaCN, ThoiGianVao)` `INCLUDE (ThoiGianRa, MaHV)` *(aligned `ON ps_CheckIn_Thang(ThoiGianVao)` ở DB phân vùng)* | **KB5** (Lấp đầy theo giờ — FL-05), **FL-13** (so sánh phân vùng vs không phân vùng) | Quét 12 chi nhánh trộn lẫn trong `CX_CHECK_IN_ThoiGianVao` (~372 MB) → **Covering Seek đúng 1/12 chi nhánh** |
-| **I3** | `IX_LICH_HEN_PT_HoanThanh_NgayGioTap` | `LICH_HEN_PT` (160k) | `(NgayGioTap, MaPT)` `INCLUDE (MaCN, MaGoiDaMua)` `WHERE TrangThai = N'Đã hoàn thành'` | **KB4.1** (hoa hồng PT theo tháng), **KB4.3** (đối soát lịch sử công tác) | Clustered Index Scan 160k dòng → **Filtered Covering Seek đúng 1 tháng** (~13k dòng) |
-| **I4** | `IX_LICH_SU_DIEM_MaHD` | `LICH_SU_DIEM` (174k) | `(MaHD)` `INCLUDE (Loai, SoDiem)` | **KB7** (câu `SELECT` kết quả cuối `usp_ThanhToanHoaDon`), **KB8** (hoàn/thu hồi điểm) | Quét 174k dòng ở *mỗi* giao dịch thanh toán KB7 → **Covering Seek ~3 trang** *(tùy chọn: có thể bỏ nếu sửa KB7 không join lại `LICH_SU_DIEM` ở lần thanh toán đầu)* |
+| **I1** | `IX_HOA_DON_MaHV_TrangThai` | `HOA_DON` (164k) | `(MaHV, TrangThai)` *(không cần `INCLUDE`, vì `MaHD` đã nằm sẵn ở trang lá qua Clustered Key)* | **KB1** (Check-in cổng `< 50 ms`, 20k lượt/ngày) | Quét 164k dòng `HOA_DON` (`2.731` LR) → **Covering Index Seek `3` LR** |
+| **I2** | `IX_CHECK_IN_MaCN_ThoiGianVao` | `CHECK_IN` (6.42M) | `(MaCN, ThoiGianVao)` `INCLUDE (ThoiGianRa, MaHV)` *(aligned `ON ps_CheckIn_Thang(ThoiGianVao)` ở DB phân vùng)* | **KB5** (Lấp đầy theo giờ — FL-05), **FL-13** (so sánh phân vùng vs không phân vùng) | Quét 12 chi nhánh trộn lẫn trong `CX_CHECK_IN_ThoiGianVao` (`470,45 MB`) → **Covering Seek đúng 1/12 chi nhánh** |
+| **I3** | `IX_LICH_HEN_PT_HoanThanh_NgayGioTap` | `LICH_HEN_PT` (160k) | `(NgayGioTap, MaPT)` `INCLUDE (MaCN, MaGoiDaMua)` `WHERE TrangThai = N'Đã hoàn thành'` | **KB4.1** (hoa hồng PT theo tháng), **KB4.3** (đối soát lịch sử công tác) | Clustered Index Scan 160k dòng (`2.140` LR) → **Filtered Covering Seek `73` LR** (`-96,6%`) |
+| **I4** | `IX_LICH_SU_DIEM_MaHD` | `LICH_SU_DIEM` (174k) | `(MaHD)` `INCLUDE (Loai, SoDiem)` `WHERE MaHD IS NOT NULL` | **KB7** (`usp_ThanhToanHoaDon`), **KB8** (hoàn/thu hồi điểm) | Quét 174k dòng (`2.222` LR) → **Filtered Covering Seek `3–16` LR** |
+| **I5** | `IX_LICH_SU_DIEM_MaHV_ThoiDiem` | `LICH_SU_DIEM` (174k) | `(MaHV, ThoiDiem DESC)` `INCLUDE (Loai, SoDiem, MaHD)` | **BL-TV5** (20 giao dịch điểm gần nhất tại quầy) | Quét 174k dòng + Sort (`2.218` LR, `25,8 ms`) → **Covering Seek `6` LR, `0,08 ms`** (0 Sort, 0 Key Lookup) |
+| **I6** | `IX_HOI_VIEN_SDT` | `HOI_VIEN` (80k) | `(SDT)` *(chủ động KHÔNG `INCLUDE` điểm/hạng để không làm chậm `UPDATE` KB7)* | **BL-TV1** (Tra cứu hội viên theo SĐT tại quầy lễ tân) | Quét 80k dòng (`1.750` LR, `13,0 ms`) → **Index Seek + 1 Key Lookup `6` LR, `0,06 ms`** |
 
 ---
 
 ## 4. Các Ứng viên Đã Khảo sát & Chủ động Loại bỏ (Tránh Over-Indexing)
 
-Đây là phần rất quan trọng để bảo vệ trước giảng viên khi vấn đáp GĐ2:
+Đây là phần rất quan trọng để bảo vệ trước giảng viên khi vấn đáp GĐ2 (đã đo thực chứng trong cấu hình `D2_UngVienLoai`):
 
 | Ứng viên đã xem xét | Vì sao KHÔNG đánh index? | Cách xử lý thay thế |
 |---|---|---|
-| **`CHECK_IN (MaGoiDaMua)`** (cho KB8 kiểm tra gói đã check-in chưa) | `CHECK_IN` có 6,42M dòng & 20k `INSERT`/ngày → thêm index này tốn ~180 MB, tăng write penalty mỗi lần quẹt thẻ, và tạo thêm 1 **non-aligned index** cản trở `SWITCH PARTITION`. | KB8 chỉ cho hủy hóa đơn trong **7 ngày** sau `NgayThanhToan`, và không thể check-in trước lúc thanh toán → chỉ cần thêm `AND ThoiGianVao >= @NgayThanhToan` trong KB8 để **Seek trực tiếp `CX_CHECK_IN_ThoiGianVao`** (chỉ đọc 1–2 phân vùng gần nhất, ~10–15 ms cho thao tác hủy hiếm gặp). |
-| **`GOI_DA_MUA (MaHD) INCLUDE (6 cột)`** (covering cho KB1/KB8) | Bảng đã có `UQ_GOI_DA_MUA_DongNguon (MaHD, MaDong)`. Mỗi hóa đơn chỉ có 1–2 gói nên Key Lookup chỉ tốn ~0.1 ms, trong khi bảng `GOI_DA_MUA` bị `UPDATE` liên tục (đặt/hủy PT, check-in Spa). | Dùng trực tiếp `UQ_GOI_DA_MUA_DongNguon`, tiết kiệm hoàn toàn chi phí ghi cho index rộng 6 cột. |
-| **`HOA_DON (NgayThanhToan, MaCN)` & `(NgayHuy, MaCN)`** (cho KB6 nguồn) | Báo cáo KB6 bình thường đã đọc từ bảng tổng hợp `TH_DOANH_THU_NGAY` (4.380 dòng). Đánh thêm 2 index ngày trên `HOA_DON` tăng chi phí ghi cho KB7 mà chỉ phục vụ đối soát hiếm chạy, đồng thời làm mờ chênh lệch tốc độ giữa Summary vs. Source khi demo. | Giữ `HOA_DON` gọn với duy nhất `I1 (MaHV, TrangThai)`; để KB6 Summary vs. Source thể hiện rõ lợi ích của bảng tổng hợp. |
-| **`LICH_HEN_PT (MaGoiDaMua)`** (cho KB8) | Hủy hóa đơn PT rất hiếm xảy ra; bảng 160k dòng quét ~15 ms chấp nhận được. `LICH_HEN_PT` đã có PK + 2 filtered unique + `I3`. | Không thêm để giữ chi phí ghi của KB3.1/KB3.2 ở mức thấp nhất. |
-| **`HOI_VIEN (SDT)`** (cho HV-TVP1 lễ tân) | Không thuộc 9 kịch bản lõi KB1–KB9; 80k dòng quét ~10 ms. | Không cần thêm cho cấu hình Tuned cốt lõi. |
-| **Index trên bảng danh mục nhỏ (5–148 dòng) & Partition `HOA_DON`/`LICH_HEN_PT`** | Bảng nhỏ nằm gọn trong 1–3 trang 8 KB; `HOA_DON`/`LICH_HEN_PT` (~20 MB) quá nhỏ để hưởng lợi từ phân vùng. | Giữ nguyên khối, không phân vùng theo `docs/demo-contract.md`. |
+| **`CHECK_IN (MaGoiDaMua)`** (cho KB8 kiểm tra gói đã check-in chưa) | `CHECK_IN` có 6,42M dòng & 20k `INSERT`/ngày → thêm index này tốn `199,39 MB`, tạo mất `8,57 s`, tăng write penalty mỗi lần quẹt thẻ và tạo thêm 1 **non-aligned index** cản trở `SWITCH PARTITION`. | Dùng `@KichHoatSomNhat = MIN(NgayKichHoat)` của các gói trong hóa đơn rồi lọc `AND c.ThoiGianVao >= @KichHoatSomNhat` trong KB8 để **Seek trực tiếp `CX_CHECK_IN_ThoiGianVao`** (`60.217` → `547` LR nếu đã kích hoạt, `0` LR nếu chưa kích hoạt). |
+| **`GOI_DA_MUA (MaHD) INCLUDE (6 cột)`** (covering cho KB1/KB8) | Bảng đã có `UQ_GOI_DA_MUA_DongNguon (MaHD, MaDong)`. Mỗi hóa đơn chỉ có 1–2 gói (`3` LR), trong khi bảng `GOI_DA_MUA` bị `UPDATE` ở 5 kịch bản ghi nóng. | Dùng trực tiếp `UQ_GOI_DA_MUA_DongNguon`, tiết kiệm hoàn toàn chi phí ghi cho index rộng 6 cột. |
+| **`HOA_DON (NgayThanhToan, MaCN)` & `(NgayHuy, MaCN)`** (cho KB6/KB9 nguồn) | Đo thực chứng trên `D2` (`12,92 MB`): `usp_DoiSoatHangTuHoaDon` *không nhanh hơn* (`178 ms` → `199 ms`), trong khi làm tăng chi phí ghi KB7 và KB6 đã đọc `TH_DOANH_THU_NGAY` (`0–19 ms`). | Giữ `HOA_DON` gọn với duy nhất `I1 (MaHV, TrangThai)`; để KB6 Summary vs. Source thể hiện rõ lợi ích của bảng tổng hợp. |
+| **`LICH_HEN_PT (MaGoiDaMua)`** (cho KB8) | Tốn `8,77 MB`, chỉ phục vụ KB8 hiếm gặp (quét hiện tại `25–29 ms`), nhưng làm tăng chi phí ghi cho mọi lượt đặt/hủy lịch PT (`KB3.1`/`KB3.2`). | Không thêm để giữ chi phí ghi của KB3.1/KB3.2 ở mức thấp nhất. |
+| **`HOI_VIEN (SDT) INCLUDE (HoTen, HangHoiVien, DiemHienCo)`** | Đo thực chứng trên `D2` (`5,66 MB`): `BL-TV1` không nhanh hơn (`0,02` vs `0,04 ms`), nhưng `UPDATE` điểm/hạng của KB7 **tăng gấp đôi trang đọc (`6` → `12` LR)**. | Chỉ giữ **`I6` hẹp trên `(SDT)` không `INCLUDE`**: vừa đạt `0,06 ms` (`6` LR) cho `BL-TV1`, vừa giữ nguyên `+0` LR write penalty khi KB7 cập nhật điểm/hạng. |
+| **`TH_CHI_TIEU_NGAY (Ngay) INCLUDE (TongChiTieuHopLe)`** | Đo thực chứng trên `D2` (`4,50 MB`): câu cộng 12 tháng của KB9 **chậm hơn (`63,99 ms` → `79,14 ms`)** vì mất thứ tự `MaHV` của PK và buộc đổi sang Hash Aggregate. | Dùng trực tiếp `PK_TH_CHI_TIEU_NGAY (MaHV, Ngay)` để giữ Stream Aggregate (`904` LR, `60 ms`). |
+| **Index trên bảng danh mục nhỏ (5–148 dòng) & Partition `HOA_DON`/`LICH_HEN_PT`** | Bảng nhỏ nằm gọn trong 1–3 trang 8 KB; `HOA_DON` (`21,34 MB`) / `LICH_HEN_PT` (`16,72 MB`) quá nhỏ để hưởng lợi từ phân vùng. | Giữ nguyên khối, không phân vùng theo `docs/demo-contract.md`. |
 
 ---
 
 ## 5. Phân tích Đánh đổi & Câu hỏi Vấn đáp GĐ2
 
-### 5.1. Bẫy Parameter Sniffing với Filtered Index (`I1`, `I4` vs. `I3`)
-- **`I3` dùng Filtered Index (`WHERE TrangThai = N'Đã hoàn thành'`):** Vì `usp_PT_TinhHoaHongThang` và `usp_PT_DoiSoatLichSuCongTac` đều lọc bằng hằng literal `N'$(PtCompleted)'`, SQL Server khớp ngay filtered index lúc biên dịch.
-- **`I1` (`HOA_DON.MaHV`) và `I4` (`LICH_SU_DIEM.MaHD`) KHÔNG dùng `WHERE ... IS NOT NULL`:** Khi SP lọc bằng biến tham số (`WHERE h.MaHV = @MaHV`) mà không viết kèm `AND h.MaHV IS NOT NULL` hoặc `OPTION (RECOMPILE)`, SQL Server **bỏ qua filtered index**. Để non-filtered đảm bảo kế hoạch seek ổn định 100%.
+### 5.1. Bẫy Parameter Sniffing với Filtered Index (`I1` vs. `I3`, `I4`)
+- **`I3` (`WHERE TrangThai = N'Đã hoàn thành'`) và `I4` (`WHERE MaHD IS NOT NULL`):**
+  - `I3` khớp trực tiếp hằng literal `N'$(PtCompleted)'` trong `usp_PT_TinhHoaHongThang` và `usp_PT_DoiSoatLichSuCongTac`.
+  - `I4` khớp khi câu truy vấn trong `KB7`/`KB8` kèm `MaHD IS NOT NULL` (đã xác minh Index Seek `3–16` LR trong `bench/banle/results/plans/`).
+- **`I1` (`HOA_DON (MaHV, TrangThai)`) KHÔNG đặt `WHERE MaHV IS NOT NULL`:** Vì `KB1` lọc bằng biến tham số `WHERE h.MaHV = @MaHV` (không ép `OPTION (RECOMPILE)` trên đường nóng 20k lượt/ngày), giữ non-filtered đảm bảo kế hoạch seek ổn định 100% tránh *parameter sniffing*.
 
 ### 5.2. Partitioning trên `CHECK_IN` (6.42M dòng): Aligned vs. Non-Aligned (`FL-13`)
 - **Aligned (`ON ps_CheckIn_Thang(ThoiGianVao)`):** `CX_CHECK_IN_ThoiGianVao (ThoiGianVao, MaCheckIn)` và `I2` (`IX_CHECK_IN_MaCN_ThoiGianVao`).
@@ -84,18 +89,14 @@ Nguyên tắc chọn: **chỉ giữ những index mang lại giảm đọc từ 
 
 ---
 
-## 6. Checklist cho buổi họp Thứ 3 (Chốt Index & Bắt đầu Mốc 2)
+## 6. Ghi chú Triển khai & Kiểm chứng 4 Cấu hình (Đã hoàn tất)
 
-1. **Thống nhất tích hợp SP Mốc 1 lên `master`:**
-   - **Tách file SP theo 4 phân hệ:** `db/02_procs_checkin.sql` (FL-01), `db/02_procs_pt_qlns.sql` (FL-02 + KB4), `db/02_procs_banle.sql` (FL-03 + bổ sung FL-04 KB8 & FL-12 KB9), và `db/proc_FL-05-06-07.sql` (FL-05/06/07); tạo file tổng `db/02_procs.sql` gồm các dòng `:r` gọi 4 file phân hệ.
-   - **Dải mã lỗi đã tách (không còn trùng):** `501xx` (`data-gen/verify.sql`), `505xx–507xx` (Chi nhánh & Báo cáo), `510xx` (Bán lẻ & Hóa đơn), `520xx` (Lịch PT & Nhân sự), `530xx` (Hội viên & Check-in — FL-01 đã cập nhật).
-   - **Lưu ý `SEQUENCE` khi nạp seed & reset demo:** FL-01/FL-02 khởi tạo `START WITH 90000000`, còn FL-03 (`seq_MaGD`, `seq_MaGoiDaMua`) khởi tạo `START WITH 1` và cần chạy `EXEC dbo.usp_DongBoMaBanLe;` sau mỗi lần nạp `load.sql` (họp chốt gọi tự động trong `docker/init-db.sh` hoặc thống nhất `START WITH 90000000`).
-   - **Lưu ý cho Dung khi viết FL-04 (KB8):** Thêm `AND ThoiGianVao >= @NgayThanhToan` khi kiểm tra `CHECK_IN` để tận dụng `CX_CHECK_IN_ThoiGianVao` mà không cần thêm index trên `CHECK_IN(MaGoiDaMua)`.
-2. **Chốt bộ 4 Index lõi (`I1`–`I4`) trong `db/04_indexes.sql`:**
-   - Xác nhận có giữ `I4` (`LICH_SU_DIEM(MaHD)`) hay sửa KB7 bỏ join `LICH_SU_DIEM` ở lần thanh toán đầu.
-3. **Quy trình đo 4 cấu hình cho báo cáo & FL-13:**
+1. **Cấu trúc script CSDL đã hợp nhất:**
+   - 4 file SP phân hệ được gọi qua master loader `db/02_procs.sql`: `db/02_procs_checkin.sql`, `db/02_procs_pt_qlns.sql`, `db/02_procs_banle.sql`, `db/proc_FL-05-06-07.sql` (21 SP gồm cả `usp_DongBoMaBanLe` và `usp_CapNhatGoiHetHan`).
+   - Dải mã lỗi tách biệt không trùng: `501xx` (`data-gen/verify.sql`), `505xx–507xx` (Chi nhánh & Báo cáo), `510xx` (Bán lẻ & Hóa đơn), `520xx` (Lịch PT & Nhân sự), `530xx` (Hội viên & Check-in), `540xx` (`db/03_triggers.sql` opt-in guard triggers).
+   - `docker/init-db.sh` tự động gọi `EXEC dbo.usp_DongBoMaBanLe;` sau `data-gen/load.sql` để đồng bộ `seq_MaGD` / `seq_MaGoiDaMua`.
+2. **Bộ 6 Index chốt (`I1`–`I6`) trong `db/04_indexes.sql`:** đã đo và kiểm chứng trên đầy đủ 4 cấu hình (`C1`–`C4`) và bộ bổ sung `D0`–`D2` (`bench/FL13_checkin_partition_benchmark.sql`, `bench/FL17_pt_qlns_index_benchmark.sql`, `bench/Source_KB5_KB6.sql`, `bench/banle/`).
    - **C1 (Baseline Unpartitioned):** `FitLifeHub` chỉ có `01_schema.sql`.
    - **C2 (Baseline Partitioned):** `FitLifeHubPartitioned` có `01_schema.sql` + `05_partition.sql`.
    - **C3 (Tuned Unpartitioned):** `FitLifeHub` + `04_indexes.sql`.
    - **C4 (Tuned Partitioned):** `FitLifeHubPartitioned` + `04_indexes.sql` (với `I2` aligned trên `ps_CheckIn_Thang`).
-   - Chạy [bench/index_benchmark_template.sql](../bench/index_benchmark_template.sql) trên bộ `benchmark` (6.42M `CHECK_IN`), lưu Actual Execution Plan (`.sqlplan`) + `STATISTICS IO/TIME` vào `bench/`.

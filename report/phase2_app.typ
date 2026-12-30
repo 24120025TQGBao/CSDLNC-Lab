@@ -10,7 +10,7 @@
 
 = Cài đặt ứng dụng demo gọi thủ tục trên mức ứng dụng
 
-Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục để demo trên mức ứng dụng"* của Giai đoạn 2, nhóm phát triển ứng dụng web 3 tầng *FitLife Hub Operations & Performance Portal* gọi trực tiếp toàn bộ 20 Stored Procedures trên SQL Server 2022, kết nối song song cả hai cơ sở dữ liệu *Baseline* (`FitLifeHub`) và *Tuned* (`FitLifeHubPartitioned`) để vừa vận hành nghiệp vụ phòng tập thực tế vừa đối chiếu tốc độ thực thi đến từng mili-giây (`ms`).
+Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục để demo trên mức ứng dụng"* của Giai đoạn 2, nhóm phát triển ứng dụng web 3 tầng *FitLife Hub Operations & Performance Portal* gọi trực tiếp *18/21 Stored Procedures* nghiệp vụ qua giao diện tương tác trên SQL Server 2022 (3 thủ tục còn lại là tác vụ nền/quản trị tầng SQL: `usp_DongBoMaBanLe` đồng bộ sequence khi nạp seed, `usp_CapNhatGoiHetHan` chạy trong job `02:00` và `usp_ChiNhanh_DoiTrangThai` kiểm thử tại tầng SQL), kết nối song song cả hai cơ sở dữ liệu *Baseline* (`FitLifeHub`) và *Tuned* (`FitLifeHubPartitioned`) để vừa vận hành nghiệp vụ phòng tập thực tế vừa đối chiếu tốc độ thực thi đến từng mili-giây (`ms`).
 
 == Kiến trúc tổng thể và cơ chế đo độ trễ SQL
 
@@ -28,7 +28,7 @@ Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục 
   [Hội viên, Check-in & Performance Lab (`FL-20`)], [Bảo], [`routes/checkin.js` \ `CheckInTab.jsx` \ `BenchmarkLabTab.jsx`], [`usp_CheckIn_VaoCong` \ `usp_CheckIn_TraLuotMo` \ `usp_CheckIn_CheckOut` \ + reset fixture `FL-08`], [*Hoàn thiện*],
   [Lịch hẹn PT & Nhân sự (`FL-21`)], [Thư], [`routes/pt.js` \ `PtTab.jsx`], [`usp_LichHenPT_DatLich` \ `usp_LichHenPT_ChuyenTrangThai` \ `usp_LichHenPT_ChuyenGiaoPT` \ `usp_PT_TinhHoaHongThang` \ `usp_PT_DoiSoatLichSuCongTac` \ `usp_NhanVien_DieuChuyenChiNhanh`], [*Hoàn thiện*],
   [Bán lẻ, Hóa đơn & Hạng (`FL-22`)], [Dung], [`routes/billing.js` \ `BillingTab.jsx` \ `BillingTab.css`], [`usp_ThanhToanHoaDon` \ `usp_HuyHoaDonDaThanhToan` \ `usp_XetHangHangDem` \ `usp_DoiSoatHangTuHoaDon`], [*Hoàn thiện*],
-  [Chi nhánh & Báo cáo (`FL-23`)], [Đăng], [`routes/reporting.js` \ `ReportingTab.jsx`], [`usp_BaoCao_LapDayTheoGio` \ `usp_BaoCao_DoanhThuNgay` \ `usp_DoiSoat_DoanhThuNgay` \ `usp_ChiNhanh_TaoMoi` \ `usp_ChiNhanh_CapNhatThongTinVaDichVu` \ `usp_ChiNhanh_DoiTrangThai`], [*Hoàn thiện*],
+  [Chi nhánh & Báo cáo (`FL-23`)], [Đăng], [`routes/reporting.js` \ `ReportingTab.jsx`], [`usp_BaoCao_LapDayTheoGio` \ `usp_BaoCao_DoanhThuNgay` \ `usp_DoiSoat_DoanhThuNgay` \ `usp_ChiNhanh_TaoMoi` \ `usp_ChiNhanh_CapNhatThongTinVaDichVu` \ *(SQL-only: `usp_ChiNhanh_DoiTrangThai`)*], [*Hoàn thiện*],
 )
 #set text(size: 10.5pt)
 
@@ -166,27 +166,28 @@ Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/rou
 
 #ui-figure("figures/ui_reporting_fl07.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 3 (`FL-07`): biểu mẫu khai trương chi nhánh mới (`TON_KHO = 0`), danh sách dịch vụ kèm số cổng quét và minh họa chặn gỡ dịch vụ `#50005`], 92%)
 
+#block(breakable: false)[
 == Quy trình cài đặt và chạy tái lập toàn hệ thống
 
-Toàn bộ hệ thống (CSDL Baseline, CSDL Tuned, dữ liệu `6,42` triệu dòng, API và giao diện React) được đóng gói tái lập hoàn toàn qua 4 bước (chi tiết trong `README.md`):
+Toàn bộ hệ thống (CSDL Baseline, CSDL Tuned, dữ liệu `6,42` triệu dòng, API và giao diện React) được đóng gói tái lập qua 4 bước (chi tiết trong `README.md`):
 
+#set text(size: 8.6pt)
 ```bash
 # 1. Cấu hình biến môi trường & sinh dữ liệu (chọn smoke hoặc benchmark)
 cp .env.example .env
 python3 data-gen/generate.py --profile benchmark --output ./seed-data/benchmark
 
-# 2. Khởi chạy SQL Server 2022 & tự động nạp schema, phân vùng, 20 SP, dữ liệu và verify
-docker compose up -d --build
-docker compose logs -f db-init
+# 2. Khởi chạy SQL Server 2022 & tự động nạp schema, phân vùng, SP/UDF, dữ liệu và verify
+docker compose up -d --build && docker compose logs -f db-init
 
 # 3. Cài đặt 6 chỉ mục hiệu năng (db/04_indexes.sql) lên riêng DB Tuned
 docker compose exec -T -w /workspace db sh -c \
   'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd \
-   -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 \
-   -d FitLifeHubPartitioned -i /workspace/db/04_indexes.sql'
+   -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHubPartitioned -i /workspace/db/04_indexes.sql'
 
 # 4. Chạy API (cổng 4000) và Giao diện React (cổng 5173)
-cp api/.env.example api/.env
-npm --prefix api install && npm --prefix api run dev
+cp api/.env.example api/.env && npm --prefix api install && npm --prefix api run dev
 npm --prefix web install && npm --prefix web run dev
 ```
+#set text(size: 10.5pt)
+]
