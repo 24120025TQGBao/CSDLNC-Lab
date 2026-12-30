@@ -10,15 +10,15 @@
 
 = Cài đặt ứng dụng demo gọi thủ tục trên mức ứng dụng
 
-Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục để demo trên mức ứng dụng"* của Giai đoạn 2, nhóm phát triển ứng dụng web 3 tầng *FitLife Hub Operations & Performance Portal* gọi trực tiếp *18/21 Stored Procedures* nghiệp vụ qua giao diện tương tác trên SQL Server 2022 (3 thủ tục còn lại là tác vụ nền/quản trị tầng SQL: `usp_DongBoMaBanLe` đồng bộ sequence khi nạp seed, `usp_CapNhatGoiHetHan` chạy trong job `02:00` và `usp_ChiNhanh_DoiTrangThai` kiểm thử tại tầng SQL), kết nối song song cả hai cơ sở dữ liệu *Baseline* (`FitLifeHub`) và *Tuned* (`FitLifeHubPartitioned`) để vừa vận hành nghiệp vụ phòng tập thực tế vừa đối chiếu tốc độ thực thi đến từng mili-giây (`ms`).
+Nhóm xây dựng ứng dụng web 3 tầng *FitLife Hub Operations & Performance Portal* gọi trực tiếp *18/21 Stored Procedures* nghiệp vụ qua giao diện tương tác (3 thủ tục còn lại chạy ở tầng SQL/nền: `usp_DongBoMaBanLe`, `usp_CapNhatGoiHetHan`, `usp_ChiNhanh_DoiTrangThai`). Ứng dụng kết nối song song hai CSDL *Baseline* (`FitLifeHub`) và *Tuned* (`FitLifeHubPartitioned`) để vừa vận hành nghiệp vụ vừa đo độ trễ SQL đến từng mili-giây.
 
 == Kiến trúc tổng thể và cơ chế đo độ trễ SQL
 
-- *Tầng giao diện (`web/`):* *React 18 + Vite* (`http://localhost:5173`), bố cục thanh điều hướng trái (sidebar) tách biệt 4 phân hệ vận hành (`CheckInTab`, `PtTab`, `BillingTab`, `ReportingTab`) và màn hình *Phòng Đo Hiệu Năng* (`BenchmarkLabTab`).
-- *Tầng API (`api/`):* *Node.js 20 + Express + `mssql`* (`http://localhost:4000`), gọi trực tiếp `request.execute('dbo.usp_...')` với tham số có kiểu SQL khớp lược đồ, không qua ORM.
-- *Tầng CSDL (`docker-compose.yml` + `docker/init-db.sh`):* một container *SQL Server 2022 Developer* vận hành đồng thời `FitLifeHub` (*Baseline*: không phân vùng, `0` chỉ mục hiệu năng `IX_*`) và `FitLifeHubPartitioned` (*Tuned*: phân vùng tháng `CHECK_IN` + `6` chỉ mục hiệu năng `db/04_indexes.sql`).
-- *Hàm thực thi và đo thời gian dùng chung (`api/src/db.js`):* `execProc(mode, procName, inputs, outputs)` định tuyến theo `mode = 'baseline' | 'tuned'`, đo chính xác thời gian thực thi SQL bằng `process.hrtime.bigint()` (`elapsedMs`), chuẩn hóa mã lỗi SQL (`#50xxx`–`#53xxx`, `#2601`) và trả về thống nhất cho thành phần giao diện dùng chung `<ResultPanel />` (`web/src/components/ResultPanel.jsx`).
-- *Giám sát trạng thái CSDL (`GET /api/health`):* kiểm tra kết nối cả hai CSDL, số dòng `CHECK_IN`, trạng thái phân vùng (`ps_CheckIn_Thang`) và đếm chính xác số chỉ mục hiệu năng `IX_*` trên bảng người dùng (`OBJECTPROPERTY(i.object_id, 'IsUserTable') = 1`).
+- *Giao diện (`web/`):* React 18 + Vite (`localhost:5173`), gồm 4 tab vận hành (`CheckInTab`, `PtTab`, `BillingTab`, `ReportingTab`) và màn hình *Phòng Đo Hiệu Năng* (`BenchmarkLabTab`).
+- *API (`api/`):* Node.js 20 + Express + `mssql` (`localhost:4000`), gọi thẳng `request.execute('dbo.usp_...')` với tham số có kiểu SQL khớp lược đồ, không qua ORM.
+- *CSDL (`docker-compose.yml`, `docker/init-db.sh`):* một container SQL Server 2022 chạy đồng thời `FitLifeHub` (Baseline: `0` chỉ mục `IX_*`) và `FitLifeHubPartitioned` (Tuned: phân vùng `CHECK_IN` + `6` chỉ mục `db/04_indexes.sql`).
+- *Đo độ trễ dùng chung (`api/src/db.js`):* `execProc(mode, procName, inputs, outputs)` đo thời gian SQL bằng `process.hrtime.bigint()`, chuẩn hóa mã lỗi (`#50xxx`–`#53xxx`, `#2601`) và hiển thị qua `<ResultPanel />`.
+- *Giám sát (`GET /api/health`):* kiểm tra kết nối 2 CSDL, trạng thái phân vùng `ps_CheckIn_Thang` và đếm số chỉ mục `IX_*` đang hoạt động.
 
 #set text(size: 8.4pt)
 #table(
@@ -34,30 +34,29 @@ Nhằm đáp ứng yêu cầu *"Cài đặt ứng dụng gọi các thủ tục 
 
 == Phân hệ 1: Quầy Lễ tân Check-in & Phòng Đo Hiệu Năng (`FL-20`)
 
-Phân hệ đã hoàn thiện 100% và kiểm thử chạy thật trực tiếp trên bộ dữ liệu *6,42 triệu dòng `CHECK_IN`*.
+Kiểm thử trực tiếp trên bộ *6,42 triệu dòng `CHECK_IN`*.
 
-=== Danh sách chức năng Quầy Lễ tân Check-in (`CheckInTab.jsx`)
+=== Quầy Lễ tân Check-in (`CheckInTab.jsx`)
 
-- *Thanh cấu hình trạm quét cố định:* chọn *Chi nhánh* (kèm sức chứa và số hội viên hiện diện thực tế từ `GET /api/checkin/overview`) và *Cổng quét* (`CONG_QUET` theo dịch vụ `GYM`, `YOGA`, `GROUPX`, `SPA`), đồng thời chuyển đổi tức thời giữa chế độ *Tuned* và *Baseline*.
-- *Quét thẻ hợp nhất (`POST /api/checkin/scan`):* nhập hoặc tìm nhanh hội viên theo `MaHV`, họ tên hoặc SĐT (`GET /api/checkin/members`). Khi nhấn *Quẹt thẻ*, API tự động gọi `dbo.usp_CheckIn_TraLuotMo` (`KB2a`):
-  - Nếu chưa có lượt mở $arrow$ gọi `dbo.usp_CheckIn_VaoCong` (`KB1`) để xác thực quyền gói, kích hoạt gói lần đầu hoặc trừ `1` lượt vé Spa và mở cổng.
-  - Nếu đang có lượt mở $arrow$ gọi `dbo.usp_CheckIn_CheckOut` (`KB2b`) để đóng lượt (hỗ trợ cả lượt qua đêm).
-- *Bảng Hội viên đang tập & Check-out 1 chạm:* hiển thị danh sách lượt `ThoiGianRa IS NULL` tại chi nhánh hiện tại, cho phép lễ tân đóng lượt trực tiếp chỉ bằng 1 lần nhấn.
-- *Hồ sơ, gói tập & nhật ký cổng trực tiếp:* khi chọn một hội viên (`GET /api/checkin/members/:maHV`), hiển thị trạng thái tài khoản, hạng thành viên, toàn bộ gói đang sở hữu (ngày kích hoạt, ngày hết hạn, số buổi còn lại, phạm vi chi nhánh) và nhật ký từng lượt quét kèm độ trễ SQL (`ms`).
+- *Cấu hình trạm quét:* chọn Chi nhánh, Cổng quét (`CONG_QUET`) và chuyển nhanh giữa *Tuned* và *Baseline*.
+- *Quét thẻ hợp nhất (`POST /api/checkin/scan`):* tìm theo `MaHV`, họ tên hoặc SĐT, rồi tự gọi `usp_CheckIn_TraLuotMo` (`KB2a`):
+  - Chưa có lượt mở $arrow$ gọi `usp_CheckIn_VaoCong` (`KB1`) để xác thực gói, kích hoạt lần đầu hoặc trừ 1 vé Spa.
+  - Đang có lượt mở $arrow$ gọi `usp_CheckIn_CheckOut` (`KB2b`) để đóng lượt (hỗ trợ qua đêm).
+- *Bảng đang tập & hồ sơ hội viên:* liệt kê lượt `ThoiGianRa IS NULL` cho phép check-out 1 chạm, kèm thẻ gói tập và nhật ký quét cổng theo `ms`.
 
-#ui-figure("figures/ui_checkin.png", [Giao diện Quầy Lễ tân Check-in / Check-out (`CheckInTab.jsx`, bảng màu *Jade Pebble Morning*): quét thẻ `HV99990001` thành công trên `FitLifeHubPartitioned` (`9,62 ms < 50 ms`), cập nhật bảng đang tập và thẻ gói hội viên], 94%)
+#ui-figure("figures/ui_checkin.png", [Quầy Check-in (`CheckInTab.jsx`): quét thẻ `HV99990001` trên `FitLifeHubPartitioned` (`9,62 ms < 50 ms`), cập nhật danh sách đang tập và thẻ gói], 94%)
 
-=== Danh sách chức năng Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`)
+=== Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`)
 
-- *So sánh `KB1` Baseline vs. Tuned (`POST /api/checkin/compare-kb1`):* chạy cùng một kịch bản quẹt thẻ trên hội viên hợp lệ (ví dụ `HV00080000`) trên cả `FitLifeHub` và `FitLifeHubPartitioned` rồi tự dọn dòng thử để đo lặp lại nhiều lần. Trên bộ 6,42 triệu dòng, `KB1` warm giảm từ *`28–30 ms`* (`2.731` reads `HOA_DON`) xuống *`3 ms`* (`3` reads `HOA_DON`).
-- *Kiểm thử tranh chấp đồng thời 2 chi nhánh (`POST /api/checkin/race-test`):* dùng `Promise.all` bắn song song 2 yêu cầu `usp_CheckIn_VaoCong` cho cùng `HV99990001` tại `CN01` và `CN02` ở cùng một mốc thời gian — đúng 1 cổng thành công, cổng còn lại bị từ chối với mã lỗi `#53007` hoặc `#2601` (`UX_CHECK_IN_LuotMo`).
-- *Đặt lại Fixture `FL-08` 1 chạm (`POST /api/system/reset-fl08`) & các ca biên:* reset đồng bộ 4 hội viên mẫu `HV99990001`–`HV99990004` trên cả hai CSDL để demo kích hoạt `GYM12`, đóng lượt qua đêm (`HV99990002`), chặn ngoài giờ mở cửa (`03:00` $arrow$ `#53006`), từ chối vé `SPA1` sai chi nhánh (`HV99990003` tại `CN02` $arrow$ `#53008`) và chặn hội viên khóa (`HV99990004` $arrow$ `#53002`).
+- *So sánh `KB1` (`POST /api/checkin/compare-kb1`):* chạy `usp_CheckIn_VaoCong` trên cả 2 CSDL rồi tự dọn dòng thử. Trên `6,42M` dòng, `KB1` warm giảm từ `28–30 ms` (`2.731` reads) xuống `3 ms` (`3` reads).
+- *Race Test 2 chi nhánh (`POST /api/checkin/race-test`):* dùng `Promise.all` bắn song song 2 lệnh vào cổng cho `HV99990001` tại `CN01` và `CN02` — đúng 1 cổng thành công, cổng còn lại bị chặn (`#53007`/`#2601`).
+- *Reset Fixture `FL-08` (`POST /api/system/reset-fl08`) & ca biên:* đặt lại 4 hội viên mẫu `HV99990001`–`04` đồng bộ cả 2 CSDL (giữ khớp `TH_DOANH_THU_NGAY` và `TH_CHI_TIEU_NGAY`), kiểm chứng lỗi ngoài giờ `#53006`, Spa sai chi nhánh `#53008` và hội viên bị khóa `#53002`.
 
-#ui-figure("figures/ui_benchmark_lab.png", [Giao diện Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`): đối chiếu `KB1` Baseline (`32,42 ms`) vs. Tuned (`3,63 ms`, giảm `28,79 ms`), Race Test đồng thời 2 chi nhánh (`1/2` thành công) và kiểm thử ca biên `#53002`], 94%)
+#ui-figure("figures/ui_benchmark_lab.png", [Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`): `KB1` Baseline (`22,66 ms`) vs. Tuned (`4,86 ms`, giảm `17,8 ms`), Race Test `CN01/TB0001` vs. `CN02/TB0001` (`1/2`, `#53007`) và ca biên `#53002`], 94%)
 
 == Phân hệ 2: Lịch hẹn PT & Quản lý nhân sự (`FL-21`)
 
-Phân hệ đã hoàn thiện và hợp nhất lên `master` (PR \#13 & PR \#16), gồm router `api/src/routes/pt.js` (*13 API endpoints*) và giao diện `web/src/tabs/PtTab.jsx` (*4 sub-tab*), gọi trực tiếp toàn bộ *6 Stored Procedures* của phân hệ PT & Quản lý nhân sự. Toàn bộ ca demo và kiểm thử tranh chấp dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`, `GM89000001..06`, `LH89000001..05`); thanh công cụ đầu trang cung cấp nút *Reset Fixture FL-14 (cả 2 DB)* (`POST /api/pt/reset-fixture`) và *Dọn Fixture* để giữ nguyên trạng bộ dữ liệu benchmark dùng chung.
+Gồm router `api/src/routes/pt.js` (*13 endpoints*) và `web/src/tabs/PtTab.jsx` (*4 sub-tab*), gọi đủ *6 Stored Procedures* của phân hệ. Mọi ca demo dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`), có nút *Reset / Dọn Fixture* ở thanh đầu trang để không ảnh hưởng dữ liệu benchmark.
 
 #let pt-fig(path, caption, width) = figure(
   box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: width)),
@@ -68,33 +67,33 @@ Phân hệ đã hoàn thiện và hợp nhất lên `master` (PR \#13 & PR \#16)
 === Sub-tab 1: Đặt lịch, Chuyển trạng thái & Chuyển giao PT (`KB3.1`, `KB3.2`, `KB3.3*`)
 
 - *API:* `GET /api/pt/overview`, `GET /api/pt/packages`, `POST /api/pt/dat-lich`, `POST /api/pt/chuyen-tt`, `POST /api/pt/chuyen-giao`.
-- *Chức năng:* đặt lịch PT 1-1 mới kèm kích hoạt gói lần đầu (`usp_LichHenPT_DatLich`), chọn nhanh 1 chạm các lịch hiện có để xác nhận *Hoàn thành* (sau 60 phút), *Hủy biên 2 giờ* (`usp_LichHenPT_ChuyenTrangThai`) hoặc *Chuyển giao sang HLV khác cùng chi nhánh* (`usp_LichHenPT_ChuyenGiaoPT`).
-- *Minh họa thực tế:* đặt lịch kích hoạt lần đầu gói `GM89000002` sinh mã `LH90000201` (`SQL 50,57 ms`, gói còn `9/10` buổi), và hủy lịch `LH89000004` đúng biên `2h00m00s` hoàn đủ 1 buổi (`9` $arrow$ `10`, `SQL 67,46 ms`).
+- *Chức năng:* đặt lịch PT kèm kích hoạt gói lần đầu (`KB3.1`), xác nhận hoàn thành / hủy biên 2 giờ (`KB3.2`) hoặc chuyển giao cho HLV khác cùng chi nhánh (`KB3.3*`).
+- *Kết quả chụp:* đặt lịch kích hoạt `GM89000002` sinh `LH90000201` (`50,57 ms`, còn `9/10` buổi); hủy `LH89000004` đúng biên `2h00m00s` hoàn đủ 1 buổi (`9` $arrow$ `10`, `67,46 ms`).
 
-#pt-fig("figures/ui_pt_1_booking.png", [Phân hệ PT — Sub-tab 1: Đặt lịch `KB3.1` kích hoạt `GM89000002` (`LH90000201`) và hủy `KB3.2` (`LH89000004`) đúng biên `2h00m00s` hoàn 1 buổi], 92%)
+#pt-fig("figures/ui_pt_1_booking.png", [Phân hệ PT — Sub-tab 1: Đặt lịch `KB3.1` kích hoạt `GM89000002` (`LH90000201`) và hủy `KB3.2` đúng biên `2h00m00s` hoàn 1 buổi], 92%)
 
-=== Sub-tab 2: Kiểm thử chống đặt trùng & Biên hủy 2 giờ (`FL-09`, `FL-14`)
+=== Sub-tab 2: Chống đặt trùng & Biên hủy 2 giờ (`FL-09`, `FL-14`)
 
 - *API:* `POST /api/pt/race-overbook`, `POST /api/pt/demo-cancel-boundary`.
-- *Tranh chấp đồng thời (`FL-09`):* bắn 2 request song song bằng `Promise.all` cho cả 3 kịch bản — Case A (2 hội viên tranh 1 HLV $arrow$ `#52023`), Case B (1 hội viên dùng 2 gói đặt 2 HLV cùng giờ $arrow$ `#52024`) và Case C (`INSERT` trực tiếp đụng Filtered Unique Index `UX_LICH_HEN_PT_CaHLV`: Phiên 1 thành công `13,28 ms`, Phiên 2 bị chặn `#2601` sau `16,37 ms`, `0` deadlock).
-- *Chuỗi biên hủy 2 giờ (`FL-14`):* chạy tự động 4 bước liên tiếp qua `usp_LichHenPT_ChuyenTrangThai`: hủy đúng `2h00m00s` (hoàn buổi `9` $arrow$ `10`, giữ mốc kích hoạt/hết hạn), bấm hủy lặp bị chặn `#52037`, đặt lại & hủy trễ đúng 1 giây tại `1h59m59s` (không hoàn buổi), và hủy sát giờ do `PT` (vẫn hoàn buổi) — đạt `PASS 4/4`.
+- *Race Test (`FL-09`):* chạy song song 2 request cho Case A (tranh HLV $arrow$ `#52023`), Case B (tranh hội viên $arrow$ `#52024`) và Case C (`INSERT` trực tiếp đụng `UX_LICH_HEN_PT_CaHLV`: Phiên 1 `13,28 ms`, Phiên 2 chặn `#2601` sau `16,37 ms`, `0` deadlock).
+- *Chuỗi biên 2 giờ (`FL-14`):* tự động kiểm tra 4 bước — hủy đúng `2h00m00s` (hoàn buổi), hủy lặp (`#52037`), hủy trễ 1 giây tại `1h59m59s` (không hoàn buổi) và hủy do `PT` (vẫn hoàn buổi) — đạt `PASS 4/4`.
 
-#pt-fig("figures/ui_pt_2_race_boundary.png", [Phân hệ PT — Sub-tab 2: Race Test Case C đụng Filtered Unique Index (`#2601`, `0` deadlock) và chuỗi biên hủy `2h00m00s` vs. `1h59m59s` (`PASS 4/4`)], 92%)
+#pt-fig("figures/ui_pt_2_race_boundary.png", [Phân hệ PT — Sub-tab 2: Race Test Case C (`#2601`, `0` deadlock) và chuỗi biên hủy `2h00m00s` vs. `1h59m59s` (`PASS 4/4`)], 92%)
 
-=== Sub-tab 3: Hoa hồng tháng, Đối soát công tác & So sánh trực tiếp `I3` (`KB4.1`, `KB4.3*`)
+=== Sub-tab 3: Hoa hồng tháng, Đối soát công tác & So sánh `I3` (`KB4.1`, `KB4.3*`)
 
 - *API:* `GET /api/pt/hoa-hong`, `GET /api/pt/doi-soat`, `POST /api/pt/compare-i3`.
-- *Chức năng:* hiển thị bảng hoa hồng 2 tầng (`usp_PT_TinhHoaHongThang` — chi tiết `(MaPT, MaCN)` và tổng thu nhập tháng không cộng lặp `LuongCoBan`, giữ đủ HLV `0` buổi `NV89004` và nhân viên đổi chức vụ `NV89005`), chạy đối soát công tác (`usp_PT_DoiSoatLichSuCongTac`, `0` dòng lệch), và đo đối chiếu trực tiếp *Baseline (`FitLifeHub`)* vs. *Tuned (`FitLifeHubPartitioned`)* kèm `SET STATISTICS IO ON`.
-- *Ghi chú đối chiếu số đo App Demo vs. SSMS (`FL-17`):* Trên lượt chụp giao diện (xem hình dưới), `I3` cắt số trang đọc trên `LICH_HEN_PT` của `KB4.1` từ `2.246` xuống `75` reads (`-96,7%`, tổng reads `6.129` $arrow$ `3.785`), và cắt của `KB4.3*` từ `2.140` xuống `75` reads (`-96,5%`, tổng reads `2.148` $arrow$ `83` giảm `96,1%`, thời gian `30,78 ms` $arrow$ `15,3 ms`, `0` sai lệch). Riêng thời gian `KB4.1` trên 1 lượt đo giữa hai DB riêng biệt (`106,26 ms` vs. `121,84 ms`) bị nhiễu bởi phần Hash/Merge Join sang `GOI_DA_MUA` và `CHI_TIET_HOA_DON` trên warm cache, đồng thời tỷ lệ reads lệch nhẹ `0,1%–0,2%` so với bảng SSMS ở Mục 5.6.4 (`-96,6%`/`-96,3%`) do DB demo đã nạp thêm 5 dòng fixture `FL-14` (`160.066` dòng tổng, `1.298` lịch `Đã đặt`). Số liệu chính thức dùng để đánh giá chỉ mục `I3` là số đo warm cache trên SSMS (`FL-17`).
+- *Chức năng:* hiển thị bảng hoa hồng 2 tầng (không cộng lặp `LuongCoBan`, giữ đủ HLV `0` buổi `NV89004` và NV đổi chức vụ `NV89005`), chạy đối soát `KB4.3*` (`0` lệch) và so sánh Baseline vs. Tuned kèm `STATISTICS IO`.
+- *Kết quả chụp:* `I3` cắt reads `LICH_HEN_PT` trên `KB4.1` từ `2.246` $arrow$ `75` (`-96,7%`), và trên `KB4.3*` từ `2.140` $arrow$ `75` (`-96,5%`, tổng reads `2.148` $arrow$ `83`, thời gian `30,78` $arrow$ `15,3 ms`). *(Tỷ lệ reads lệch nhẹ `0,1–0,2%` so với bảng SSMS Mục 5.6.4 do DB demo có thêm 5 dòng fixture `FL-14`; số đo chính thức lấy từ SSMS `FL-17`.)*
 
-#pt-fig("figures/ui_pt_3_commission_i3.png", [Phân hệ PT — Sub-tab 3: So sánh trực tiếp Baseline vs. Tuned (`I3`), đối soát `KB4.3*` (`0` sai lệch) và bảng hoa hồng 2 tầng `KB4.1`], 92%)
+#pt-fig("figures/ui_pt_3_commission_i3.png", [Phân hệ PT — Sub-tab 3: So sánh Baseline vs. Tuned (`I3`), đối soát `KB4.3*` (`0` lệch) và bảng hoa hồng 2 tầng `KB4.1`], 92%)
 
 === Sub-tab 4: Điều chuyển nhân sự & Lịch sử công tác (`KB4.2`, `KB3.3*`)
 
 - *API:* `GET /api/pt/staff/:maNV/history`, `POST /api/pt/dieu-chuyen`.
-- *Chức năng:* tra cứu danh sách nhân sự, xem dòng thời gian `LICH_SU_CONG_TAC`, và trình diễn chuỗi nghiệp vụ `FL-14` (`C1` $arrow$ `C2` $arrow$ `C3` $arrow$ `C5` $arrow$ `C9`):
-  - Bước `C1`: thử điều chuyển HLV `NV89001` từ `CN91` sang `CN92` khi còn lịch `LH89000003` (`Đã đặt`) bị chặn ngay với lỗi `#52086` (`SQL 20,41 ms`), đồng thời liệt kê sẵn lịch tồn đọng cần bàn giao (Hình dưới).
-  - Bước `C2` & `C9`: chuyển giao `LH89000003` từ `NV89001` sang `NV89002` (`KB3.3*`, `SQL 19,07 ms`, không trừ thêm buổi) và điều chuyển quản lý `NV89003` từ `CN91` sang `CN92` (`SQL 59,33 ms`, đóng `CT890003` tại `2026-12-12 11:00:00`, mở đợt `CT900103` đang mở `NULL` và tự động gỡ nhãn `QL CN` / `CN91.MaNVQuanLy = NULL`).
+- *Trình diễn `FL-14`:*
+  - `C1`: điều chuyển HLV `NV89001` (`CN91` $arrow$ `CN92`) khi còn lịch `LH89000003` bị chặn ngay với `#52086` (`20,41 ms`) và liệt kê lịch cần bàn giao.
+  - `C2` & `C9`: chuyển giao `LH89000003` sang `NV89002` (`19,07 ms`, không trừ thêm buổi) và điều chuyển quản lý `NV89003` (`59,33 ms`, đóng `CT890003`, mở `CT900103` và tự gỡ `CN91.MaNVQuanLy = NULL`).
 
 #pt-fig("figures/ui_pt_4_hr_transfer.png", [Phân hệ PT — Sub-tab 4 (`C1`): Chặn điều chuyển HLV `NV89001` với mã lỗi `#52086` khi còn lịch tồn đọng `LH89000003` tại `CN91`], 92%)
 
@@ -129,7 +128,7 @@ Bốn hình trong mục này chụp ngày 29/12/2026 trên máy cá nhân với 
 === Xét hạng hằng đêm và đối soát (`KB9`, `POST /api/billing/xet-hang`, `POST /api/billing/doi-soat-hang`)
 
 - *Xét hạng:* `dbo.usp_XetHangHangDem` cộng chi tiêu 12 tháng từ `TH_CHI_TIEU_NGAY`, rồi cập nhật chi tiêu và hạng theo lô `5.000` hội viên. Trong hình, hội viên vừa bị hủy hóa đơn ở `KB8` xuống từ Gold còn Silver. Cả lượt chạy xét `80.006` hội viên, chỉ hạ hạng đúng `1` người này và không ghi lại các hội viên không thay đổi.
-- *Đối soát:* `dbo.usp_DoiSoatHangTuHoaDon` tính lại từ `HOA_DON` và liệt kê hội viên có số liệu lệch. Trong hình, đối soát ngay sau khi xét hạng cho kết quả khớp hoàn toàn, `0` hội viên lệch. Nếu nạp thêm dữ liệu mẫu của `FL-08`, bốn hội viên `HV9999*` sẽ bị báo lệch, vì hóa đơn của họ được chèn thẳng mà không qua `KB7`.
+- *Đối soát:* `dbo.usp_DoiSoatHangTuHoaDon` tính lại từ `HOA_DON` và liệt kê hội viên lệch. Ngay sau khi xét hạng, kết quả khớp hoàn toàn (`0` hội viên lệch). *(Bản `reset-fl08` mới cũng đã đồng bộ đủ `TH_CHI_TIEU_NGAY` và `TH_DOANH_THU_NGAY` cho 4 hội viên mẫu `HV9999*`.)*
 - *So sánh hai nguồn dữ liệu (`POST /api/billing/compare-kb9`):* chỉ so cùng một việc là cộng chi tiêu 12 tháng theo hội viên. Hai cách cho cùng kết quả; ở lượt chụp, đọc `TH_CHI_TIEU_NGAY` mất `90,87 ms`, nhanh hơn `40,14 ms` so với đọc `HOA_DON` (`131,01 ms`). Thời gian của cả hai thủ tục được ghi riêng và không đem so trực tiếp, vì `usp_XetHangHangDem` còn phải đối chiếu và cập nhật `80.000` hội viên, trong khi `usp_DoiSoatHangTuHoaDon` chỉ đọc.
 
 #ui-figure("figures/ui_billing_kb9.png", [Xét hạng `KB9`, đối soát từ hóa đơn gốc và so sánh hai nguồn dữ liệu], 80%)
@@ -164,7 +163,7 @@ Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/rou
 
 - Khai trương chi nhánh mới (tự khởi tạo `TON_KHO = 0` cho mọi sản phẩm đang bán theo BR 7), sửa thông tin vận hành tại chỗ và thêm/gỡ dịch vụ kèm nhãn số cổng quét tham chiếu; khi thử gỡ `GYM` khỏi `CN01` đang có `1` cổng quét, hệ thống chặn ngay với lỗi `#50005` (`17 ms`).
 
-#ui-figure("figures/ui_reporting_fl07.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 3 (`FL-07`): biểu mẫu khai trương chi nhánh mới (`TON_KHO = 0`), danh sách dịch vụ kèm số cổng quét và minh họa chặn gỡ dịch vụ `#50005`], 92%)
+#ui-figure("figures/ui_reporting_fl07.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 3 (`FL-07`): biểu mẫu khai trương chi nhánh mới (`TON_KHO = 0`), danh sách dịch vụ kèm số cổng quét và minh họa chặn gỡ dịch vụ `#50005`], 80%)
 
 #block(breakable: false)[
 == Quy trình cài đặt và chạy tái lập toàn hệ thống

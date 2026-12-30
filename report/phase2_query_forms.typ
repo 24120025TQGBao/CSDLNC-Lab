@@ -1,7 +1,7 @@
 // ============================================================================
 // MẪU PHÂN TÍCH TRUY VẤN (Transaction Analysis Form — Chương 7 CSDLNC)
 // 16 mẫu chuẩn cho 13 kịch bản lõi (KB1–KB9) và 3 truy vấn phụ trọng yếu
-// (BL-TV1, BL-TV5, CN-TVP2) trực tiếp dẫn đến quyết định Index & Partition.
+// (BL-TV1, BL-TV5, CN-TVP2), phân tích tải nền trước khi đề xuất tối ưu vật lý.
 // ============================================================================
 
 #let form-border = 0.75pt + rgb("#1f3a3a")
@@ -193,20 +193,20 @@ INSERT INTO CHECK_IN VALUES (@Id,@MaHV,@MaCN,@MaGDM,@MaTB,@t,NULL);
   cap-nhat: [`GOI_DA_MUA` (`NgayKichHoat`, `NgayHetHan`, `TrangThai`, `SoBuoiConLai`); chèn `CHECK_IN`],
   graph: "figures/ap_kb1.svg",
   rows: (
-    ("1", [`HOI_VIEN` *(PK seek + khóa)*], "R", "1", "1.250", "3.500"),
-    ("2", [`CHI_NHANH` *(PK seek giờ mở cửa)*], "R", "1", "1.250", "3.500"),
-    ("3", [`CONG_QUET` *(PK seek dịch vụ cổng)*], "R", "1", "1.250", "3.500"),
-    ("4", [`CHECK_IN` *(tìm lượt mở — quét nếu chưa có `UX`)*], "R", "6.423.103", "8.028.878.750", "22.480.860.500"),
-    ("5", [`HOA_DON` *(tìm hóa đơn của `MaHV` — chưa có `I1`)*], "R", "163.872", "204.840.000", "573.552.000"),
-    ("6", [`GOI_DA_MUA` *(seek `UQ (MaHD, MaDong)`)*], "R", "2", "2.500", "7.000"),
-    ("7", [`GOI_DICH_VU` *(PK seek thông tin gói)*], "R", "2", "2.500", "7.000"),
-    ("8", [`GOI_DA_MUA` *(kích hoạt / trừ vé Spa khi cần)*], "U", "1", "1.250", "3.500"),
+    ("1", [`HOI_VIEN` *(tìm theo PK + khóa)*], "R", "1", "1.250", "3.500"),
+    ("2", [`CHI_NHANH` *(tìm theo PK, giờ mở cửa)*], "R", "1", "1.250", "3.500"),
+    ("3", [`CONG_QUET` *(tìm theo PK, dịch vụ cổng)*], "R", "1", "1.250", "3.500"),
+    ("4", [`CHECK_IN` *(kiểm tra lượt mở theo `MaHV`)*], "R", "6.423.103", "8.028.878.750", "22.480.860.500"),
+    ("5", [`HOA_DON` *(tìm hóa đơn đã trả của `MaHV`)*], "R", "163.872", "204.840.000", "573.552.000"),
+    ("6", [`GOI_DA_MUA` *(tìm theo `(MaHD, MaDong)`)*], "R", "2", "2.500", "7.000"),
+    ("7", [`GOI_DICH_VU` *(tìm theo PK)*], "R", "2", "2.500", "7.000"),
+    ("8", [`GOI_DA_MUA` *(kích hoạt / trừ vé Spa)*], "U", "1", "1.250", "3.500"),
     ("9", [`CHECK_IN` *(chèn lượt vào mới)*], "I", "1", "1.250", "3.500"),
   ),
   tot-q: "6.586.984",
   tot-avg: "8.233.730.000",
   tot-peak: "23.054.444.000",
-  note: [Hai điểm nghẽn chí tử khiến độ trễ vượt ngưỡng `< 50 ms` là bước 4 (đã triệt tiêu bằng filtered unique index `UX_CHECK_IN_LuotMo` trong `db/01_schema.sql`, rút từ `6,42M` xuống `0–1` dòng / `4` LR) và bước 5 trên `HOA_DON` (`163.872` dòng / `2.734` LR). Chỉ mục `I1: IX_HOA_DON_MaHV_TrangThai` rút `HOA_DON` còn `3` LR và kéo thời gian `KB1` xuống `~3 ms` (`KB1+KB2` còn `10 ms`).],
+  note: [Tần suất rất cao (`3.500` lượt/giờ cao điểm) với yêu cầu phản hồi `< 50 ms`. Có hai điểm nghẽn quét toàn bảng: bước 4 quét `6,42 triệu` dòng `CHECK_IN` để kiểm tra lượt mở (`MaHV`, `ThoiGianRa IS NULL`) và bước 5 quét `163.872` dòng `HOA_DON` theo `(MaHV, TrangThai)`. Cần cơ chế truy xuất trực tiếp cho hai điều kiện này, đồng thời giữ nhẹ thao tác ghi trên `CHECK_IN` và `GOI_DA_MUA`.],
 )
 
 // ============================================================================
@@ -239,13 +239,13 @@ WHERE MaCheckIn = @MaCheckIn
   cap-nhat: [`CHECK_IN.ThoiGianRa`],
   graph: "figures/ap_kb2.svg",
   rows: (
-    ("1", [`CHECK_IN` *(tra lượt mở toàn chuỗi — quét nếu chưa có `UX`)*], "R", "6.423.103", "12.043.318.125", "33.721.290.750"),
+    ("1", [`CHECK_IN` *(tra lượt mở toàn chuỗi theo `MaHV`)*], "R", "6.423.103", "12.043.318.125", "33.721.290.750"),
     ("2", [`CHECK_IN` *(cập nhật `ThoiGianRa` theo PK `MaCheckIn`)*], "U", "1", "1.250", "3.500"),
   ),
   tot-q: "6.423.104",
   tot-avg: "12.043.319.375",
   tot-peak: "33.721.294.250",
-  note: [Điều kiện lọc không chứa `ThoiGianVao` nên *không có partition elimination* trên `CHECK_IN` phân vùng. Hiệu năng phụ thuộc hoàn toàn vào chỉ mục lọc toàn cục `UX_CHECK_IN_LuotMo (MaHV) WHERE ThoiGianRa IS NULL ON [PRIMARY]` (`12` dòng đang mở / `0,02 MB`), rút từ `6,42M` dòng xuống `4–11` LR (`0–2 ms`). Đặt `ThoiGianRa` ở `INCLUDE` của `I2` giúp bước `UPDATE` cập nhật tại chỗ không gây dịch chuyển nút B-tree.],
+  note: [Truy vấn có tần suất lớn nhất hệ thống (`5.250` lượt tra/giờ cao điểm) và chỉ lọc theo `(MaHV, ThoiGianRa IS NULL)`, không chứa điều kiện ngày `ThoiGianVao`. Số lượt đang mở tại một thời điểm rất nhỏ so với `6,42 triệu` dòng lịch sử. Do đó cần truy xuất nhanh riêng tập lượt mở, đồng thời giữ nhẹ thao tác cập nhật `ThoiGianRa` khi check-out.],
 )
 
 // ============================================================================
@@ -289,15 +289,15 @@ WHERE MaGoiDaMua = @MaGDM AND SoBuoiConLai > 0;
   graph: "figures/ap_kb31.svg",
   rows: (
     ("1–8", [8 bảng nền (`NHAN_VIEN`, `GOI_DA_MUA`, `HOA_DON`, `HOI_VIEN`, `CHI_NHANH`, `GOI_DICH_VU`, `DICH_VU`, `CHI_NHANH_DICH_VU`)], "R", "8", "200", "536"),
-    ("9", [`LICH_SU_CONG_TAC` *(seek `UQ (MaNV, TuLuc)`)*], "R", "1 – 4", "25 – 100", "67 – 268"),
-    ("10", [`LICH_HEN_PT` *(2 câu `EXISTS` kiểm trùng HLV & HV nếu chưa có `2×UX`)*], "R", "320.122", "8.003.050", "21.448.174"),
+    ("9", [`LICH_SU_CONG_TAC` *(tìm theo `(MaNV, TuLuc)`)*], "R", "1 – 4", "25 – 100", "67 – 268"),
+    ("10", [`LICH_HEN_PT` *(2 câu `EXISTS` kiểm trùng HLV & HV)*], "R", "320.122", "8.003.050", "21.448.174"),
     ("11", [`LICH_HEN_PT` *(chèn lịch hẹn mới)*], "I", "1", "25", "67"),
     ("12", [`GOI_DA_MUA` *(trừ 1 buổi & kích hoạt gói)*], "U", "1", "25", "67"),
   ),
   tot-q: "320.133 – 320.136",
   tot-avg: "8.003.325 – 8.003.400",
   tot-peak: "21.448.911 – 21.449.112",
-  note: [Hai chỉ mục duy nhất lọc `UX_LICH_HEN_PT_CaHLV` và `UX_LICH_HEN_PT_CaHoiVien` (`WHERE TrangThai = N'Đã đặt'`, `0,09 MB`/index) triệt tiêu toàn bộ bước quét `320.122` dòng xuống đúng `2` LR (`0 ms`) đồng thời chặn tuyệt đối *overbooking* ở tầng CSDL (`#2601`). Ngoài ra, `I3` lọc riêng `N'Đã hoàn thành'` nên không gây *write penalty* (`+0` LR) cho `KB3.1`.],
+  note: [Điểm nghẽn tập trung ở bước 10: hai câu `EXISTS` phải quét `160.061` dòng `LICH_HEN_PT` mỗi câu để kiểm trùng lịch `Đã đặt` cho HLV và hội viên. Ngoài hiệu năng đọc, thao tác còn có rủi ro đặt trùng (*overbooking*) khi hai phiên chạy song song. Cần ràng buộc duy nhất ở tầng lưu trữ trên `(MaPT, NgayGioTap)` và `(MaHV, NgayGioTap)` riêng cho tập `Đã đặt`, tránh làm chậm thao tác `INSERT`.],
 )
 
 // ============================================================================
@@ -346,7 +346,7 @@ IF @@ROWCOUNT = 1 AND @DuDieuKienHoanBuoi = 1
   tot-q: "3 – 5",
   tot-avg: "75 – 125",
   tot-peak: "201 – 335",
-  note: [Toàn bộ đường truy xuất đi trực tiếp qua khóa chính (`3–5` dòng/lần), không có điểm nghẽn đọc. Trọng tâm thiết kế là thứ tự khóa `GOI_DA_MUA → LICH_HEN_PT` chống deadlock với `KB8` (`FL-10` đạt `0` deadlock) và giữ chi phí ghi thấp trên `LICH_HEN_PT` (`I3` chỉ tốn `+3` LR khi chuyển sang `Đã hoàn thành`, `+0` LR khi `Hủy`).],
+  note: [Toàn bộ thao tác đi trực tiếp qua khóa chính (`3–5` dòng/lần), không có điểm nghẽn đọc. Trọng tâm cần chú ý là đồng bộ thứ tự khóa `GOI_DA_MUA → LICH_HEN_PT` để tránh deadlock với `KB8`, và hạn chế thêm chỉ mục không cần thiết lên `LICH_HEN_PT` để giữ nhẹ lệnh `UPDATE TrangThai`.],
 )
 
 // ============================================================================
@@ -386,16 +386,16 @@ WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
   avg-col: "TB/tháng",
   peak-col: "CĐ/tháng",
   rows: (
-    ("1", [`NHAN_VIEN` *(PK + `UPDLOCK` kiểm tra PT mới)*], "R", "1", "60", "80"),
-    ("2", [`LICH_HEN_PT` *(PK seek đọc lịch cần chuyển)*], "R", "1", "60", "80"),
-    ("3", [`LICH_SU_CONG_TAC` *(seek `UQ (MaNV, TuLuc)`)*], "R", "1 – 4", "60 – 240", "80 – 320"),
-    ("4", [`LICH_HEN_PT` *(kiểm trùng PT mới nếu chưa có `UX_CaHLV`)*], "R", "160.061", "9.603.660", "12.804.880"),
+    ("1", [`NHAN_VIEN` *(tìm theo PK + khóa PT mới)*], "R", "1", "60", "80"),
+    ("2", [`LICH_HEN_PT` *(tìm theo PK lịch cần chuyển)*], "R", "1", "60", "80"),
+    ("3", [`LICH_SU_CONG_TAC` *(tìm theo `(MaNV, TuLuc)`)*], "R", "1 – 4", "60 – 240", "80 – 320"),
+    ("4", [`LICH_HEN_PT` *(kiểm trùng ca của PT mới)*], "R", "160.061", "9.603.660", "12.804.880"),
     ("5", [`LICH_HEN_PT` *(cập nhật `MaPT` mới)*], "U", "1", "60", "80"),
   ),
   tot-q: "160.065 – 160.068",
   tot-avg: "9.603.900 – 9.604.080",
   tot-peak: "12.805.200 – 12.805.440",
-  note: [Tương tự `KB3.1`, chỉ mục lọc `UX_LICH_HEN_PT_CaHLV` giải quyết triệt để bước 4 (`160.061` dòng $arrow$ `2` LR) và khóa chặt chống gán trùng lịch khi nhiều quản lý cùng chuyển giao cho một HLV.],
+  note: [Tương tự `KB3.1`, bước 4 quét toàn bảng `LICH_HEN_PT` theo `(MaPT, NgayGioTap, TrangThai = N'Đã đặt')`. Kịch bản này hưởng lợi trực tiếp từ cùng cơ chế kiểm trùng lịch HLV của `KB3.1` mà không cần cấu trúc bổ sung riêng.],
 )
 
 // ============================================================================
@@ -404,8 +404,8 @@ WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
 #qform(
   code: "KB4.1",
   title: [Tổng hợp số buổi dạy, hoa hồng PT theo chi nhánh và tổng thu nhập tháng (`dbo.usp_PT_TinhHoaHongThang`)],
-  freq-avg: [Trung bình: 1 lần/tháng (chạy chốt lương cuối tháng, ngoài giờ cao điểm)],
-  freq-peak: [Cao điểm: 1 lần/tháng (đo thực tháng 11/2026 trên bộ benchmark: `12.708` buổi hoàn thành trên `96` HLV; so với ước tính ban đầu `~9.600` buổi / `~180` PT)],
+  freq-avg: [Trung bình: 1 lần/tháng (chốt lương cuối tháng, ngoài giờ cao điểm)],
+  freq-peak: [Cao điểm: 1 lần/tháng (bộ benchmark tháng 11/2026 có `12.708` buổi hoàn thành trên `96` HLV)],
   sql: ```sql
 SELECT lh.MaPT, lh.MaCN, COUNT(*) AS SoBuoiCN,
        SUM(CAST(0.30 * (ct.SoLuong * ct.DonGiaChot - ct.GiamGiaDong)
@@ -447,7 +447,7 @@ GROUP BY nv.MaNV, nv.HoTen, nv.LuongCoBan ORDER BY nv.MaNV;
   tot-q: "185.632",
   tot-avg: "185.632",
   tot-peak: "185.632",
-  note: [Trên Baseline, bước 1 quét toàn bộ `160.061` dòng `LICH_HEN_PT` (`2.140` LR) dù chỉ cần `12.708` buổi của 1 tháng. Chỉ mục lọc bao phủ `I3: IX_LICH_HEN_PT_HoanThanh_NgayGioTap (NgayGioTap, MaPT) INCLUDE (MaCN, MaGoiDaMua) WHERE TrangThai = N'Đã hoàn thành'` cắt `96,6%` số trang đọc trên `LICH_HEN_PT` (`2.140` $arrow$ `73` LR, `0` Key Lookup).],
+  note: [Bước 1 quét toàn bộ `160.061` dòng `LICH_HEN_PT` dù chỉ cần `12.708` buổi `Đã hoàn thành` trong 1 tháng (`~7,9%` bảng). Ngoài `NgayGioTap` và `MaPT`, truy vấn chỉ cần thêm `MaCN` và `MaGoiDaMua` để nối sang gói mua. Cần đường truy xuất theo khoảng thời gian riêng cho tập `Đã hoàn thành` để không ảnh hưởng luồng đặt lịch mới `KB3.1`.],
 )
 
 // ============================================================================
@@ -487,10 +487,10 @@ UPDATE dbo.CHI_NHANH SET MaNVQuanLy = NULL WHERE MaCN = @MaCNCu AND MaNVQuanLy =
   avg-col: "TB/tháng",
   peak-col: "CĐ/tháng",
   rows: (
-    ("1", [`NHAN_VIEN` *(PK + `UPDLOCK`)*], "R", "1", "8", "10"),
-    ("2", [`CHI_NHANH` *(PK seek kiểm tra chi nhánh mới)*], "R", "1", "8", "10"),
-    ("3", [`LICH_HEN_PT` *(kiểm lịch tồn đọng nếu chưa có `UX_CaHLV`)*], "R", "160.061", "1.280.488", "1.600.610"),
-    ("4", [`LICH_SU_CONG_TAC` *(seek `UQ (MaNV, TuLuc)`)*], "R", "1 – 4", "8 – 32", "10 – 40"),
+    ("1", [`NHAN_VIEN` *(tìm theo PK + khóa)*], "R", "1", "8", "10"),
+    ("2", [`CHI_NHANH` *(tìm theo PK chi nhánh mới)*], "R", "1", "8", "10"),
+    ("3", [`LICH_HEN_PT` *(kiểm lịch `Đã đặt` tồn đọng tại CN cũ)*], "R", "160.061", "1.280.488", "1.600.610"),
+    ("4", [`LICH_SU_CONG_TAC` *(tìm theo `(MaNV, TuLuc)`)*], "R", "1 – 4", "8 – 32", "10 – 40"),
     ("5", [`LICH_SU_CONG_TAC` *(đóng đợt cũ + chèn đợt mới)*], "U, I", "2", "16", "20"),
     ("6", [`NHAN_VIEN` *(cập nhật `ChiNhanhHienTai`)*], "U", "1", "8", "10"),
     ("7", [`CHI_NHANH` *(gỡ `MaNVQuanLy` nếu là QL CN cũ)*], "U", "0 – 1", "0 – 8", "0 – 10"),
@@ -498,7 +498,7 @@ UPDATE dbo.CHI_NHANH SET MaNVQuanLy = NULL WHERE MaCN = @MaCNCu AND MaNVQuanLy =
   tot-q: "160.067 – 160.071",
   tot-avg: "1.280.536 – 1.280.568",
   tot-peak: "1.600.670 – 1.600.710",
-  note: [Tính duy nhất một đợt công tác đang mở được bảo vệ cứng bởi `UX_LICH_SU_CONG_TAC_DotMo (MaNV) WHERE DenLuc IS NULL`. Với bước 3 kiểm tra lịch tồn đọng tại chi nhánh cũ, kế hoạch thực thi thực tế (`FL17_*_All.sqlplan`) dùng `Clustered Index Scan` đọc `155.020/160.061` dòng (`~97%` bảng, `2.075` LR, `14–35 ms` trên phép đo 1 lượt). Do tần suất điều chuyển rất thấp (`5–10` lần/tháng), nhóm giữ gọn `UX_LICH_HEN_PT_CaHLV` (`0,09 MB`) mà không mở rộng `INCLUDE` để bảo vệ tốc độ đặt lịch `KB3.1`.],
+  note: [Tần suất rất thấp (`5–10` lần/tháng). Bước 3 quét `LICH_HEN_PT` để kiểm tra lịch tồn đọng theo `(MaPT, MaCN, TrangThai, NgayGioTap)`, nhưng chi phí rất nhỏ so với tải hệ thống nên không nên đánh chỉ mục riêng gây chậm cho `KB3.1`. Trọng tâm của kịch bản là bảo đảm mỗi nhân viên chỉ có tối đa một đợt công tác đang mở (`DenLuc IS NULL`).],
 )
 
 // ============================================================================
@@ -542,7 +542,7 @@ ORDER BY lh.MaPT, lh.NgayGioTap;
   tot-q: "160.344",
   tot-avg: "160.344",
   tot-peak: "160.344",
-  note: [Dùng chung chỉ mục lọc bao phủ `I3` với `KB4.1`, giảm tổng logical reads từ `2.146` xuống `79` LR (`-96,3%`, `0` Key Lookup) và rút thời gian thực thi từ `28–32 ms` xuống `15–21 ms`.],
+  note: [Truy vấn có cùng điều kiện lọc trên `LICH_HEN_PT` với `KB4.1` (`TrangThai = N'Đã hoàn thành'` và `NgayGioTap` trong 1 tháng). Hai bảng nối `NHAN_VIEN` (`135` dòng) và `LICH_SU_CONG_TAC` (`148` dòng) rất nhỏ, nên chỉ cần dùng chung giải pháp truy xuất theo tháng cho `LICH_HEN_PT` với `KB4.1`.],
 )
 
 // ============================================================================
@@ -583,13 +583,13 @@ ORDER BY kg.Gio ASC;
   cap-nhat: [Không],
   graph: "figures/ap_kb5.svg",
   rows: (
-    ("1", [`CHI_NHANH` *(PK seek lấy `SucChua`, giờ mở/đóng)*], "R", "1", "1,1", "3"),
-    ("2", [`CHECK_IN` *(quét `CX` toàn kỳ 12 CN chưa có `I2`)*], "R", "6.423.103", "7.065.413,3", "19.269.309"),
+    ("1", [`CHI_NHANH` *(tìm theo PK lấy `SucChua`, giờ mở/đóng)*], "R", "1", "1,1", "3"),
+    ("2", [`CHECK_IN` *(quét toàn kỳ trộn cả 12 chi nhánh)*], "R", "6.423.103", "7.065.413,3", "19.269.309"),
   ),
   tot-q: "6.423.104",
   tot-avg: "7.065.414,4",
   tot-peak: "19.269.312",
-  note: [Vì `KB5` không có cận dưới `ThoiGianVao` (giữ lượt mở từ hôm trước) và `CX_CHECK_IN_ThoiGianVao` không có `MaCN` đứng đầu, Baseline quét trộn cả 12 chi nhánh (`700.116` LR, `16,09 s`). Covering index `I2: IX_CHECK_IN_MaCN_ThoiGianVao (MaCN, ThoiGianVao) INCLUDE (ThoiGianRa, MaHV)` (aligned trên `ps_CheckIn_Thang`) kéo xuống đúng `1/12` chi nhánh (`31.332` LR, `200 ms`, giảm `15,89 s`).],
+  note: [Đây là truy vấn đọc nặng nhất: điều kiện giữ cả lượt qua đêm (`ThoiGianVao <= @MocGio`, không có cận dưới) và chỉ cần dữ liệu của `1/12` chi nhánh. Khóa gom cụm theo thời gian không tách riêng chi nhánh nên buộc quét trộn cả `6,42 triệu` dòng qua 16 khung giờ. Cần đường truy xuất dẫn đầu theo `(MaCN, ThoiGianVao)` kèm sẵn `ThoiGianRa` và `MaHV` để tránh tra ngược bảng chính.],
 )
 
 // ============================================================================
@@ -640,7 +640,7 @@ JOIN CHI_TIET_HOA_DON d ON d.MaHD = s.MaHD GROUP BY s.Ngay;
   tot-q: "31",
   tot-avg: "46,5",
   tot-peak: "93",
-  note: [Thiết kế hạ chuẩn có kiểm soát qua `TH_DOANH_THU_NGAY` (`4.380` dòng, `0,24 MB`) giảm chi phí báo cáo 12 tháng toàn chuỗi từ `8.987` LR / `2.796 ms` (quét nguồn) xuống chỉ `55` LR / `19 ms` (`-2,78 s`), đồng thời tránh phải đánh chỉ mục ngày gây nặng chi phí ghi cho `KB7` trên `HOA_DON`.],
+  note: [Báo cáo thường ngày chỉ đọc `30` dòng từ bảng tổng hợp `TH_DOANH_THU_NGAY` (`4.380` dòng) thay vì quét lại `163.872` hóa đơn và `226.690` dòng chi tiết. Nhánh đọc từ `HOA_DON` chỉ chạy khi đối soát cuối ngày, nên không cần thêm chỉ mục ngày trên `HOA_DON` để tránh làm nặng chi phí ghi cho `KB7`.],
 )
 
 // ============================================================================
@@ -696,12 +696,12 @@ LEFT JOIN LICH_SU_DIEM d ON d.MaHD = h.MaHD WHERE h.MaHD = @MaHD;
     ("11", [`TH_CHI_TIEU_NGAY` *(upsert chi tiêu ngày)*], "I/U", "0,9", "84,6", "180"),
     ("12", [`TH_DOANH_THU_NGAY` *(upsert doanh thu ngày — hot row)*], "I/U", "1", "94", "200"),
     ("13", [`HOA_DON` *(chốt trạng thái Đã thanh toán)*], "U", "1", "94", "200"),
-    ("14", [`LICH_SU_DIEM` *(SELECT trả điểm theo `MaHD` — chưa có `I4`)*], "R", "174.086", "16.364.084", "34.817.200"),
+    ("14", [`LICH_SU_DIEM` *(đọc biến động điểm của hóa đơn theo `MaHD`)*], "R", "174.086", "16.364.084", "34.817.200"),
   ),
   tot-q: "174.100,01",
   tot-avg: "16.365.401",
   tot-peak: "34.820.002",
-  note: [13/14 bước đã đi qua PK Seek, nhưng bước 14 quét toàn bộ `174.086` dòng `LICH_SU_DIEM` (`2.215` LR, chiếm `92–99%` tổng reads của mỗi lần thanh toán). Chỉ mục lọc `I4: IX_LICH_SU_DIEM_MaHD (MaHD) INCLUDE (Loai, SoDiem) WHERE MaHD IS NOT NULL` rút bước này xuống `3` LR và kéo thời gian thanh toán từ `26,3–28,2 ms` xuống `0,4–5,4 ms`.],
+  note: [13/14 bước đã đi trực tiếp qua khóa chính, riêng bước 14 quét toàn bộ `174.086` dòng `LICH_SU_DIEM` theo `MaHD` ở mọi lượt thanh toán (`200` lần/giờ cao điểm). Cần đường truy xuất nhanh theo `MaHD` trên `LICH_SU_DIEM`, đồng thời đặt bước cập nhật `TH_DOANH_THU_NGAY` ở cuối giao dịch để rút ngắn thời gian giữ khóa dòng nóng `(Ngay, MaCN)`.],
 )
 
 // ============================================================================
@@ -749,19 +749,19 @@ WHERE g.MaHD = @MaHD AND l.TrangThai = N'Đã đặt';
     ("3", [`HOI_VIEN` *(khóa PK, đọc điểm hiện có)*], "R", "0,9", "0,9", "2,7"),
     ("4", [`CHI_TIET_HOA_DON` *(seek theo `MaHD`)*], "R", "2", "2", "6"),
     ("5", [`GOI_DA_MUA` *(seek `UQ (MaHD, MaDong)` & khóa)*], "R", "0,67", "0,67", "2"),
-    ("6", [`CHECK_IN` *(kiểm `EXISTS` theo `MaGoiDaMua` — Baseline)*], "R", "6.423.103", "6.423.103", "19.269.309"),
-    ("7", [`LICH_HEN_PT` *(kiểm `EXISTS` buổi hoàn thành — Baseline)*], "R", "160.061", "160.061", "480.183"),
+    ("6", [`CHECK_IN` *(kiểm tra `EXISTS` theo `MaGoiDaMua`)*], "R", "6.423.103", "6.423.103", "19.269.309"),
+    ("7", [`LICH_HEN_PT` *(kiểm tra `EXISTS` buổi hoàn thành)*], "R", "160.061", "160.061", "480.183"),
     ("8", [`TON_KHO` *(hoàn tồn từng sản phẩm)*], "U", "1,33", "1,33", "4"),
     ("9", [`GOI_DA_MUA` *(cập nhật `Đã hủy`)*], "U", "0,67", "0,67", "2"),
     ("10", [`LICH_HEN_PT` *(hủy các lịch PT `Đã đặt`)*], "U", "0,2", "0,2", "0,6"),
-    ("11", [`LICH_SU_DIEM` *(đọc điểm theo `MaHD` — chưa có `I4`)*], "R", "174.086", "174.086", "522.258"),
+    ("11", [`LICH_SU_DIEM` *(đọc điểm theo `MaHD`)*], "R", "174.086", "174.086", "522.258"),
     ("12", [`LICH_SU_DIEM` *(ghi hoàn điểm dùng & thu hồi điểm tích)*], "I", "1", "1", "3"),
     ("13", [4 bảng đích (`HOI_VIEN`, `TH_CHI_TIEU_NGAY`, `TH_DOANH_THU_NGAY`, `HOA_DON`)], "U", "3,8", "3,8", "11,4"),
   ),
   tot-q: "6.757.262,57",
   tot-avg: "6.757.262,57",
   tot-peak: "20.271.787,7",
-  note: [Tần suất thấp (`15`/ngày) nhưng chạm 11 bảng, trong đó bước 6 quét `6,42M` dòng `CHECK_IN` (`1.436 ms`). Thay vì tạo index `CHECK_IN (MaGoiDaMua)` nặng `199,39 MB` làm chậm `20.000` check-in/ngày, nhóm tối ưu câu lệnh bằng `c.ThoiGianVao >= @KichHoatSomNhat` (seek `CX`, giảm xuống `546` LR / `12,26 ms`) kết hợp `I4`, rút tổng `KB8a` từ `1.589 ms` xuống `85,3 ms`.],
+  note: [Tần suất thấp (`15` lần/ngày) nhưng giao dịch chạm 11 bảng và giữ khóa trong suốt thời gian chạy. Bước 6 quét `6,42 triệu` dòng `CHECK_IN` là điểm nghẽn lớn nhất, nhưng đánh chỉ mục phụ trên `CHECK_IN` cho tác vụ hiếm gặp sẽ làm chậm `20.000` lượt check-in/ngày. Hướng xử lý ưu tiên là giới hạn khoảng thời gian ngay trong câu lệnh `CHECK_IN` (vì hóa đơn chỉ hủy trong 7 ngày), kết hợp đường đọc nhanh theo `MaHD` trên `LICH_SU_DIEM`.],
 )
 
 // ============================================================================
@@ -808,7 +808,7 @@ WHERE h.MaHV BETWEEN @LoBatDau AND @LoKetThuc
   tot-q: "241.464",
   tot-avg: "241.464",
   tot-peak: "—",
-  note: [Nhờ `TH_CHI_TIEU_NGAY` gom cụm sẵn theo `(MaHV, Ngay)`, bước gom nhóm dùng *Stream Aggregate* không tốn Sort (`901` LR, `63 ms`). Cộng cùng số liệu này từ `HOA_DON` phải đọc `2.865` LR. Thực nghiệm chứng minh không nên thêm index theo `Ngay` vì làm mất thứ tự `MaHV` và chậm hơn (`63,99 ms` $arrow$ `79,14 ms`).],
+  note: [Tác vụ chạy ngoài giờ mở cửa (`02:00`), đọc toàn bộ `159.964` dòng `TH_CHI_TIEU_NGAY` trong cửa sổ 12 tháng rồi cập nhật theo lô trên `HOI_VIEN`. Do `PK (MaHV, Ngay)` đã sắp sẵn theo `MaHV`, bước gom nhóm không cần sắp xếp lại; đồng thời cần khóa điều phối để tránh xung đột với giao dịch bán lẻ nếu chạy trễ.],
 )
 
 // ============================================================================
@@ -842,17 +842,17 @@ INSERT INTO dbo.CHI_TIET_HOA_DON VALUES (...);
   cap-nhat: [Chèn `HOA_DON` và `CHI_TIET_HOA_DON`],
   graph: "figures/ap_bl_tv1.svg",
   rows: (
-    ("1", [`HOI_VIEN` *(tìm theo `SDT` — quét toàn bảng chưa có `I6`)*], "R", "80.000", "7.520.000", "16.000.000"),
-    ("2", [`SAN_PHAM` *(PK seek giá bán, trạng thái)*], "R", "1,33", "125", "266"),
-    ("3", [`TON_KHO` *(PK seek kiểm tồn sơ bộ tại chi nhánh)*], "R", "1,33", "125", "266"),
-    ("4", [`GOI_DICH_VU` *(PK seek giá gói, trạng thái)*], "R", "0,67", "63", "134"),
+    ("1", [`HOI_VIEN` *(quét toàn bảng tìm theo `SDT`)*], "R", "80.000", "7.520.000", "16.000.000"),
+    ("2", [`SAN_PHAM` *(tìm theo PK giá bán, trạng thái)*], "R", "1,33", "125", "266"),
+    ("3", [`TON_KHO` *(tìm theo PK kiểm tồn tại CN)*], "R", "1,33", "125", "266"),
+    ("4", [`GOI_DICH_VU` *(tìm theo PK giá gói, trạng thái)*], "R", "0,67", "63", "134"),
     ("5", [`HOA_DON` *(chèn hóa đơn Chờ thanh toán)*], "I", "1", "94", "200"),
     ("6", [`CHI_TIET_HOA_DON` *(chèn trung bình 2 dòng/HĐ)*], "I", "2", "188", "400"),
   ),
   tot-q: "80.006,33",
   tot-avg: "7.520.595",
   tot-peak: "16.001.266",
-  note: [Bước 1 quét toàn bộ `80.000` hồ sơ (`1.750` LR, `13,03 ms` warm / `29 ms` cold). Chỉ mục `I6: IX_HOI_VIEN_SDT (SDT)` (`2,51 MB`) rút xuống `6` LR (`0,061 ms`). Chủ động *không* `INCLUDE (DiemHienCo, HangHoiVien)` để giữ `+0` LR write penalty khi `KB7` cập nhật điểm/hạng.],
+  note: [Bước 1 quét toàn bộ `80.000` hồ sơ `HOI_VIEN` theo `SDT` với tần suất cao (`200` lần/giờ cao điểm tại quầy). Cần đường truy xuất nhanh theo `SDT`, nhưng phải cân nhắc không đính kèm các cột điểm/hạng vốn hay bị `KB7` cập nhật để tránh tăng chi phí ghi.],
 )
 
 // ============================================================================
@@ -881,13 +881,13 @@ ORDER BY ThoiDiem DESC;
   cap-nhat: [Không],
   graph: "figures/ap_bl_tv5.svg",
   rows: (
-    ("1", [`HOI_VIEN` *(PK seek điểm, hạng, chi tiêu lưu sẵn)*], "R", "1", "63", "130"),
-    ("2", [`LICH_SU_DIEM` *(quét toàn bảng + TopN Sort chưa có `I5`)*], "R", "174.086", "10.967.418", "22.631.180"),
+    ("1", [`HOI_VIEN` *(tìm theo PK lấy điểm, hạng lưu sẵn)*], "R", "1", "63", "130"),
+    ("2", [`LICH_SU_DIEM` *(quét toàn bảng + sắp xếp theo `ThoiDiem DESC`)*], "R", "174.086", "10.967.418", "22.631.180"),
   ),
   tot-q: "174.087",
   tot-avg: "10.967.481",
   tot-peak: "22.631.310",
-  note: [Chưa có chỉ mục, truy vấn phải quét toàn bộ `174.086` dòng `LICH_SU_DIEM` kèm toán tử `TopN Sort` (`2.218` LR, `25,79 ms` warm / `50 ms` cold). Chỉ mục bao phủ `I5: IX_LICH_SU_DIEM_MaHV_ThoiDiem (MaHV, ThoiDiem DESC) INCLUDE (Loai, SoDiem, MaHD)` (`11,70 MB`) triệt tiêu cả Sort lẫn Key Lookup, giảm còn `6` LR (`0,082 ms`).],
+  note: [Truy vấn chạy `1.000` lần/ngày (`130` lần/giờ cao điểm) và phải quét toàn bộ `174.086` dòng `LICH_SU_DIEM` kèm toán tử sắp xếp `ORDER BY ThoiDiem DESC` để lấy 20 dòng đầu. Cần đường truy xuất có thứ tự sẵn theo `(MaHV, ThoiDiem DESC)` để bỏ cả quét bảng lẫn sắp xếp.],
 )
 
 // ============================================================================
@@ -916,11 +916,11 @@ ORDER BY ci.ThoiGianVao DESC;
   cap-nhat: [Không],
   graph: "figures/ap_cn_tvp2.svg",
   rows: (
-    ("1", [`CHECK_IN` *(quét toàn kỳ lọc CN & khung giờ chưa có `I2` + Partition)*], "R", "6.423.103", "19.269.309", "51.384.824"),
-    ("2", [`HOI_VIEN` *(PK seek thông tin cho ~150 hội viên kết quả)*], "R", "150", "450", "1.200"),
+    ("1", [`CHECK_IN` *(quét lọc theo `MaCN` và khoảng `ThoiGianVao`)*], "R", "6.423.103", "19.269.309", "51.384.824"),
+    ("2", [`HOI_VIEN` *(tìm theo PK cho ~150 hội viên kết quả)*], "R", "150", "450", "1.200"),
   ),
   tot-q: "6.423.253",
   tot-avg: "19.269.759",
   tot-peak: "51.386.024",
-  note: [Khác với `KB5`, truy vấn có cả cận dưới và cận trên `ThoiGianVao` (ép kiểu `DATETIME2(0)`), nên hưởng trọn *Partition Elimination* (đọc đúng `1` phân vùng trong ngày hoặc `2` phân vùng qua biên tháng) kết hợp *Backward Index Seek* trên `I2`, giảm từ `6,42M` dòng xuống đúng `12–24` LR (`1–2 ms`) và triệt tiêu hoàn toàn Sort.],
+  note: [Khác với `KB5`, truy vấn có đủ cả cận dưới và cận trên trên `ThoiGianVao`, lọc đúng 1 chi nhánh và sắp xếp giảm dần theo giờ vào. Phạm vi thời gian hẹp (1 khung giờ / 1 ngày) cần cơ chế giới hạn dữ liệu theo khoảng ngày kết hợp truy xuất nhanh theo cặp `(MaCN, ThoiGianVao)`.],
 )
