@@ -277,9 +277,35 @@ WHERE h.MaHV = @MaHV AND h.TrangThai = N'Đã thanh toán' AND d.MaDV = @MaDV;
   "10 ms (KB1+KB2) / ~3 ms (KB1)",
   "Giảm 56–59 ms cho trọn vòng KB1+KB2 (giảm 25–27 ms cho riêng KB1), đưa check-in cổng xuống rất xa dưới ngưỡng 50 ms."
 )
+#ssms-pair(
+  "figures/KB1_baseline_diagram.png",
+  "figures/KB1_Tuned_plan.png",
+  [Baseline (`KB1_Baseline.sqlplan`): `Clustered Index Scan [HOA_DON].[PK_HOA_DON]` chiếm `92%` chi phí (`Elapsed: 0,019 s`)],
+  [Có `I1` (`KB1_Tuned.sqlplan`): `Index Seek [HOA_DON].[IX_HOA_DON_MaHV_TrangThai]` giảm còn `8%` chi phí (`Elapsed: 0,000 s`)],
+  [Actual Execution Plan của `KB1` trước và sau khi áp dụng chỉ mục `I1`],
+)
+
 #figure(
-  image("figures/plan_i1_kb1.png", width: 96%),
-  caption: [Kế hoạch thực thi thực tế Trước/Sau khi áp dụng chỉ mục `I1` trên `KB1` (`KB1_Baseline.sqlplan` vs `KB1_Tuned.sqlplan`).],
+  block(width: 100%, breakable: false)[
+    #set text(size: 8.3pt)
+    #grid(
+      columns: (1fr, 1fr),
+      column-gutter: 8pt,
+      align: left,
+      [
+        (a) Trước tối ưu (`PK_HOA_DON`): đọc `163.876` dòng, `I/O Cost = 2,01876` (`92%`)
+        #v(-0.4em)
+        #box(stroke: 0.5pt + luma(190), image("figures/KB1_Baseline_Index-Scan.png", width: 100%))
+      ],
+      [
+        (b) Sau tối ưu (`IX_HOA_DON_MaHV_TrangThai`): đọc `2` dòng, `I/O Cost = 0,003125` (`8%`)
+        #v(-0.4em)
+        #box(stroke: 0.5pt + luma(190), image("figures/KB1_Tuned_index_seek_hoadon.png", width: 100%))
+      ],
+    )
+  ],
+  caption: [Thông số chi tiết toán tử đọc bảng `HOA_DON` trên `KB1` trước và sau khi tạo chỉ mục `I1`],
+  supplement: [Hình],
 )
 
 ==== Kịch bản Index 2 (`I2`): Báo cáo lấp đầy theo giờ (`KB5`) và danh sách check-in theo khung giờ (`CN-TVP2`)
