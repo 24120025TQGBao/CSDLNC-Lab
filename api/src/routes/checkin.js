@@ -384,9 +384,12 @@ router.post('/compare-kb1', async (req, res) => {
       const pickSql = `
         SELECT TOP (20) h.MaHV
         FROM dbo.HOA_DON AS h
+        JOIN dbo.HOI_VIEN AS v ON v.MaHV = h.MaHV
         JOIN dbo.GOI_DA_MUA AS g ON g.MaHD = h.MaHD
         JOIN dbo.GOI_DICH_VU AS d ON d.MaGoi = g.MaGoi
-        WHERE h.TrangThai = N'Đã thanh toán'
+        WHERE v.TrangThai = N'Đang hoạt động'
+          AND h.MaHV NOT LIKE 'HV9999%'
+          AND h.TrangThai = N'Đã thanh toán'
           AND d.MaDV = 'GYM'
           AND g.TrangThai = N'Đang hiệu lực'
           AND g.NgayHetHan > @CheckAt
