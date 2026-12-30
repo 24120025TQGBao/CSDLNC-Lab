@@ -189,9 +189,15 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
   [Hoàn thành toàn bộ thủ tục bán lẻ (`FL-03`/`FL-04`/`FL-12` đạt 47/47 ca test), benchmark đầy đủ warm/cold cache & write penalty, loại được index 199 MB trên `CHECK_IN`, và tích hợp hoàn chỉnh phân hệ ứng dụng `FL-22` trên `master`.],
 )
 
+#figure(
+  box(stroke: 0.5pt + luma(200), radius: 3pt, inset: 4pt, image("figures/jira_dashboard.jpg", width: 98%)),
+  caption: [Tổng quan tiến độ quản lý công việc trên Jira (73 mục công việc đạt 100% *Done*, phân bổ đều cho cả 4 thành viên)],
+  supplement: [Hình],
+)
+
 - Đánh giá kết quả chung giai đoạn 2:
   - *Thiết kế vật lý & chuẩn hóa dữ liệu thử nghiệm.* Nhóm xây dựng bộ sinh dữ liệu tất định (`seed = 262701`) tạo hơn *7,53 triệu dòng* (trong đó `CHECK_IN` có *6.423.103 dòng* trên 12 tháng, 80.000 hội viên, 163.872 hóa đơn, 160.061 lịch PT), vượt qua 100% kiểm tra toàn vẹn của `data-gen/verify.sql`.
-  - *Cài đặt thủ tục & kiểm thử đồng thời.* Toàn bộ *20 Stored Procedures* (KB1–KB9, quản trị chi nhánh, đối soát) cùng thứ tự khóa chung chống deadlock dưới `RCSI` đã vượt qua kiểm thử đơn vị và kiểm thử tranh chấp song song (`0` double-booking, `0` double-check-in, `0` deadlock).
+  - *Cài đặt thủ tục, hàm & kiểm thử đồng thời.* Toàn bộ *21 Stored Procedures* (KB1–KB9, quản trị chi nhánh, đối soát, tác vụ nền) và *3 hàm người dùng (UDF)* cùng thứ tự khóa chung chống deadlock dưới `RCSI` đã vượt qua kiểm thử đơn vị và kiểm thử tranh chấp song song (`0` double-booking, `0` double-check-in, `0` deadlock).
   - *Tối ưu Partition & Index dựa trên số đo thực tế.* Trên SQL Server 2022 Developer, nhóm chốt phân vùng tháng `CHECK_IN` (`15` phân vùng `RANGE RIGHT`) và bộ *6 Nonclustered Index* (`I1`–`I6`, tổng `~301 MB`) sau khi chủ động loại bỏ các ứng viên gây *write penalty* hoặc làm chậm kế hoạch thực thi.
   - *Ứng dụng demo mức ứng dụng.* Xây dựng và hợp nhất hoàn chỉnh ứng dụng web Node.js + Express (`api/`) và React + Vite (`web/`, bảng màu *Jade Pebble Morning*) kết nối song song hai CSDL (`FitLifeHub` Baseline và `FitLifeHubPartitioned` Tuned), đo thời gian thực thi SQL thực tế đến từng mili-giây (`ms`), hoàn thiện cả 4 phân hệ vận hành (`FL-20`–`FL-23`) cùng Phòng Đo Hiệu Năng trên `master`.
 

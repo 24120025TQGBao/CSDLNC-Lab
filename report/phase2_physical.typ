@@ -44,6 +44,7 @@
     #box(stroke: 0.5pt + luma(190), image(after, width: width))
   ],
   caption: caption,
+  kind: image,
   supplement: [Hình],
 )
 
@@ -278,34 +279,12 @@ WHERE h.MaHV = @MaHV AND h.TrangThai = N'Đã thanh toán' AND d.MaDV = @MaDV;
   "Giảm 56–59 ms cho trọn vòng KB1+KB2 (giảm 25–27 ms cho riêng KB1), đưa check-in cổng xuống rất xa dưới ngưỡng 50 ms."
 )
 #ssms-pair(
-  "figures/KB1_baseline_diagram.png",
-  "figures/KB1_Tuned_plan.png",
-  [Baseline (`KB1_Baseline.sqlplan`): `Clustered Index Scan [HOA_DON].[PK_HOA_DON]` chiếm `92%` chi phí (`Elapsed: 0,019 s`)],
-  [Có `I1` (`KB1_Tuned.sqlplan`): `Index Seek [HOA_DON].[IX_HOA_DON_MaHV_TrangThai]` giảm còn `8%` chi phí (`Elapsed: 0,000 s`)],
+  "figures/KB1_baseline.png",
+  "figures/KB1_Tuned.png",
+  [Baseline (`KB1_Baseline.sqlplan`): `Clustered Index Scan [HOA_DON].[PK_HOA_DON]` (`92%`, đọc `163.876` dòng, `I/O Cost = 2,01876`, `19 ms`, cảnh báo Missing Index `98,2%`)],
+  [Có `I1` (`KB1_Tuned.sqlplan`): `Index Seek [HOA_DON].[IX_HOA_DON_MaHV_TrangThai]` (`8%`, đọc `2` dòng, `I/O Cost = 0,003125`, `0 ms`, hết cảnh báo Missing Index)],
   [Actual Execution Plan của `KB1` trước và sau khi áp dụng chỉ mục `I1`],
-)
-
-#figure(
-  block(width: 100%, breakable: false)[
-    #set text(size: 8.3pt)
-    #grid(
-      columns: (1fr, 1fr),
-      column-gutter: 8pt,
-      align: left,
-      [
-        (a) Trước tối ưu (`PK_HOA_DON`): đọc `163.876` dòng, `I/O Cost = 2,01876` (`92%`)
-        #v(-0.4em)
-        #box(stroke: 0.5pt + luma(190), image("figures/KB1_Baseline_Index-Scan.png", width: 100%))
-      ],
-      [
-        (b) Sau tối ưu (`IX_HOA_DON_MaHV_TrangThai`): đọc `2` dòng, `I/O Cost = 0,003125` (`8%`)
-        #v(-0.4em)
-        #box(stroke: 0.5pt + luma(190), image("figures/KB1_Tuned_index_seek_hoadon.png", width: 100%))
-      ],
-    )
-  ],
-  caption: [Thông số chi tiết toán tử đọc bảng `HOA_DON` trên `KB1` trước và sau khi tạo chỉ mục `I1`],
-  supplement: [Hình],
+  width: 96%,
 )
 
 ==== Kịch bản Index 2 (`I2`): Báo cáo lấp đầy theo giờ (`KB5`) và danh sách check-in theo khung giờ (`CN-TVP2`)
@@ -369,6 +348,7 @@ EXEC dbo.usp_PT_DoiSoatLichSuCongTac @Thang = 11, @Nam = 2026;
 #let ep-fig(path, caption) = figure(
   box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: 100%)),
   caption: caption,
+  kind: image,
   supplement: [Hình],
 )
 
@@ -621,6 +601,15 @@ Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `
 
 - *Đạt ngưỡng `< 50 ms`:* `I1` cắt `HOA_DON` từ `2.734` xuống `6` logical reads, kéo trọn vòng `KB1 + KB2` từ `66–69 ms` xuống *`10 ms`* (giảm `56–59 ms`). Việc thêm `I2` trên `CHECK_IN` giữ nguyên `42–45` LR khi check-in/check-out vì `ThoiGianRa` đặt ở `INCLUDE`.
 - *Đường truy cập lượt mở (`KB2` / `KB1`):* Actual Execution Plan (`KB2_OpenVisit_GlobalSeek_Part.sqlplan`, `Subtree Cost = 0,6307`) xác nhận `KB2` seek chỉ mục toàn cục `UX_CHECK_IN_LuotMo` (`Partitioned = False`, `12` dòng) rồi Key Lookup đúng 1 dòng vào phân vùng `P14` (`11` LR, `0–2 ms`); khi không có lượt mở chỉ tốn `4` LR. Điều kiện lọc `MaHV` *không có partition elimination theo ngày*.
+
+#ssms-pair(
+  "figures/KB2_global_seek.jpg",
+  "figures/KB2_key_lookup.jpg",
+  [Global Seek trên `UX_CHECK_IN_LuotMo` (`ON [PRIMARY]`): đọc đúng `1` dòng (`I/O Cost = 0,003125`, `Elapsed: 0 ms`)],
+  [Key Lookup vào `CX_CHECK_IN_ThoiGianVao`: `Partitioned = True`, `Actual Partition Count = 1` (seek thẳng `PtnId1000`, đọc `1` dòng, `0 ms`)],
+  [Actual Execution Plan của `KB2` trên `FitLifeHubPartitioned` (`KB2_OpenVisit_GlobalSeek_Part.sqlplan`): seek chỉ mục lọc toàn cục rồi Key Lookup đúng 1 phân vùng],
+  width: 94%,
+)
 
 #figure(
   image("figures/chart_load_test.png", width: 96%),
