@@ -17,6 +17,11 @@ export default function BenchmarkLabTab({ mode }) {
   // Edge case quick runner
   const [edgeResult, setEdgeResult] = useState(null);
 
+  // CRUD Write-Penalty vs Read-Gain benchmark
+  const [batchSize, setBatchSize] = useState(500);
+  const [crudBench, setCrudBench] = useState(null);
+  const [crudError, setCrudError] = useState(null);
+
   async function handleResetFL08() {
     setBusy(true);
     setResetMsg(null);
@@ -71,6 +76,28 @@ export default function BenchmarkLabTab({ mode }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleCrudOverhead() {
+    setBusy(true);
+    setCrudError(null);
+    try {
+      const r = await apiRequest('/api/system/compare-crud-overhead', {
+        method: 'POST',
+        body: { batchSize },
+      });
+      if (r.ok) {
+        setCrudBench(r);
+      } else {
+        setCrudError(r.error?.message || 'Lỗi đo Write Penalty');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function formatNum(v) {
+    return Number(v || 0).toLocaleString('vi-VN');
   }
 
   return (
@@ -232,6 +259,140 @@ export default function BenchmarkLabTab({ mode }) {
               Kịch bản: <strong>{edgeResult.label}</strong>
             </div>
             <ResultPanel result={edgeResult} />
+          </div>
+        )}
+      </div>
+
+      {/* Card 4: CRUD Write-Penalty vs Read-Gain Benchmark */}
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="page-header" style={{ marginBottom: 10 }}>
+          <div>
+            <h3>4. Đo Chi Phí Mất Mát Trên CRUD (Write Penalty) vs. Lợi Ích Đọc (Read Gain)</h3>
+            <p className="sub" style={{ marginBottom: 0 }}>
+              Chạy cùng lô <code>INSERT / UPDATE / DELETE</code> trong <code>BEGIN TRAN ... ROLLBACK</code> (0 dòng bị thay đổi thật) trên{' '}
+              <code>FitLifeHub</code> (0 <code>IX_*</code>) và <code>FitLifeHubPartitioned</code> (6 <code>IX_*</code> + Partition) để đo chính xác tổn thất bảo trì chỉ mục.
+            </p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className="seg-toggle" role="group" aria-label="Batch size">
+              {[100, 500, 1000].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={batchSize === n ? 'active' : ''}
+                  disabled={busy}
+                  onClick={() => setBatchSize(n)}
+                >
+                  {n} dòng
+                </button>
+              ))}
+            </div>
+            <button className="btn emerald" disabled={busy} onClick={handleCrudOverhead}>
+              Chạy đo Write Penalty ({batchSize} dòng)
+            </button>
+          </div>
+        </div>
+
+        {crudError && <div className="error-banner">{crudError}</div>}
+
+        {crudBench && (
+          <div style={{ marginTop: 12 }}>
+            <div className="metrics">
+              <span className="pill">Baseline: {crudBench.baselineDb} (0 IX_*)</span>
+              <span className="pill ok">Tuned: {crudBench.tunedDb} (6 IX_* + Partition)</span>
+              <span className="pill">Cỡ lô ghi: {formatNum(crudBench.batchSize)} dòng / phép đo (rolled back)</span>
+            </div>
+
+            <div className="soft-text" style={{ fontSize: 13, fontWeight: 700, margin: '10px 0 6px' }}>
+              A. Tổn thất bảo trì chỉ mục trên các thao tác ghi CRUD (INSERT / UPDATE / DELETE)
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>CRUD</th>
+                    <th>Bảng &amp; kịch bản</th>
+                    <th>Index chịu tác động</th>
+                    <th>Baseline LR</th>
+                    <th>Tuned LR</th>
+                    <th>Chênh lệch LR (mỗi dòng)</th>
+                    <th>Thời gian (ms)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {crudBench.writeProbes.map((p) => {
+                    const isZeroLoss = Math.abs(p.delta.perRowLR) < 0.1;
+                    const pillCls = isZeroLoss ? 'ok' : p.delta.pctLR > 100 ? 'err' : 'warn';
+                    const sign = p.delta.logicalReads > 0 ? '+' : '';
+                    return (
+                      <tr key={p.probeKey}>
+                        <td>
+                          <span className="pill">{p.opType}</span>
+                        </td>
+                        <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
+                          <strong>{p.tableName}</strong>
+                          <div className="muted-text" style={{ fontSize: 11.5 }}>{p.description}</div>
+                        </td>
+                        <td><code>{p.indexTarget}</code></td>
+                        <td>{formatNum(p.baseline.logicalReads)}</td>
+                        <td>{formatNum(p.tuned.logicalReads)}</td>
+                        <td>
+                          <span className={`pill ${pillCls}`}>
+                            {sign}{formatNum(p.delta.logicalReads)} LR ({sign}{p.delta.pctLR}% · {sign}{p.delta.perRowLR}/dòng)
+                          </span>
+                        </td>
+                        <td>
+                          {p.baseline.elapsedMs.toFixed(1)} → <strong>{p.tuned.elapsedMs.toFixed(1)}</strong> ms
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="muted-text" style={{ fontSize: 11.5, marginTop: 6 }}>
+              <strong>Ghi chú đo đạc:</strong> <code>Logical Reads</code> là chỉ số định lượng chính xác (<code>SYSDATETIME()</code> trên SQL Server Linux/Docker có bước lượng tử ~4 ms).
+              Trên lô <code>UPDATE CHECK_IN.ThoiGianRa</code> nhiều dòng, SQL Server chuyển sang <em>Wide Update Plan</em> kèm <code>Worktable</code> spool; ở OLTP thực tế (1 lượt check-out/lần), <code>I2</code> chỉ tăng đúng <code>+3 LR</code> (<code>3 → 6 LR</code>, <code>0</code> Worktable).
+            </div>
+
+            <div className="soft-text" style={{ fontSize: 13, fontWeight: 700, margin: '14px 0 6px' }}>
+              B. Đối chiếu lợi ích truy vấn đọc (1 lượt SELECT trên đúng các bảng mang chỉ mục)
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Truy vấn đọc</th>
+                    <th>Index sử dụng</th>
+                    <th>Baseline LR</th>
+                    <th>Tuned LR</th>
+                    <th>Tiết kiệm mỗi lượt đọc</th>
+                    <th>Thời gian (ms)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {crudBench.readProbes.map((p) => (
+                    <tr key={p.probeKey}>
+                      <td style={{ whiteSpace: 'normal', minWidth: 240 }}>
+                        <strong>{p.tableName}</strong>
+                        <div className="muted-text" style={{ fontSize: 11.5 }}>{p.description}</div>
+                      </td>
+                      <td><code>{p.indexTarget}</code></td>
+                      <td>{formatNum(p.baseline.logicalReads)}</td>
+                      <td><strong>{formatNum(p.tuned.logicalReads)}</strong></td>
+                      <td>
+                        <span className="pill ok">
+                          {formatNum(p.delta.logicalReads)} LR ({p.delta.pctLR}%)
+                        </span>
+                      </td>
+                      <td>
+                        {p.baseline.elapsedMs.toFixed(2)} → <strong className="ok-text">{p.tuned.elapsedMs.toFixed(2)}</strong> ms
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

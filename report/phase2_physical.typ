@@ -461,6 +461,31 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
 )
 #set text(size: 10.5pt)
 
+==== Đo tổn thất bảo trì chỉ mục trên các thao tác ghi CRUD (Write Penalty vs. Read Gain)
+
+Để định lượng trực tiếp chi phí phải trả khi gán bộ `6` chỉ mục (`I1`–`I6`), hệ thống tích hợp bài đo tương tác `POST /api/system/compare-crud-overhead` (mục 4 trên tab *Benchmark Lab*): chạy cùng lô `500` dòng `INSERT` / `UPDATE` / `DELETE` trong `BEGIN TRAN ... ROLLBACK` (không làm bẩn dữ liệu) trên `FitLifeHub` (Baseline, `0 IX_*`) và `FitLifeHubPartitioned` (Tuned, `6 IX_*` + Partition), dùng `logical_reads` từ `sys.dm_exec_requests` làm thước đo định lượng chính xác (do `SYSDATETIME()` trên SQL Server Linux/Docker lượng tử theo nhịp `~4 ms`):
+
+#set text(size: 8.3pt)
+#table(
+  columns: (0.65fr, 1.55fr, 1.15fr, 0.85fr, 0.85fr, 1.35fr),
+  align: (center, left, left, right, right, right),
+  table.header([*CRUD*], [*Thao tác (lô `500` dòng)*], [*Index chịu tác động*], [*Baseline LR*], [*Tuned LR*], [*Tổn thất (`+Δ LR` / dòng)*]),
+  [`INSERT`], [`CHECK_IN` (12 CN, 6,42M dòng)], [`I2` (Aligned)], [`5.262`], [`7.951`], [`+2.689` (`+51,1%` · `+5,38`)],
+  [`UPDATE`], [`CHECK_IN.ThoiGianRa` (lô 500)], [`I2` (`INCLUDE`)], [`1.613`], [`7.064`], [`+5.451` (`+337,9%` · `+10,90`)],
+  [`INSERT`], [`LICH_SU_DIEM`], [`I4` + `I5` (2 index)], [`6.546`], [`11.017`], [`+4.471` (`+68,3%` · `+8,94`)],
+  [`DELETE`], [`LICH_SU_DIEM`], [`I4` + `I5` (2 index)], [`3.137`], [`6.169`], [`+3.032` (`+96,7%` · `+6,06`)],
+  [`UPDATE`], [`HOA_DON.TrangThai`], [`I1` (cột Key)], [`1.614`], [`4.647`], [`+3.033` (`+187,9%` · `+6,07`)],
+  [`INSERT`], [`LICH_HEN_PT` (`Đã đặt`)], [`I3` (Filtered)], [`5.475`], [`5.483`], [*`+8` (`+0,1%` · `+0,02`)*],
+  [`UPDATE`], [`LICH_HEN_PT` $arrow$ `Hoàn thành`], [`I3` (Filtered)], [`4.112`], [`5.633`], [`+1.521` (`+37,0%` · `+3,04`)],
+  [`UPDATE`], [`HOI_VIEN` (điểm/chi tiêu)], [`I6` (0 `INCLUDE`)], [`3.120`], [`3.127`], [*`+7` (`+0,2%` · `+0,01`)*],
+  [`INSERT`], [`HOI_VIEN` (đăng ký mới)], [`I6` (`SDT`)], [`1.697`], [`3.370`], [`+1.673` (`+98,6%` · `+3,35`)],
+)
+#set text(size: 10.5pt)
+
+- *Xác nhận cơ chế bảo trì B-tree:* Thay đổi cột khóa `HOA_DON.TrangThai` trên `1` chỉ mục `I1` tốn `+6,07` LR/dòng (tương đương xóa khóa khỏi cả `2` chỉ mục `I4`+`I5`: `+6,06` LR/dòng) vì SQL Server phải xóa khóa cũ và chèn khóa mới. Ngược lại, thiết kế lọc (`I3`) và thu hẹp không `INCLUDE` (`I6`) giữ tổn thất xấp xỉ *`0` LR/dòng* trên 2 luồng ghi nóng (`INSERT` đặt lịch PT và `UPDATE` điểm/chi tiêu `KB7`).
+- *Phân tách lô `500` dòng vs. OLTP `1` dòng trên `CHECK_IN.ThoiGianRa` (`I2`):* Kiểm tra chi tiết bằng `SET STATISTICS IO ON` cho thấy trên lô `500` dòng, `Baseline` chạy *Narrow Update Plan* (`0` Worktable) còn `Tuned` chuyển sang *Wide (per-index) Update Plan* phát sinh thêm `2.053` LR cho `Worktable` (Table Spool + Sort theo 12 chi nhánh), đẩy mức chênh lô lên `+10,90` LR/dòng. Ngược lại, khi chạy đúng thao tác check-out OLTP từng lượt (`1` dòng), `Baseline` đọc `3` LR và `Tuned` đọc *`6` LR* (*`+3` LR/lượt*, `0` Worktable) — xác nhận cột `INCLUDE` trên `I2` chỉ cộng thêm đúng `1` lần duyệt B-tree 3 tầng trong vận hành thực tế.
+- *Điểm hòa vốn Đọc vs. Ghi:* Cùng bài đo ghi nhận lợi ích đọc tức thì trên 1 lượt `SELECT`: `I1` (`KB1`) tiết kiệm `-2.729` LR (`2.732` $arrow$ `3`), `I6` (`BL-TV1`) tiết kiệm `-1.755` LR (`1.758` $arrow$ `3`), `I5` (`BL-TV5`) tiết kiệm `-2.215` LR (`2.218` $arrow$ `3`) và `I3` (`KB4.3*`) tiết kiệm `-2.078` LR (`2.152` $arrow$ `74`). Như vậy chỉ cần *`1` lượt đọc* đã bù trọn chi phí ghi cho `250`–`680` dòng cập nhật tương ứng.
+
 === Cài đặt Phân vùng dữ liệu (`Partitioning` — `db/05_partition.sql`)
 
 *Lý do chỉ phân vùng bảng `CHECK_IN`:* Mỗi ngày hệ thống ghi nhận khoảng `20.000` lượt check-in (trên `600.000` dòng/tháng; `6.423.103` dòng/năm, `472,30 MB`). Các bảng khác như `HOA_DON` (`21,34 MB`) và `LICH_HEN_PT` (`16,72 MB`) quá nhỏ để hưởng lợi từ phân vùng nên giữ nguyên khối.
