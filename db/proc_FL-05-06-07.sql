@@ -765,26 +765,41 @@ BEGIN
         )
             THROW 50005, N'Dịch vụ còn cổng quét tham chiếu, không thể gỡ khỏi chi nhánh.', 1;
 
-        -- Giữ thứ tự khóa GOI_DA_MUA -> LICH_HEN_PT theo docs/demo-contract.md
+        DECLARE @Now DATETIME2(0) = SYSDATETIME();
+
+        -- Đọc RCSI (không dùng UPDLOCK, HOLDLOCK trên quét chưa có index) để tránh lock escalation
+        -- toàn bảng trên GOI_DA_MUA (141k dòng) và LICH_HEN_PT; CHI_NHANH & CHI_NHANH_DICH_VU đã được khóa.
+        -- Kiểm tra hiệu lực thực tế: gồm cả gói Đang hiệu lực lẫn Chưa kích hoạt còn hạn & còn buổi.
         IF EXISTS (
             SELECT 1
-            FROM dbo.GOI_DA_MUA AS p WITH (UPDLOCK, HOLDLOCK)
+            FROM dbo.GOI_DA_MUA AS p
             INNER JOIN dbo.GOI_DICH_VU AS g
                 ON g.MaGoi = p.MaGoi
             WHERE p.MaCNApDung = @MaCNChuan
               AND g.MaDV = @MaDVChuan
-              AND p.TrangThai = N'$(PackageActive)'
+              AND (
+                    (
+                        p.TrangThai = N'$(PackageActive)'
+                        AND p.NgayHetHan > @Now
+                        AND (p.SoBuoiConLai IS NULL OR p.SoBuoiConLai > 0)
+                    )
+                    OR (
+                        p.TrangThai = N'$(PackageInactive)'
+                        AND (p.NgayHetHan IS NULL OR p.NgayHetHan > @Now)
+                        AND (p.SoBuoiConLai IS NULL OR p.SoBuoiConLai > 0)
+                    )
+                  )
         )
-            THROW 50715, N'Không thể gỡ dịch vụ vì vẫn còn gói áp dụng riêng cho chi nhánh đang hiệu lực.', 1;
+            THROW 50715, N'Không thể gỡ dịch vụ vì vẫn còn gói áp dụng riêng cho chi nhánh còn hiệu lực hoặc chưa kích hoạt.', 1;
 
         -- Do dịch vụ PT không có cổng quét trong CONG_QUET, cần chặn thêm nếu còn lịch PT đã đặt tương lai
         IF @MaDVChuan = '$(ServicePt)'
            AND EXISTS (
                SELECT 1
-               FROM dbo.LICH_HEN_PT WITH (UPDLOCK, HOLDLOCK)
+               FROM dbo.LICH_HEN_PT
                WHERE MaCN = @MaCNChuan
                  AND TrangThai = N'$(PtBooked)'
-                 AND NgayGioTap >= SYSDATETIME()
+                 AND NgayGioTap >= @Now
            )
             THROW 50716, N'Không thể gỡ dịch vụ PT vì chi nhánh vẫn còn lịch hẹn PT đã đặt.', 1;
 
@@ -805,9 +820,11 @@ GO
  *     tạm ngưng hoặc đóng chi nhánh (BR 37).
  * - Làm như thế nào:
  *     1) Kiểm tra @TrangThaiMoi thuộc miền hợp lệ và khóa CHI_NHANH bằng UPDLOCK, HOLDLOCK.
- *     2) Nếu chuyển sang 'Tạm ngưng' hoặc 'Đóng cửa', tuân thủ đúng thứ tự khóa
- *        GOI_DA_MUA -> CHECK_IN -> LICH_HEN_PT của docs/demo-contract.md để kiểm tra:
- *        - Không còn gói GOI_DA_MUA áp dụng riêng (MaCNApDung = @MaCN) đang hiệu lực.
+ *     2) Nếu chuyển sang 'Tạm ngưng' hoặc 'Đóng cửa', khóa dòng CHI_NHANH và kiểm tra
+ *        trên ảnh chụp RCSI (không đặt UPDLOCK, HOLDLOCK lên quét chưa có index để tránh
+ *        lock escalation toàn chuỗi trên GOI_DA_MUA / CHECK_IN / LICH_HEN_PT):
+ *        - Không còn gói GOI_DA_MUA áp dụng riêng (MaCNApDung = @MaCN) còn hiệu lực thực tế
+ *          hoặc chưa kích hoạt (còn hạn & còn buổi).
  *        - Không còn lượt CHECK_IN đang mở (ThoiGianRa IS NULL) tại @MaCN.
  *        - Không còn lịch hẹn PT 'Đã đặt' từ thời điểm hiện tại trở đi tại @MaCN.
  *     3) Cập nhật TrangThai và giữ nguyên toàn bộ dữ liệu lịch sử cùng quyền của các
@@ -848,18 +865,32 @@ BEGIN
     BEGIN
         IF @TrangThaiChuan IN (N'$(BranchPaused)', N'$(BranchClosed)')
         BEGIN
-            -- Thứ tự khóa cố định theo docs/demo-contract.md: GOI_DA_MUA -> CHECK_IN -> LICH_HEN_PT
+            DECLARE @Now DATETIME2(0) = SYSDATETIME();
+
+            -- Đọc RCSI (không dùng UPDLOCK, HOLDLOCK trên quét chưa có index) để tránh lock escalation
+            -- toàn bảng trên GOI_DA_MUA (141k dòng), CHECK_IN (6.42M dòng) và LICH_HEN_PT.
             IF EXISTS (
                 SELECT 1
-                FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK)
-                WHERE MaCNApDung = @MaCNChuan
-                  AND TrangThai = N'$(PackageActive)'
+                FROM dbo.GOI_DA_MUA AS p
+                WHERE p.MaCNApDung = @MaCNChuan
+                  AND (
+                        (
+                            p.TrangThai = N'$(PackageActive)'
+                            AND p.NgayHetHan > @Now
+                            AND (p.SoBuoiConLai IS NULL OR p.SoBuoiConLai > 0)
+                        )
+                        OR (
+                            p.TrangThai = N'$(PackageInactive)'
+                            AND (p.NgayHetHan IS NULL OR p.NgayHetHan > @Now)
+                            AND (p.SoBuoiConLai IS NULL OR p.SoBuoiConLai > 0)
+                        )
+                      )
             )
-                THROW 50718, N'Không thể tạm ngưng hoặc đóng cửa khi còn gói áp dụng riêng cho chi nhánh đang hiệu lực.', 1;
+                THROW 50718, N'Không thể tạm ngưng hoặc đóng cửa khi còn gói áp dụng riêng cho chi nhánh còn hiệu lực hoặc chưa kích hoạt.', 1;
 
             IF EXISTS (
                 SELECT 1
-                FROM dbo.CHECK_IN WITH (UPDLOCK, HOLDLOCK)
+                FROM dbo.CHECK_IN
                 WHERE MaCN = @MaCNChuan
                   AND ThoiGianRa IS NULL
             )
@@ -867,10 +898,10 @@ BEGIN
 
             IF EXISTS (
                 SELECT 1
-                FROM dbo.LICH_HEN_PT WITH (UPDLOCK, HOLDLOCK)
+                FROM dbo.LICH_HEN_PT
                 WHERE MaCN = @MaCNChuan
                   AND TrangThai = N'$(PtBooked)'
-                  AND NgayGioTap >= SYSDATETIME()
+                  AND NgayGioTap >= @Now
             )
                 THROW 50720, N'Không thể tạm ngưng hoặc đóng cửa khi vẫn còn lịch hẹn PT đã đặt tại chi nhánh.', 1;
         END;

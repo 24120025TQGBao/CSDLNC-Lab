@@ -172,12 +172,16 @@ BEGIN
             SET @DeductSession = 1;
 
         -- 6. Activate package on first use and/or deduct 1 Spa session atomically.
+        --    When a session-based Spa ticket drops 1 -> 0, transition directly to PackageExpired.
         IF @NgayKichHoat IS NULL OR @DeductSession = 1
         BEGIN
             UPDATE dbo.GOI_DA_MUA
             SET NgayKichHoat = COALESCE(NgayKichHoat, @Now),
                 NgayHetHan   = COALESCE(NgayHetHan, DATEADD(MONTH, @ThoiHanThang, @Now)),
-                TrangThai    = N'$(PackageActive)',
+                TrangThai    = CASE
+                                   WHEN @DeductSession = 1 AND SoBuoiConLai = 1 THEN N'$(PackageExpired)'
+                                   ELSE N'$(PackageActive)'
+                               END,
                 SoBuoiConLai = CASE WHEN @DeductSession = 1 THEN SoBuoiConLai - 1 ELSE SoBuoiConLai END
             WHERE MaGoiDaMua = @MaGoiDaMua
               AND TrangThai IN (N'$(PackageActive)', N'$(PackageInactive)')
