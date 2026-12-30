@@ -547,3 +547,47 @@ BEGIN
         SELECT TOP (20) * FROM #Lech ORDER BY MaHV;
 END;
 GO
+
+/* ============================================================================
+   Tác vụ nền hằng đêm: Chuyển trạng thái gói đã mua quá hạn sang 'Hết hạn'
+   - Cập nhật theo lô (mặc định 2.000 dòng/giao dịch) để tránh lock escalation
+     trên bảng GOI_DA_MUA (~141k dòng).
+   - Chạy idempotent trong SQL Server Agent job 02:00 (db/06_jobs_banle.sql).
+   ============================================================================ */
+CREATE OR ALTER PROCEDURE dbo.usp_CapNhatGoiHetHan
+    @ThoiDiem    DATETIME2(0) = NULL,
+    @KichThuocLo INT = 2000,
+    @TraKetQua   BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Now     DATETIME2(0) = COALESCE(@ThoiDiem, SYSDATETIME());
+    DECLARE @Lo      INT = CASE WHEN @KichThuocLo IS NULL OR @KichThuocLo < 100 THEN 2000 ELSE @KichThuocLo END;
+    DECLARE @BatDau  DATETIME2(3) = SYSDATETIME();
+    DECLARE @TongCapNhat INT = 0;
+    DECLARE @DongLo  INT = 1;
+
+    WHILE @DongLo > 0
+    BEGIN
+        BEGIN TRANSACTION;
+
+        UPDATE TOP (@Lo) dbo.GOI_DA_MUA
+        SET TrangThai = N'$(PackageExpired)'
+        WHERE TrangThai IN (N'$(PackageActive)', N'$(PackageInactive)')
+          AND NgayHetHan IS NOT NULL
+          AND NgayHetHan <= @Now;
+
+        SET @DongLo = @@ROWCOUNT;
+        SET @TongCapNhat = @TongCapNhat + @DongLo;
+
+        COMMIT TRANSACTION;
+    END;
+
+    IF @TraKetQua = 1
+        SELECT @Now AS MocKiemTra,
+               @TongCapNhat AS SoGoiChuyenHetHan,
+               DATEDIFF(millisecond, @BatDau, SYSDATETIME()) AS ThoiGianMs;
+END;
+GO

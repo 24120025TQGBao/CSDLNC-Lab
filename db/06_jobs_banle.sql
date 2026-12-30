@@ -10,16 +10,29 @@ IF EXISTS (SELECT 1 FROM msdb.dbo.sysjobs WHERE name = @job)
 
 EXEC msdb.dbo.sp_add_job
      @job_name = @job,
-     @description = N'KB9: tính lại ChiTieu12Thang từ TH_CHI_TIEU_NGAY và xét hạng (gồm hạ hạng). Bán lẻ tạm ngưng qua applock trong lúc chạy.',
+     @description = N'KB9 + vòng đời gói: tính lại ChiTieu12Thang từ TH_CHI_TIEU_NGAY và xét hạng (gồm hạ hạng), sau đó chuyển các gói GOI_DA_MUA quá hạn sang Hết hạn.',
      @enabled = 1,
      @job_id = @jobId OUTPUT;
 
 EXEC msdb.dbo.sp_add_jobstep
      @job_id = @jobId,
+     @step_id = 1,
      @step_name = N'usp_XetHangHangDem',
      @subsystem = N'TSQL',
      @database_name = @db,
      @command = N'EXEC dbo.usp_XetHangHangDem @TraKetQua = 0;',
+     @on_success_action = 3, -- Go to the next step
+     @retry_attempts = 3,
+     @retry_interval = 5;
+
+EXEC msdb.dbo.sp_add_jobstep
+     @job_id = @jobId,
+     @step_id = 2,
+     @step_name = N'usp_CapNhatGoiHetHan',
+     @subsystem = N'TSQL',
+     @database_name = @db,
+     @command = N'EXEC dbo.usp_CapNhatGoiHetHan @TraKetQua = 0;',
+     @on_success_action = 1, -- Quit with success
      @retry_attempts = 3,
      @retry_interval = 5;
 

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 215" width="780" height="215" font-family="Liberation Sans, Noto Sans, DejaVu Sans, sans-serif">
+  <defs>
+    <marker id="arrow-single" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-many" viewBox="0 0 16 10" refX="14.5" refY="5" markerWidth="11" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 M 7 1.5 L 14.5 5 L 7 8.5" fill="none" stroke="#1e293b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-entry" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 1 1.5 L 10.5 6 L 1 10.5 L 3.2 6 Z" fill="#0f172a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="780" height="215" fill="#ffffff"/>
+  <path d="M 181.0 58.0 L 243.0 58.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="212.0" y="50.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(0, 2, 12)</text>
+  <path d="M 387.0 58.0 L 436.0 58.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="411.5" y="50.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(0, 1, 4)</text>
+  <path d="M 580.0 75.5 L 653.5 97.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-single)"/>
+  <text x="632.7" y="78.2" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1, 1)</text>
+  <path d="M 115.0 81.0 L 115.0 128.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-single)"/>
+  <text x="153.0" y="106.5" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(0, 0.0002, 1)</text>
+  <path d="M 387.0 162.0 L 444.0 162.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-single)"/>
+  <text x="415.5" y="154.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1, 1)</text>
+  <path d="M 576.7 146.7 L 651.9 126.4" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
+  <text x="632.3" y="148.5" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1, 2)</text>
+  <line x1="44.5" y1="25.1" x2="73.5" y2="38.6" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <line x1="246.9" y1="130.3" x2="272.3" y2="142.1" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <ellipse cx="115" cy="58" rx="66" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="115" y="30.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 80.000) [R]</text>
+  <text x="115" y="19.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">HOI_VIEN</text>
+  <text x="115" y="55.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaHV /</text>
+  <text x="115" y="66.5" text-anchor="middle" font-size="8.5" fill="#1e293b">TrangThai</text>
+  <ellipse cx="315" cy="58" rx="72" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="315" y="30.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 163.872) [R]</text>
+  <text x="315" y="19.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">HOA_DON</text>
+  <text x="315" y="55.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaHD /</text>
+  <text x="315" y="66.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaHV, TrangThai</text>
+  <ellipse cx="520" cy="58" rx="84" ry="25" fill="#fffbeb" stroke="#92400e" stroke-width="1.5"/>
+  <text x="520" y="28.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 141.369) [R,U]</text>
+  <text x="520" y="17.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">GOI_DA_MUA</text>
+  <text x="520" y="55.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaGoiDaMua / MaHD,</text>
+  <text x="520" y="66.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaGoi, Han, SoBuoi</text>
+  <ellipse cx="705" cy="112" rx="68" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="705" y="84.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 8) [R]</text>
+  <text x="705" y="73.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">GOI_DICH_VU</text>
+  <text x="705" y="109.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaGoi / MaDV,</text>
+  <text x="705" y="120.5" text-anchor="middle" font-size="8.5" fill="#1e293b">SoBuoi, ThoiHan</text>
+  <ellipse cx="115" cy="152" rx="80" ry="24" fill="#fffbeb" stroke="#92400e" stroke-width="1.5"/>
+  <text x="115" y="188.0" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CHECK_IN</text>
+  <text x="115" y="198.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 6.423.103) [R,I]</text>
+  <text x="115" y="149.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaCheckIn / MaHV,</text>
+  <text x="115" y="160.5" text-anchor="middle" font-size="8.5" fill="#1e293b">ThoiGianVao, Ra</text>
+  <ellipse cx="315" cy="162" rx="72" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="315" y="134.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 12) [R]</text>
+  <text x="315" y="123.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CHI_NHANH</text>
+  <text x="315" y="159.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaCN / TrangThai,</text>
+  <text x="315" y="170.5" text-anchor="middle" font-size="8.5" fill="#1e293b">GioMo, GioDong</text>
+  <ellipse cx="520" cy="162" rx="76" ry="23" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
+  <text x="520" y="134.0" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 48) [R]</text>
+  <text x="520" y="123.5" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CONG_QUET</text>
+  <text x="520" y="159.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaCN, MaThietBi /</text>
+  <text x="520" y="170.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaDV</text>
+</svg>

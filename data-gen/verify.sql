@@ -40,9 +40,13 @@ SELECT MaHV, SUM(SoDiem) AS Diem INTO #MemberPoints
 FROM dbo.LICH_SU_DIEM GROUP BY MaHV;
 CREATE UNIQUE CLUSTERED INDEX IX_MemberPoints ON #MemberPoints (MaHV);
 
+-- @asOf (e.g. 2026-12-12) is the exclusive 00:00:00 snapshot boundary, so the last
+-- completed business day in the snapshot is @lastDay = DATEADD(day, -1, @asOf) (2026-12-11).
+-- Using (DATEADD(month, -12, @lastDay), @lastDay] matches usp_XetHangHangDem @Ngay = @lastDay.
+DECLARE @lastDay date = DATEADD(day, -1, @asOf);
 SELECT MaHV, SUM(TongChiTieuHopLe) AS ChiTieu INTO #MemberSpend
 FROM dbo.TH_CHI_TIEU_NGAY
-WHERE Ngay >= DATEADD(month, -12, @asOf) AND Ngay < @asOf
+WHERE Ngay > DATEADD(month, -12, @lastDay) AND Ngay <= @lastDay
 GROUP BY MaHV;
 CREATE UNIQUE CLUSTERED INDEX IX_MemberSpend ON #MemberSpend (MaHV);
 

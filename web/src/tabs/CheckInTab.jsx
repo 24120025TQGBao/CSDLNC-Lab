@@ -12,6 +12,12 @@ function fmtTime(v) {
   return String(v).replace('T', ' ').slice(0, 19);
 }
 
+function parseWallUtcMs(v) {
+  if (!v) return NaN;
+  const iso = `${String(v).trim().replace(' ', 'T').replace(/(\.\d+)?Z$/, '')}Z`;
+  return Date.parse(iso);
+}
+
 export default function CheckInTab({ mode }) {
   const [busy, setBusy] = useState(false);
   const [overview, setOverview] = useState(null);
@@ -75,7 +81,11 @@ export default function CheckInTab({ mode }) {
 
   async function loadMemberCard(maHV) {
     const r = await apiRequest(`/api/checkin/members/${encodeURIComponent(maHV)}?mode=${mode}`);
-    if (r.ok) setActiveMember(r);
+    if (r.ok) {
+      setActiveMember(r);
+    } else if (r.httpStatus === 404) {
+      setActiveMember(null);
+    }
   }
 
   async function triggerScan(identifierToScan, overrideIntent = intent) {
@@ -128,10 +138,12 @@ export default function CheckInTab({ mode }) {
   async function handleQuickCheckOut(visit) {
     setBusy(true);
     try {
-      // Ensure checkout time >= ThoiGianVao
+      // Ensure checkout time >= ThoiGianVao using timezone-neutral wall-clock comparison
       let outTime = clock || '2026-12-12T11:00:00';
-      if (visit.ThoiGianVao && new Date(outTime) < new Date(visit.ThoiGianVao)) {
-        outTime = new Date(new Date(visit.ThoiGianVao).getTime() + 60 * 60 * 1000).toISOString().slice(0, 19);
+      const inMs = parseWallUtcMs(visit.ThoiGianVao);
+      const outMs = parseWallUtcMs(outTime);
+      if (Number.isFinite(inMs) && (!Number.isFinite(outMs) || outMs < inMs)) {
+        outTime = new Date(inMs + 60 * 60 * 1000).toISOString().slice(0, 19);
       }
       const r = await apiRequest('/api/checkin/check-out', {
         method: 'POST',

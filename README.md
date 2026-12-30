@@ -116,12 +116,12 @@ Each member edits **only their 1 Express route file** and **1 React tab file** (
 
 ### Module Ownership & Endpoint Map
 
-| Module | Owner | Backend File | Frontend File | Stored Procedures to Wire |
+| Module | Owner | Backend File | Frontend File | Stored Procedures Wired |
 |---|---|---|---|---|
 | **Check-in & Members** | Bảo (`FL-20` ✅) | [api/src/routes/checkin.js](api/src/routes/checkin.js) | [web/src/tabs/CheckInTab.jsx](web/src/tabs/CheckInTab.jsx) + [BenchmarkLabTab.jsx](web/src/tabs/BenchmarkLabTab.jsx) | `usp_CheckIn_VaoCong`, `usp_CheckIn_TraLuotMo`, `usp_CheckIn_CheckOut` |
-| **PT & HR** | Thư (`FL-21`) | [api/src/routes/pt.js](api/src/routes/pt.js) | [web/src/tabs/PtTab.jsx](web/src/tabs/PtTab.jsx) | `usp_LichHenPT_DatLich`, `usp_LichHenPT_ChuyenTrangThai`, `usp_PT_TinhHoaHongThang`, `usp_NhanVien_DieuChuyenChiNhanh` |
-| **Retail, Billing & Tier** | Dung (`FL-22`) | [api/src/routes/billing.js](api/src/routes/billing.js) | [web/src/tabs/BillingTab.jsx](web/src/tabs/BillingTab.jsx) | `usp_ThanhToanHoaDon`, `usp_HuyHoaDonDaThanhToan`, `usp_XetHangHangDem`, `usp_DoiSoatHangTuHoaDon` |
-| **Branch & Reporting** | Đăng (`FL-23`) | [api/src/routes/reporting.js](api/src/routes/reporting.js) | [web/src/tabs/ReportingTab.jsx](web/src/tabs/ReportingTab.jsx) | `usp_BaoCao_LapDayTheoGio`, `usp_BaoCao_DoanhThuNgay`, `usp_DoiSoat_DoanhThuNgay`, `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu` |
+| **PT & HR** | Thư (`FL-21` ✅) | [api/src/routes/pt.js](api/src/routes/pt.js) | [web/src/tabs/PtTab.jsx](web/src/tabs/PtTab.jsx) | `usp_LichHenPT_DatLich`, `usp_LichHenPT_ChuyenTrangThai`, `usp_LichHenPT_ChuyenGiaoPT`, `usp_PT_TinhHoaHongThang`, `usp_NhanVien_DieuChuyenChiNhanh`, `usp_PT_DoiSoatLichSuCongTac` |
+| **Retail, Billing & Tier** | Dung (`FL-22` ✅) | [api/src/routes/billing.js](api/src/routes/billing.js) | [web/src/tabs/BillingTab.jsx](web/src/tabs/BillingTab.jsx) | `usp_ThanhToanHoaDon`, `usp_HuyHoaDonDaThanhToan`, `usp_XetHangHangDem`, `usp_DoiSoatHangTuHoaDon` |
+| **Branch & Reporting** | Đăng (`FL-23` ✅) | [api/src/routes/reporting.js](api/src/routes/reporting.js) | [web/src/tabs/ReportingTab.jsx](web/src/tabs/ReportingTab.jsx) | `usp_BaoCao_LapDayTheoGio`, `usp_BaoCao_DoanhThuNgay`, `usp_DoiSoat_DoanhThuNgay`, `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu` |
 
 ---
 
@@ -140,11 +140,11 @@ Each member edits **only their 1 Express route file** and **1 React tab file** (
 | **KB1–KB2** | Gate check-in (`< 50 ms`) & check-out | `UX_CHECK_IN_LuotMo` + `IX_HOA_DON_MaHV_TrangThai` | `~28–30 ms` → **`~3 ms`** *(warm KB1)* / `66–69 ms` → **`10 ms`** *(KB1+KB2)* |
 | **KB3** | PT booking, cancel & double-booking guard | 2 filtered unique indexes (`Đã đặt`), ordered locking | 0 double-bookings, 0 deadlocks (`FL-09`/`FL-10`) |
 | **KB4** | PT monthly commission & branch transfer | Work-history join + `IX_LICH_HEN_PT_HoanThanh_NgayGioTap` | `LICH_HEN_PT` reads `2.140` → **`73`** (`+0` write penalty KB3.1) |
-| **KB5** | Hourly branch occupancy (`CN01`, month boundary) | `IX_CHECK_IN_MaCN_ThoiGianVao` (aligned) + `CHECK_IN` partition | `16.089 ms` → **`200 ms`** (`-15,9 s`) |
+| **KB5** | Hourly branch occupancy (`CN01`, month boundary) | `IX_CHECK_IN_MaCN_ThoiGianVao` (aligned) + `CHECK_IN` partition | `16.089 ms` → **`200 ms`** *(C3 Unpart)* / **`216 ms`** *(C4 Part)*; bounded 1–2d elim: `4–8 ms` → **`1–2 ms`** |
 | **KB6** | Daily revenue (12-month chain) & repair | Denormalized `TH_DOANH_THU_NGAY` + protected repair | `2.796 ms` → **`19 ms`** (`-2,78 s`) |
 | **KB7** | Atomic invoice payment | Shared lock order + `IX_LICH_SU_DIEM_MaHD` | `26–28 ms` → **`2–5 ms`** (`-21 ms`) |
 | **KB8** | Paid-invoice cancellation (7-day rule) | Bound `CHECK_IN` by `@KichHoatSomNhat` + `IX_LICH_SU_DIEM_MaHD` | `1.589 ms` → **`85 ms`** (`-1,50 s`) |
-| **KB9** | Nightly tier review (80k members) | `TH_CHI_TIEU_NGAY` Stream Aggregate + SQL Agent job `02:00` | `178–240 ms` → **`63 ms`** (`-115 ms`) |
+| **KB9** | Nightly tier review (80k members) | `TH_CHI_TIEU_NGAY` Stream Aggregate + SQL Agent job `02:00` | Spend agg (`HOA_DON` → `TH_CHI_TIEU_NGAY`): `143 ms` → **`60 ms`** (`2.731` → `904` LR); full SP `~484–544 ms` |
 
 ---
 
@@ -155,9 +155,11 @@ db/
   constants.sql              Shared SQLCMD literals
   01_schema.sql              18 tables, PKs, CHECKs, 5 filtered unique indexes, RCSI
   02_procs.sql               Master SP loader (:r all 4 subsystem SP files)
+  03_functions.sql           User-Defined Functions (fn_TinhHangHoiVien, fn_GoiHopLeVaoCong)
+  03_triggers.sql            Opt-in cross-table guard triggers (54001-54003)
   04_indexes.sql             Final consolidated 6 performance indexes (Tuned)
   05_partition.sql           Monthly RANGE RIGHT partitioning on CHECK_IN(ThoiGianVao)
-  06_jobs_banle.sql          SQL Server Agent nightly tier review job (KB9)
+  06_jobs_banle.sql          SQL Server Agent 02:00 job (KB9 tier review + package expiry sweep)
 data-gen/                    Deterministic Python CSV generator, BULK INSERT loader & verifier
 docker/                      Container auto-initialization script (init-db.sh)
 api/                         Node.js + Express REST API (calls SPs & measures SQL ms)

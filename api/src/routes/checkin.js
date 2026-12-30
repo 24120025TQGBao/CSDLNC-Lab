@@ -3,6 +3,34 @@ const { sql, execProc, execQuery } = require('../db');
 
 const router = express.Router();
 
+/**
+ * Parse a wall-clock datetime string (e.g. '2026-12-12T10:00:00' or '2026-12-12 10:00:00')
+ * into a UTC Date with the exact same digits so mssql/tedious (useUTC: true) writes the
+ * exact wall-clock DATETIME2(0) regardless of host OS timezone (e.g. UTC+7).
+ */
+function parseSqlDateTime(val) {
+  if (val === null || val === undefined) return null;
+  if (val instanceof Date) {
+    if (Number.isNaN(val.getTime())) {
+      throw Object.assign(new Error('Thời điểm không hợp lệ.'), { status: 400 });
+    }
+    return val;
+  }
+  const s = String(val).trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?Z?$/);
+  if (m) {
+    const [, y, mo, d, h, mi, sec = '00'] = m;
+    const dt = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec));
+    if (dt.toISOString().slice(0, 19) === `${y}-${mo}-${d}T${h}:${mi}:${sec}`) return dt;
+  }
+  throw Object.assign(new Error(`Thời điểm không hợp lệ: "${s}" (cần dạng YYYY-MM-DDTHH:mm:ss).`), { status: 400 });
+}
+
+function normalizeMode(val) {
+  return val === 'baseline' ? 'baseline' : 'tuned';
+}
+
 // GET /api/checkin/overview?mode=baseline|tuned&maCN=... — live stats, branches, gates, and open visits
 router.get('/overview', async (req, res) => {
   const mode = req.query.mode || 'tuned';
@@ -182,7 +210,7 @@ router.post('/scan', async (req, res) => {
     );
     const member = memberRes.rows?.[0] || null;
 
-    const dt = scanTime ? new Date(scanTime) : null;
+    const dt = parseSqlDateTime(scanTime);
     let decidedAction = intent;
     let openLookup = null;
 
@@ -198,8 +226,9 @@ router.post('/scan', async (req, res) => {
       const openVisit = openLookup?.rows?.[0];
       // Ensure checkout time >= ThoiGianVao if auto-checkout runs on the same snapshot time
       let outDt = dt;
-      if (openVisit?.ThoiGianVao && outDt && outDt < new Date(openVisit.ThoiGianVao)) {
-        outDt = new Date(new Date(openVisit.ThoiGianVao).getTime() + 60 * 60 * 1000);
+      const openInDt = openVisit?.ThoiGianVao ? parseSqlDateTime(openVisit.ThoiGianVao) : null;
+      if (openInDt && outDt && outDt < openInDt) {
+        outDt = new Date(openInDt.getTime() + 60 * 60 * 1000);
       }
       actionResult = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
         { name: 'MaHV', type: sql.Char(10), value: maHV },
@@ -228,95 +257,120 @@ router.post('/scan', async (req, res) => {
       lookupMs: openLookup?.elapsedMs ?? null,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 
 // Direct SP endpoints preserved for teammate/testing compatibility
 router.post('/vao-cong', async (req, res) => {
-  const { mode = 'tuned', maHV, maCN, maThietBi, thoiGianVao = null } = req.body || {};
-  const result = await execProc(
-    mode,
-    'dbo.usp_CheckIn_VaoCong',
-    [
-      { name: 'MaHV', type: sql.Char(10), value: maHV },
-      { name: 'MaCN', type: sql.Char(4), value: maCN },
-      { name: 'MaThietBi', type: sql.Char(6), value: maThietBi },
-      { name: 'ThoiGianVao', type: sql.DateTime2(0), value: thoiGianVao ? new Date(thoiGianVao) : null },
-    ],
-    [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
-  );
-  res.status(result.ok ? 200 : 400).json(result);
+  try {
+    const { mode: rawMode = 'tuned', maHV, maCN, maThietBi, thoiGianVao = null } = req.body || {};
+    const mode = normalizeMode(rawMode);
+    const dt = parseSqlDateTime(thoiGianVao);
+    const result = await execProc(
+      mode,
+      'dbo.usp_CheckIn_VaoCong',
+      [
+        { name: 'MaHV', type: sql.Char(10), value: maHV },
+        { name: 'MaCN', type: sql.Char(4), value: maCN },
+        { name: 'MaThietBi', type: sql.Char(6), value: maThietBi },
+        { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
+      ],
+      [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
+    );
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
+  }
 });
 
 router.get('/luot-mo/:maHV', async (req, res) => {
-  const mode = req.query.mode || 'tuned';
-  const result = await execProc(mode, 'dbo.usp_CheckIn_TraLuotMo', [
-    { name: 'MaHV', type: sql.Char(10), value: req.params.maHV },
-  ]);
-  res.status(result.ok ? 200 : 400).json(result);
+  try {
+    const mode = normalizeMode(req.query.mode);
+    const result = await execProc(mode, 'dbo.usp_CheckIn_TraLuotMo', [
+      { name: 'MaHV', type: sql.Char(10), value: req.params.maHV },
+    ]);
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
+  }
 });
 
 router.post('/check-out', async (req, res) => {
-  const { mode = 'tuned', maHV, maCheckIn = null, thoiGianRa = null } = req.body || {};
-  const result = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
-    { name: 'MaHV', type: sql.Char(10), value: maHV },
-    { name: 'MaCheckIn', type: sql.Char(10), value: maCheckIn || null },
-    { name: 'ThoiGianRa', type: sql.DateTime2(0), value: thoiGianRa ? new Date(thoiGianRa) : null },
-  ]);
-  res.status(result.ok ? 200 : 400).json(result);
+  try {
+    const { mode: rawMode = 'tuned', maHV, maCheckIn = null, thoiGianRa = null } = req.body || {};
+    const mode = normalizeMode(rawMode);
+    const dt = parseSqlDateTime(thoiGianRa);
+    const result = await execProc(mode, 'dbo.usp_CheckIn_CheckOut', [
+      { name: 'MaHV', type: sql.Char(10), value: maHV },
+      { name: 'MaCheckIn', type: sql.Char(10), value: maCheckIn || null },
+      { name: 'ThoiGianRa', type: sql.DateTime2(0), value: dt },
+    ]);
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
+  }
 });
 
 // POST /api/checkin/race-test — FL-08 concurrent cross-branch scan test
 router.post('/race-test', async (req, res) => {
-  const {
-    mode = 'tuned',
-    maHV = 'HV99990001',
-    branchA = { maCN: 'CN01', maThietBi: 'TB0001' },
-    branchB = { maCN: 'CN02', maThietBi: 'TB0005' },
-    thoiGianVao = '2026-12-12T10:00:00',
-  } = req.body || {};
+  try {
+    const {
+      mode: rawMode = 'tuned',
+      maHV = 'HV99990001',
+      branchA = { maCN: 'CN01', maThietBi: 'TB0001' },
+      branchB = { maCN: 'CN02', maThietBi: 'TB0001' },
+      thoiGianVao = '2026-12-12T10:00:00',
+    } = req.body || {};
+    const mode = normalizeMode(rawMode);
+    const dt = parseSqlDateTime(thoiGianVao);
+    const start = process.hrtime.bigint();
 
-  const dt = thoiGianVao ? new Date(thoiGianVao) : null;
-  const start = process.hrtime.bigint();
+    const [sessionA, sessionB] = await Promise.all([
+      execProc(
+        mode,
+        'dbo.usp_CheckIn_VaoCong',
+        [
+          { name: 'MaHV', type: sql.Char(10), value: maHV },
+          { name: 'MaCN', type: sql.Char(4), value: branchA.maCN },
+          { name: 'MaThietBi', type: sql.Char(6), value: branchA.maThietBi },
+          { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
+        ],
+        [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
+      ),
+      execProc(
+        mode,
+        'dbo.usp_CheckIn_VaoCong',
+        [
+          { name: 'MaHV', type: sql.Char(10), value: maHV },
+          { name: 'MaCN', type: sql.Char(4), value: branchB.maCN },
+          { name: 'MaThietBi', type: sql.Char(6), value: branchB.maThietBi },
+          { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
+        ],
+        [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
+      ),
+    ]);
 
-  const [sessionA, sessionB] = await Promise.all([
-    execProc(
+    const totalElapsedMs = Number((Number(process.hrtime.bigint() - start) / 1e6).toFixed(2));
+    const sessions = [sessionA, sessionB];
+    const successCount = sessions.filter((r) => r.ok).length;
+    const dupBlockedCount = sessions.filter(
+      (r) => !r.ok && [53007, 2601, 2627].includes(r.error?.number)
+    ).length;
+
+    res.json({
+      ok: true,
       mode,
-      'dbo.usp_CheckIn_VaoCong',
-      [
-        { name: 'MaHV', type: sql.Char(10), value: maHV },
-        { name: 'MaCN', type: sql.Char(4), value: branchA.maCN },
-        { name: 'MaThietBi', type: sql.Char(6), value: branchA.maThietBi },
-        { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
-      ],
-      [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
-    ),
-    execProc(
-      mode,
-      'dbo.usp_CheckIn_VaoCong',
-      [
-        { name: 'MaHV', type: sql.Char(10), value: maHV },
-        { name: 'MaCN', type: sql.Char(4), value: branchB.maCN },
-        { name: 'MaThietBi', type: sql.Char(6), value: branchB.maThietBi },
-        { name: 'ThoiGianVao', type: sql.DateTime2(0), value: dt },
-      ],
-      [{ name: 'MaCheckIn', type: sql.Char(10), value: null }]
-    ),
-  ]);
-
-  const totalElapsedMs = Number((Number(process.hrtime.bigint() - start) / 1e6).toFixed(2));
-  const successCount = [sessionA, sessionB].filter((r) => r.ok).length;
-
-  res.json({
-    ok: true,
-    mode,
-    totalElapsedMs,
-    invariantPassed: successCount <= 1,
-    successCount,
-    sessionA,
-    sessionB,
-  });
+      totalElapsedMs,
+      invariantPassed: successCount === 1 && dupBlockedCount === 1,
+      successCount,
+      dupBlockedCount,
+      sessionA,
+      sessionB,
+    });
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
+  }
 });
 
 // POST /api/checkin/compare-kb1 — clean Baseline vs Tuned KB1 benchmark
@@ -325,24 +379,30 @@ router.post('/compare-kb1', async (req, res) => {
   let { maHV = '', maCN = 'CN01', maThietBi = 'TB0001', thoiGianVao = '2026-12-12T10:00:00' } = req.body || {};
 
   try {
+    const dt = parseSqlDateTime(thoiGianVao);
     if (!maHV.trim()) {
-      const pick = await execQuery('tuned', `
-        SELECT TOP (1) h.MaHV
+      const pickSql = `
+        SELECT TOP (20) h.MaHV
         FROM dbo.HOA_DON AS h
         JOIN dbo.GOI_DA_MUA AS g ON g.MaHD = h.MaHD
         JOIN dbo.GOI_DICH_VU AS d ON d.MaGoi = g.MaGoi
         WHERE h.TrangThai = N'Đã thanh toán'
           AND d.MaDV = 'GYM'
           AND g.TrangThai = N'Đang hiệu lực'
-          AND g.NgayHetHan > '2026-12-12T10:00:00'
+          AND g.NgayHetHan > @CheckAt
           AND NOT EXISTS (SELECT 1 FROM dbo.CHECK_IN c WHERE c.MaHV = h.MaHV AND c.ThoiGianRa IS NULL)
         ORDER BY h.MaHV DESC;
-      `);
-      maHV = pick.rows?.[0]?.MaHV?.trim() || 'HV99990001';
+      `;
+      const [pickTuned, pickBaseline] = await Promise.all([
+        execQuery('tuned', pickSql, [{ name: 'CheckAt', type: sql.DateTime2(0), value: dt }]),
+        execQuery('baseline', pickSql, [{ name: 'CheckAt', type: sql.DateTime2(0), value: dt }]),
+      ]);
+      const baseSet = new Set((pickBaseline.rows || []).map((r) => r.MaHV.trim()));
+      const common = (pickTuned.rows || []).find((r) => baseSet.has(r.MaHV.trim()));
+      maHV = common?.MaHV?.trim() || pickTuned.rows?.[0]?.MaHV?.trim() || 'HV99990001';
     }
 
     async function runOne(mode) {
-      const dt = new Date(thoiGianVao);
       const outDt = new Date(dt.getTime() + 60 * 60 * 1000);
       const checkIn = await execProc(
         mode,
@@ -378,7 +438,7 @@ router.post('/compare-kb1', async (req, res) => {
 
     res.json({ ok: true, maHV, baseline, tuned, savedMs });
   } catch (err) {
-    res.status(500).json({ ok: false, error: { message: err.message } });
+    res.status(err.status || 500).json({ ok: false, error: { message: err.message } });
   }
 });
 

@@ -66,6 +66,11 @@ init_database() {
     run_sql -d "${target_db}" -i /workspace/db/02_procs.sql
   fi
 
+  if [[ -f /workspace/db/03_functions.sql ]]; then
+    echo "Applying user-defined functions (db/03_functions.sql) to [${target_db}]..."
+    run_sql -d "${target_db}" -i /workspace/db/03_functions.sql
+  fi
+
   if [[ -n "${SEED_SUBDIR}" ]]; then
     local seed_path="/seed/${SEED_SUBDIR}"
     local has_rows

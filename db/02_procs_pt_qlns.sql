@@ -456,6 +456,22 @@ BEGIN
                 THROW 52040, N'Không thể hoàn buổi vào gói PT (gói đã hủy hoặc đã đạt số buổi tối đa).', 1;
 
             SET @DaHoanBuoi = 1;
+        END
+        -- 6b. Nếu buổi tập đã hoàn thành hoặc hủy mất buổi, và gói PT đã dùng hết buổi
+        --     đồng thời không còn lịch hẹn 'Đã đặt' nào khác, chuyển gói sang 'Hết hạn'.
+        ELSE IF @RowsAffected = 1 AND @DuDieuKienHoan = 0
+        BEGIN
+            UPDATE dbo.GOI_DA_MUA
+            SET TrangThai = N'$(PackageExpired)'
+            WHERE MaGoiDaMua = @MaGoiDaMua
+              AND TrangThai = N'$(PackageActive)'
+              AND SoBuoiConLai = 0
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM dbo.LICH_HEN_PT
+                  WHERE MaGoiDaMua = @MaGoiDaMua
+                    AND TrangThai = N'$(PtBooked)'
+              );
         END;
 
         COMMIT TRANSACTION;

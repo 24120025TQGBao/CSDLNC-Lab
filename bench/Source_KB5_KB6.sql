@@ -700,6 +700,66 @@ BEGIN CATCH
         INSERT INTO @TestResults VALUES ('T4.7', N'FL-07: Chặn Tạm ngưng khi vi phạm BR 37 (50718/50719/50720)', 'FAIL', CONCAT(N'Unexpected Error=', @Err47, N': ', ERROR_MESSAGE()));
 END CATCH;
 
+/* --- [T4.8] FL-07: Gói quá hạn không chặn Tạm ngưng; gói Chưa kích hoạt có chặn (50718) --- */
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    EXEC dbo.usp_ChiNhanh_TaoMoi
+        @MaCN = 'CN95', @TenCN = N'CN Test Expiry Guard', @DiaChi = N'5 Test Street',
+        @SDT = '02855559999', @GioMoCua = '06:00:00', @GioDongCua = '22:00:00',
+        @SucChua = 80, @DanhSachMaDV = 'SPA';
+
+    DECLARE @NV95 CHAR(7) = (SELECT TOP (1) MaNV FROM dbo.NHAN_VIEN);
+    DECLARE @HV95 CHAR(10) = (SELECT TOP (1) MaHV FROM dbo.HOI_VIEN);
+    DECLARE @SpaGoi VARCHAR(10) = (SELECT TOP (1) MaGoi FROM dbo.GOI_DICH_VU WHERE MaDV = 'SPA' AND SoBuoi IS NOT NULL);
+
+    -- Tạo 1 hóa đơn với 1 gói SPA đã quá hạn (TrangThai còn Đang hiệu lực nhưng NgayHetHan < hiện tại)
+    INSERT INTO dbo.HOA_DON (MaHD, MaCN, MaNVLap, MaHV, NgayLap, TrangThai, HinhThucThanhToan, NgayThanhToan, TongTien, GiamGia)
+    VALUES ('HD99999501', 'CN95', @NV95, @HV95, '2025-01-01T08:00:00', N'Đã thanh toán', N'Tiền mặt', '2025-01-01T08:00:00', 500000, 0);
+
+    INSERT INTO dbo.CHI_TIET_HOA_DON (MaHD, MaDong, LoaiDong, MaGoi, DonGiaChot, SoLuong, GiamGiaDong)
+    VALUES ('HD99999501', 1, 'GOI', @SpaGoi, 500000, 1, 0);
+
+    INSERT INTO dbo.GOI_DA_MUA (MaGoiDaMua, MaGoi, MaHD, MaDong, MaCNApDung, NgayKichHoat, NgayHetHan, SoBuoiConLai, TrangThai)
+    VALUES ('GM99999501', @SpaGoi, 'HD99999501', 1, 'CN95', '2025-01-02T08:00:00', '2025-04-02T08:00:00', 1, N'Đang hiệu lực');
+
+    -- Gói quá hạn không được chặn Tạm ngưng
+    EXEC dbo.usp_ChiNhanh_DoiTrangThai @MaCN = 'CN95', @TrangThaiMoi = N'Tạm ngưng';
+    DECLARE @StAfterExpired NVARCHAR(20) = (SELECT TrangThai FROM dbo.CHI_NHANH WHERE MaCN = 'CN95');
+
+    -- Mở lại và thêm 1 gói Chưa kích hoạt gắn CN95 -> phải chặn với lỗi 50718
+    EXEC dbo.usp_ChiNhanh_DoiTrangThai @MaCN = 'CN95', @TrangThaiMoi = N'Đang hoạt động';
+
+    INSERT INTO dbo.HOA_DON (MaHD, MaCN, MaNVLap, MaHV, NgayLap, TrangThai, HinhThucThanhToan, NgayThanhToan, TongTien, GiamGia)
+    VALUES ('HD99999502', 'CN95', @NV95, @HV95, SYSDATETIME(), N'Đã thanh toán', N'Tiền mặt', SYSDATETIME(), 500000, 0);
+
+    INSERT INTO dbo.CHI_TIET_HOA_DON (MaHD, MaDong, LoaiDong, MaGoi, DonGiaChot, SoLuong, GiamGiaDong)
+    VALUES ('HD99999502', 1, 'GOI', @SpaGoi, 500000, 1, 0);
+
+    INSERT INTO dbo.GOI_DA_MUA (MaGoiDaMua, MaGoi, MaHD, MaDong, MaCNApDung, NgayKichHoat, NgayHetHan, SoBuoiConLai, TrangThai)
+    VALUES ('GM99999502', @SpaGoi, 'HD99999502', 1, 'CN95', NULL, DATEADD(MONTH, 3, SYSDATETIME()), 1, N'Chưa kích hoạt');
+
+    DECLARE @Err48 INT = 0;
+    BEGIN TRY
+        EXEC dbo.usp_ChiNhanh_DoiTrangThai @MaCN = 'CN95', @TrangThaiMoi = N'Tạm ngưng';
+    END TRY
+    BEGIN CATCH
+        SET @Err48 = ERROR_NUMBER();
+    END CATCH;
+
+    IF @StAfterExpired = N'Tạm ngưng' AND @Err48 = 50718
+        INSERT INTO @TestResults VALUES ('T4.8', N'FL-07: Gói quá hạn không chặn; gói Chưa kích hoạt chặn (50718)', 'PASS', N'ExpiredAllowed=YES, InactiveBlocked=50718');
+    ELSE
+        INSERT INTO @TestResults VALUES ('T4.8', N'FL-07: Gói quá hạn không chặn; gói Chưa kích hoạt chặn (50718)', 'FAIL',
+            CONCAT(N'StAfterExpired=', COALESCE(@StAfterExpired, N'NULL'), N', Err48=', @Err48));
+
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    INSERT INTO @TestResults VALUES ('T4.8', N'FL-07: Gói quá hạn không chặn; gói Chưa kích hoạt chặn (50718)', 'FAIL', ERROR_MESSAGE());
+END CATCH;
+
 SELECT TestID, TestName, Status, Detail FROM @TestResults ORDER BY TestID;
 SELECT COUNT(*) AS TotalTests,
        SUM(CASE WHEN Status = 'PASS' THEN 1 ELSE 0 END) AS Passed,

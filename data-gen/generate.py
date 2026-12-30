@@ -385,7 +385,8 @@ class Dataset:
             self.book_pt_slot(member, package, preferred_day, allow_cancel=(booking == 1))
 
     def register(self, day, index):
-        branch = self.branches[(index - 1) % len(self.branches)]
+        # Pair consecutive odd/even indices per branch to avoid parity lock with index % 2 / % 5 / % 10.
+        branch = self.branches[((index - 1) // 2) % len(self.branches)]
         member = Member(f"HV{index:08d}", branch, day, index)
         self.members.append(member)
         items = [(LITERAL["LinePackage"], "GYM12", 1)]
@@ -563,7 +564,7 @@ class Dataset:
             spend = member.spend
             birth = add_months(member.registered, -12 * (19 + index % 44)) - (index % 337) * DAY
             phone = f"098{3:07d}" if index == 4 else f"098{index:07d}"
-            email = ("member5@fitlife.example" if index == 6
+            email = ("member4@fitlife.example" if index == 6
                      else f"member{index}@fitlife.example" if index % 5 else None)
             status = (LITERAL["MemberLocked"] if index % 50 == 1
                       else LITERAL["MemberDisabled"] if index % 50 == 3 else LITERAL["Active"])

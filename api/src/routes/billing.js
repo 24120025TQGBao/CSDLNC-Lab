@@ -255,13 +255,17 @@ router.post('/xet-hang', handle(async (req, res) => {
     { name: 'ChoKhoaMs', type: sql.Int, value: 10000 },
   ]);
   const sau = await execQuery(mode, SQL_HOI_VIEN_DEMO);
-  const hoiVienDemo = truoc.rows.map((t, i) => ({
-    MaHV: t.MaHV,
-    HoTen: t.HoTen,
-    HangCu: t.HangHoiVien,
-    HangMoi: sau.rows[i].HangHoiVien,
-    ChiTieu: sau.rows[i].ChiTieu12Thang,
-  }));
+  const sauById = new Map((sau.rows || []).map((r) => [r.MaHV.trim(), r]));
+  const hoiVienDemo = truoc.rows.map((t) => {
+    const s = sauById.get(t.MaHV.trim());
+    return {
+      MaHV: t.MaHV,
+      HoTen: t.HoTen,
+      HangCu: t.HangHoiVien,
+      HangMoi: s ? s.HangHoiVien : t.HangHoiVien,
+      ChiTieu: s ? s.ChiTieu12Thang : t.ChiTieu12Thang,
+    };
+  });
   res.status(kq.ok ? 200 : 400).json({ ...kq, hoiVienDemo });
 }));
 
