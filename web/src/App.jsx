@@ -7,10 +7,10 @@ import ReportingTab from './tabs/ReportingTab';
 import BenchmarkLabTab from './tabs/BenchmarkLabTab';
 
 const OPS_NAV = [
-  { id: 'checkin', title: 'Quầy Check-in / Ra vào', sub: 'KB1 · KB2 (Bảo)' },
-  { id: 'pt', title: 'Lịch hẹn PT & Nhân sự', sub: 'KB3 · KB4 (Thư)' },
-  { id: 'billing', title: 'Bán lẻ, Hóa đơn & Hạng', sub: 'KB7 · KB8 · KB9 (Dung)' },
-  { id: 'reporting', title: 'Chi nhánh & Báo cáo', sub: 'KB5 · KB6 · FL-07 (Đăng)' },
+  { id: 'checkin', title: 'Quầy Check-in / Ra vào', sub: 'KB1 · KB2' },
+  { id: 'pt', title: 'Lịch hẹn PT & Nhân sự', sub: 'KB3 · KB4' },
+  { id: 'billing', title: 'Bán lẻ, Hóa đơn & Hạng', sub: 'KB7 · KB8 · KB9' },
+  { id: 'reporting', title: 'Chi nhánh & Báo cáo', sub: 'KB5 · KB6 · FL-07' },
 ];
 
 export default function App() {
@@ -90,16 +90,16 @@ export default function App() {
             </button>
           </div>
           {currentDb ? (
-            <div style={{ fontSize: 12, color: currentDb.connected ? '#86efac' : '#fca5a5' }}>
+            <div className={currentDb.connected ? 'db-status-ok' : 'db-status-err'}>
               {currentDb.connected ? '● Đã kết nối' : '● Lỗi kết nối'}: <strong>{currentDb.database}</strong>
               {currentDb.connected && (
-                <div style={{ color: '#94a3b8', marginTop: 2 }}>
+                <div className="db-status-meta">
                   {currentDb.isPartitioned ? 'Partitioned' : 'Unpartitioned'} · {currentDb.activePerfIndexes?.length || 0} IX_*
                 </div>
               )}
             </div>
           ) : (
-            <div style={{ fontSize: 12, color: '#fcd34d' }}>● Chưa kết nối API (:4000)</div>
+            <div className="db-status-warn">● Chưa kết nối API (:4000)</div>
           )}
           <button className="btn secondary sm" onClick={refreshHealth}>
             ↻ Kiểm tra kết nối DB

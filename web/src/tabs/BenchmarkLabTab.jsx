@@ -86,7 +86,7 @@ export default function BenchmarkLabTab({ mode }) {
       </div>
 
       {resetMsg && (
-        <div className="card" style={{ marginBottom: 16, borderColor: '#166534', color: '#86efac', fontSize: 13 }}>
+        <div className="card card-notice-ok">
           {resetMsg}
         </div>
       )}
@@ -111,10 +111,10 @@ export default function BenchmarkLabTab({ mode }) {
 
           {compareResult && compareResult.ok && (
             <div>
-              <div style={{ fontSize: 12.5, color: '#94a3b8', marginBottom: 6 }}>
+              <div className="muted-text" style={{ fontSize: 12.5, marginBottom: 6 }}>
                 Hội viên đo: <strong>{compareResult.maHV}</strong>
                 {compareResult.savedMs != null && (
-                  <> · Thời gian giảm thực tế: <strong style={{ color: '#4ade80' }}>-{compareResult.savedMs} ms</strong></>
+                  <> · Thời gian giảm thực tế: <strong className="ok-text">-{compareResult.savedMs} ms</strong></>
                 )}
               </div>
               <div className="compare-grid">
@@ -123,13 +123,13 @@ export default function BenchmarkLabTab({ mode }) {
                   const ms = item?.elapsedMs;
                   return (
                     <div className="compare-card" key={k}>
-                      <div style={{ fontSize: 11.5, color: '#94a3b8', textTransform: 'uppercase' }}>
+                      <div className="muted-text" style={{ fontSize: 11.5, textTransform: 'uppercase' }}>
                         {k} ({item?.database})
                       </div>
-                      <div className="big-ms" style={{ color: item?.ok && ms < 50 ? '#4ade80' : '#fbbf24' }}>
+                      <div className={`big-ms ${item?.ok && ms < 50 ? 'ok-text' : 'warn-text'}`}>
                         {ms != null ? `${ms} ms` : 'ERR'}
                       </div>
-                      <div style={{ fontSize: 12, color: item?.ok ? '#86efac' : '#fca5a5' }}>
+                      <div className={item?.ok ? 'ok-text' : 'err-text'} style={{ fontSize: 12 }}>
                         {item?.ok ? 'Thành công (đã dọn dòng thử)' : item?.error?.message}
                       </div>
                     </div>
@@ -228,7 +228,7 @@ export default function BenchmarkLabTab({ mode }) {
         </div>
         {edgeResult && (
           <div style={{ marginTop: 10 }}>
-            <div style={{ fontSize: 12.5, color: '#cbd5e1', marginBottom: 4 }}>
+            <div className="soft-text" style={{ fontSize: 12.5, marginBottom: 4 }}>
               Kịch bản: <strong>{edgeResult.label}</strong>
             </div>
             <ResultPanel result={edgeResult} />
