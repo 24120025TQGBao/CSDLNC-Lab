@@ -56,7 +56,7 @@ Kiểm thử trực tiếp trên bộ *6,42 triệu dòng `CHECK_IN`*.
 
 == Phân hệ 2: Lịch hẹn PT & Quản lý nhân sự (`FL-21`)
 
-Gồm router `api/src/routes/pt.js` (*13 endpoints*) và `web/src/tabs/PtTab.jsx` (*4 sub-tab*), gọi đủ *6 Stored Procedures* của phân hệ. Mọi ca demo dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`), có nút *Reset / Dọn Fixture* ở thanh đầu trang để không ảnh hưởng dữ liệu benchmark.
+Gồm router `api/src/routes/pt.js` (*13 endpoints*) và `web/src/tabs/PtTab.jsx` (*4 sub-tab*), gọi đủ *6 Stored Procedures* lõi của phân hệ (`KB3.1–KB4.3*`) kèm tra cứu lịch sử công tác (`PT-TVP4`). Các chức năng quản trị/đánh giá phụ (`PT-TVP1–3`, `PT-TVP5`, `PT-TVP6a–6b` như đánh giá buổi tập, báo cáo hiệu suất HLV, cập nhật lương/nghỉ việc) nằm ngoài phạm vi màn hình demo. Mọi ca demo dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`), có nút *Reset / Dọn Fixture* ở thanh đầu trang để không ảnh hưởng dữ liệu benchmark.
 
 #let pt-fig(path, caption, width) = figure(
   box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: width)),
@@ -84,7 +84,7 @@ Gồm router `api/src/routes/pt.js` (*13 endpoints*) và `web/src/tabs/PtTab.jsx
 
 - *API:* `GET /api/pt/hoa-hong`, `GET /api/pt/doi-soat`, `POST /api/pt/compare-i3`.
 - *Chức năng:* hiển thị bảng hoa hồng 2 tầng (không cộng lặp `LuongCoBan`, giữ đủ HLV `0` buổi `NV89004` và NV đổi chức vụ `NV89005`), chạy đối soát `KB4.3*` (`0` lệch) và so sánh Baseline vs. Tuned kèm `STATISTICS IO`.
-- *Kết quả chụp:* `I3` cắt reads `LICH_HEN_PT` trên `KB4.1` từ `2.246` $arrow$ `75` (`-96,7%`), và trên `KB4.3*` từ `2.140` $arrow$ `75` (`-96,5%`, tổng reads `2.148` $arrow$ `83`, thời gian `30,78` $arrow$ `15,3 ms`). *(Tỷ lệ reads lệch nhẹ `0,1–0,2%` so với bảng SSMS Mục 5.6.4 do DB demo có thêm 5 dòng fixture `FL-14`; số đo chính thức lấy từ SSMS `FL-17`.)*
+- *Kết quả chụp:* `I3` cắt reads `LICH_HEN_PT` trên `KB4.1` từ `2.246` $arrow$ `75` (`-96,7%`), và trên `KB4.3*` từ `2.140` $arrow$ `75` (`-96,5%`, tổng reads `2.148` $arrow$ `83`, thời gian `30,78` $arrow$ `15,3 ms`). *(Lưu ý đọc số đo ở ảnh chụp Sub-tab 3 bên dưới: trên `KB4.1`, thời gian lượt chụp Tuned `121,84 ms` cao hơn Baseline `106,26 ms` do đây là phép đo đơn lẻ 1 lượt qua API gồm chi phí đường truyền và dao động runtime, trong khi phần lớn thời gian `KB4.1` nằm ở bước join `GOI_DA_MUA` và `CHI_TIET_HOA_DON`; tương tự, số reads thô `KB4.1` Baseline `2.246` so với `2.140` LR ở SSMS Mục 5.6.4 chênh nhẹ do khác môi trường SQL Server Docker/kế hoạch thực thi và có thêm dòng fixture `FL-14`. Tỷ lệ cắt reads `-96,7%` khớp sát với `-96,6%`; số đo hiệu năng chính thức lấy từ SSMS `FL-17`.)*
 
 #pt-fig("figures/ui_pt_3_commission_i3.png", [Phân hệ PT — Sub-tab 3: So sánh Baseline vs. Tuned (`I3`), đối soát `KB4.3*` (`0` lệch) và bảng hoa hồng 2 tầng `KB4.1`], 92%)
 
@@ -161,7 +161,7 @@ Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/rou
 
 === Sub-tab 3: Quản trị chi nhánh & dịch vụ (`FL-07` — `usp_ChiNhanh_TaoMoi`, `usp_ChiNhanh_CapNhatThongTinVaDichVu`)
 
-- Khai trương chi nhánh mới (tự khởi tạo `TON_KHO = 0` cho mọi sản phẩm đang bán theo BR 7), sửa thông tin vận hành tại chỗ và thêm/gỡ dịch vụ kèm nhãn số cổng quét tham chiếu; khi thử gỡ `GYM` khỏi `CN01` đang có `1` cổng quét, hệ thống chặn ngay với lỗi `#50005` (`17 ms`).
+- Khai trương chi nhánh mới (tự khởi tạo `TON_KHO = 0` cho mọi sản phẩm đang bán theo `RB14`), sửa thông tin vận hành tại chỗ và thêm/gỡ dịch vụ kèm nhãn số cổng quét tham chiếu; khi thử gỡ `GYM` khỏi `CN01` đang có `1` cổng quét, hệ thống chặn ngay với lỗi `#50005` (`17 ms`).
 
 #ui-figure("figures/ui_reporting_fl07.png", [Phân hệ Chi nhánh & Báo cáo — Sub-tab 3 (`FL-07`): biểu mẫu khai trương chi nhánh mới (`TON_KHO = 0`), danh sách dịch vụ kèm số cổng quét và minh họa chặn gỡ dịch vụ `#50005`], 80%)
 

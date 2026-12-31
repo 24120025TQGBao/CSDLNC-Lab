@@ -176,7 +176,7 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
   [*100%*],
   [Hoàn thành toàn bộ hạ tầng DB, bộ sinh 6,42 triệu dòng, thủ tục KB1–KB2, benchmark `FL-13`/`FL-16`, tài liệu kiến trúc và ứng dụng demo `FL-20` chạy thật trên bộ benchmark.],
   [24120143], [Đỗ Quỳnh Anh Thư],
-  [Đặc tả kịch bản & mẫu phân tích truy vấn PT/QLNS (13 truy vấn); cài thủ tục KB3.1–KB3.3\*, KB4.1–KB4.3\* (`FL-02`); bộ test đồng thời chống đặt trùng 3 phiên (`FL-09`), test tránh deadlock giữa KB3.2 và KB8 (`FL-10`), bộ fixture tái lập 22 ca (`FL-14`); review Clustered Index & đo hiệu năng Nonclustered Index `I3` kèm write penalty (`FL-17`); xây dựng phân hệ Lịch hẹn PT & Quản lý nhân sự của ứng dụng demo (`FL-21`) và hoàn thiện phần báo cáo phân hệ (`FL-25`).],
+  [Đặc tả kịch bản & mẫu phân tích truy vấn PT/QLNS (13 truy vấn chi tiết trong `docs/`; 6 kịch bản lõi trình bày đầy đủ kèm bảng tóm tắt 7 truy vấn phụ `PT-TVP1–6b` ở Mục 5.4); cài thủ tục KB3.1–KB3.3\*, KB4.1–KB4.3\* (`FL-02`); bộ test đồng thời chống đặt trùng 3 phiên (`FL-09`), test tránh deadlock giữa KB3.2 và KB8 (`FL-10`), bộ fixture tái lập 22 ca (`FL-14`); review Clustered Index & đo hiệu năng Nonclustered Index `I3` kèm write penalty (`FL-17`); xây dựng phân hệ Lịch hẹn PT & Quản lý nhân sự của ứng dụng demo (`FL-21`) và hoàn thiện phần báo cáo phân hệ (`FL-25`).],
   [*100%*],
   [Hoàn thành toàn bộ 6 thủ tục, bộ test đồng thời (`FL-09`/`FL-10`/`FL-14` đạt 100%, 0 deadlock), benchmark `FL-17` kèm file `.sqlplan` SSMS, đối chiếu write penalty thực nghiệm và 4 màn hình demo `FL-21` chạy thật trên bộ benchmark.],
   [24120171], [Nguyễn Khánh Đăng],
@@ -378,7 +378,7 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
 - Mỗi lịch hẹn PT ghi nhận: hội viên, PT (là một nhân viên), chi nhánh, gói PT 1-1 bị trừ buổi, ngày giờ tập, trạng thái (đã đặt / đã hoàn thành / hủy), thời điểm hủy và điểm đánh giá. Điểm đánh giá từ 1 đến 5, có thể để trống nếu chưa đánh giá và chỉ nhập cho buổi đã hoàn thành.
 - Khi đặt lịch, hệ thống kiểm tra quyền sử dụng gói theo các điều kiện chung ở mục Danh mục gói và dịch vụ; thời điểm xét hiệu lực là giờ tập. Gói phải thuộc loại PT 1-1 và còn buổi. Nếu đây là lần đặt thành công đầu tiên của gói thì ghi ngày kích hoạt bằng thời điểm đặt và tính ngày hết hạn từ mốc đó; giờ tập phải trước ngày hết hạn.
 - PT phải đang công tác tại chi nhánh đặt vào thời điểm đó (đối chiếu lịch sử công tác).
-- Mỗi ca PT 1-1 kéo dài đúng 60 phút và bắt đầu đúng đầu giờ. Một PT không được có hai lịch đã đặt trong cùng một khung giờ, kể cả khi hai hội viên đặt cùng lúc: chỉ một yêu cầu được chấp nhận, hội viên còn lại được thông báo khung giờ đã kín. Một hội viên cũng không được có hai lịch đã đặt trong cùng một khung giờ.
+- Mỗi ca PT 1-1 kéo dài đúng 60 phút, bắt đầu đúng đầu giờ, phải sau thời điểm đặt lịch và nằm trọn trong giờ hoạt động của chi nhánh (`[GioMoCua, GioDongCua]`). Một PT không được có hai lịch đã đặt trong cùng một khung giờ, kể cả khi hai hội viên đặt cùng lúc: chỉ một yêu cầu được chấp nhận, hội viên còn lại được thông báo khung giờ đã kín. Một hội viên cũng không được có hai lịch đã đặt trong cùng một khung giờ.
 - Lịch mới mặc định ở trạng thái đã đặt và tạm trừ ngay 1 buổi của gói. Chỉ lịch đã đặt mới được chuyển sang đã hoàn thành hoặc hủy. Nếu hội viên hủy trước giờ tập 2 giờ, hệ thống ghi nhận thời điểm hủy và hoàn lại 1 buổi.
 - Khi đã qua thời điểm kết thúc buổi tập (giờ tập cộng 60 phút), nhân viên chuyển lịch đã đặt sang đã hoàn thành nếu buổi tập đã diễn ra, hoặc hội viên vắng mặt nhưng PT đã có mặt và sẵn sàng dạy; các trường hợp này không hoàn buổi. Nếu buổi tập không thể diễn ra do PT hoặc chi nhánh, nhân viên chuyển lịch sang hủy và hoàn lại 1 buổi cho hội viên.
 - Mọi lịch đã hoàn thành, kể cả trường hợp hội viên vắng mặt nêu trên, đều được tính vào số buổi dạy và hoa hồng của PT.
@@ -451,11 +451,12 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
 		("Đóng lượt check-in quên check-out", "Nhân viên ghi giờ ra cho lượt đang mở bất thường.", "5 - 20 lần/ngày (giả định)", "Thấp"),
 	)),
 	("Lịch hẹn PT", (
-		("Đặt lịch hẹn", "Hội viên đặt lịch với PT, kiểm tra trùng lịch và gói PT.", "300 - 500 lần/ngày", "Cao"),
-		("Tra cứu lịch hẹn", "Tra cứu khi hội viên đến tập 1-1.", "300 - 500 lần/ngày", "Cao"),
-		("Cập nhật trạng thái / hủy lịch hẹn", "Chuyển sang đã hoàn thành (ghi nhận buổi dạy) hoặc hủy (hoàn buổi).", "300 - 500 lần/ngày", "Cao"),
-		("Đánh giá buổi tập", "Hội viên chấm điểm từ 1 đến 5 cho buổi đã hoàn thành.", "100 - 300 lần/ngày (giả định)", "Trung bình"),
-		("Lịch sử lịch hẹn", "Lịch hẹn của hội viên và PT, xem đã hoàn thành chưa.", "1 - 2 lần/ngày/quản lý", "Trung bình"),
+		("Đặt lịch hẹn", "Hội viên đặt lịch với PT, kiểm tra trùng lịch và gói PT (KB3.1).", "300 - 500 lần/ngày", "Cao"),
+		("Tra cứu lịch hẹn", "Tra cứu khi hội viên đến tập 1-1 theo chi nhánh, PT hoặc hội viên (PT-TVP2).", "300 - 500 lần/ngày", "Cao"),
+		("Cập nhật trạng thái / hủy lịch hẹn", "Chuyển sang đã hoàn thành (ghi nhận buổi dạy) hoặc hủy (hoàn buổi) (KB3.2).", "300 - 500 lần/ngày", "Cao"),
+		("Chuyển giao lịch hẹn PT", "Chuyển lịch đã đặt sang HLV khác cùng chi nhánh khi điều chuyển hoặc nghỉ việc, không trừ thêm buổi (KB3.3*).", "50 - 80 lần/tháng", "Thấp"),
+		("Đánh giá buổi tập", "Hội viên chấm điểm từ 1 đến 5 cho buổi đã hoàn thành (PT-TVP3).", "100 - 300 lần/ngày (giả định)", "Trung bình"),
+		("Lịch sử lịch hẹn", "Lịch hẹn của hội viên và PT, xem đã hoàn thành chưa (PT-TVP2).", "1 - 2 lần/ngày/quản lý", "Trung bình"),
 	)),
 	("Sản phẩm và tồn kho", (
 		("Tra cứu sản phẩm", "Tìm theo tên, loại; hiển thị giá và tồn tại chi nhánh hiện tại.", "3.000 lần/ngày; cao điểm 400 lần/giờ", "Cao"),
@@ -485,14 +486,14 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
 		("Tra cứu thông tin chi nhánh", "Danh sách chi nhánh đang hoạt động, giờ mở cửa, dịch vụ để chọn khi đặt lịch hoặc mua gói.", "5.000 lần/ngày (toàn hệ thống)", "Cao"),
 		("Cập nhật thông tin chi nhánh / dịch vụ", "Sửa giờ hoạt động, số điện thoại, danh mục dịch vụ.", "1 - 2 lần/tháng/chi nhánh", "Thấp"),
 		("Thêm chi nhánh / đổi trạng thái", "Khai trương, tạm ngưng, đóng cửa chi nhánh (giả định).", "1 - 2 lần/năm", "Thấp"),
-		("Điều chuyển", "Cập nhật điều chuyển công tác và lưu lịch sử.", "5 - 10 lần/tháng", "Thấp"),
-		("Cập nhật lương", "Cập nhật lương cơ bản.", "10 - 20 lần/tháng", "Thấp"),
-		("Tính hoa hồng", "Tổng hợp lịch đã hoàn thành theo PT và chi nhánh của lịch hẹn.", "1 lần/tháng", "Thấp"),
-		("Tính lương", "Lương cơ bản cộng hoa hồng.", "1 lần/tháng", "Thấp"),
-		("Tra cứu lịch sử công tác", "Chi nhánh trực thuộc trong quá khứ của nhân viên.", "10 - 15 lần/ngày", "Trung bình"),
-		("Thống kê số buổi dạy của PT", "Tổng số buổi đã hoàn thành.", "5 - 10 lần/ngày (hoặc cuối tháng)", "Trung bình"),
-		("Tra cứu danh sách PT khả dụng theo chi nhánh", "PT đang làm tại chi nhánh để chọn khi đặt lịch.", "300 - 500 lần/ngày", "Cao"),
-		("Thêm mới / cập nhật hồ sơ nhân viên", "Thêm nhân viên, cập nhật số điện thoại, chức vụ, trạng thái nghỉ việc.", "10 - 20 lần/tháng", "Thấp"),
+		("Điều chuyển", "Cập nhật điều chuyển công tác và lưu lịch sử (KB4.2).", "5 - 10 lần/tháng", "Thấp"),
+		("Cập nhật lương", "Cập nhật lương cơ bản (PT-TVP6a).", "10 - 20 lần/tháng", "Thấp"),
+		("Tính hoa hồng", "Tổng hợp lịch đã hoàn thành theo PT và chi nhánh của lịch hẹn (KB4.1).", "1 lần/tháng", "Thấp"),
+		("Tính lương", "Lương cơ bản cộng hoa hồng (KB4.1).", "1 lần/tháng", "Thấp"),
+		("Tra cứu lịch sử công tác", "Chi nhánh trực thuộc trong quá khứ của nhân viên (PT-TVP4).", "10 - 15 lần/ngày", "Trung bình"),
+		("Thống kê số buổi dạy của PT", "Tổng số buổi đã hoàn thành và điểm đánh giá trung bình (PT-TVP5).", "5 - 10 lần/ngày (hoặc cuối tháng)", "Trung bình"),
+		("Tra cứu danh sách PT khả dụng theo chi nhánh", "PT đang làm tại chi nhánh để chọn khi đặt lịch (PT-TVP1).", "300 - 500 lần/ngày", "Cao"),
+		("Thêm mới / cập nhật hồ sơ nhân viên", "Thêm nhân viên, cập nhật số điện thoại (PT-TVP6a); đổi chức vụ, trạng thái nghỉ việc (PT-TVP6b).", "10 - 20 lần/tháng", "Thấp"),
 	)),
 	("Báo cáo thống kê", (
 		("Doanh thu chi nhánh", "Doanh thu ngày / tháng / quý / năm từ số liệu tổng hợp theo ngày.", "24 lượt/ngày (2 lượt/chi nhánh)", "Trung bình"),
@@ -500,7 +501,7 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
 		("Đối chiếu doanh thu cuối ngày", "So số liệu tổng hợp theo ngày với hóa đơn gốc của từng chi nhánh, phát hiện chênh lệch.", "1 lần/ngày (12 chi nhánh, chạy ngoài giờ cao điểm)", "Thấp"),
 		("Hội viên hiện diện theo khung giờ", "Đếm số hội viên có mặt theo giờ và chi nhánh (cùng quy trình với Báo cáo lượng hội viên theo giờ).", "1 - 2 lần/ngày/chi nhánh", "Trung bình"),
 		("Gói dịch vụ doanh thu cao nhất 6 tháng", "Xếp hạng gói theo doanh thu trong 6 tháng gần nhất.", "1 lần/tháng", "Thấp"),
-		("Hiệu suất HLV và hoa hồng", "Số buổi dạy hoàn thành, đối chiếu lịch sử công tác để tính hoa hồng.", "5 - 10 lần/ngày (hoặc cuối tháng); tính hoa hồng 1 lần/tháng", "Trung bình"),
+		("Hiệu suất HLV và hoa hồng", "Số buổi dạy hoàn thành và đánh giá trung bình (PT-TVP5); đối chiếu lịch sử công tác (KB4.3*) để tính hoa hồng (KB4.1).", "5 - 10 lần/ngày (PT-TVP5); 1 lần/tháng (KB4.1, KB4.3*)", "Trung bình"),
 	)),
 )
 
@@ -861,7 +862,7 @@ Mỗi ràng buộc có một mã để đối chiếu với quy trình nghiệp 
 
   *Bối cảnh.* Tạo lịch hoặc chuyển giao lịch đã đặt cho PT khác.
 
-  *Nội dung.* Hội viên trùng chủ sở hữu gói PT 1-1. Khi đặt mới, gói còn buổi, dùng được tại chi nhánh hoạt động có dịch vụ PT, và có hiệu lực tại giờ tập. Với lần đặt đầu, tính hạn dự kiến từ thời điểm đặt để kiểm tra giờ tập. PT có chức vụ phù hợp và thuộc chi nhánh vào giờ tập theo lịch sử công tác. Đặt thành công ghi lịch và trừ một buổi trong cùng giao dịch.
+  *Nội dung.* Hội viên trùng chủ sở hữu gói PT 1-1. Khi đặt mới, gói còn buổi, dùng được tại chi nhánh hoạt động có dịch vụ PT, và có hiệu lực tại giờ tập. Giờ tập phải sau thời điểm đặt lịch và ca tập 60 phút phải nằm trọn trong giờ hoạt động của chi nhánh (`[GioMoCua, GioDongCua]`). Với lần đặt đầu, tính hạn dự kiến từ thời điểm đặt để kiểm tra giờ tập. PT có chức vụ phù hợp và thuộc chi nhánh vào giờ tập theo lịch sử công tác. Đặt thành công ghi lịch và trừ một buổi trong cùng giao dịch.
 
   #fitlife-impact(
     ([`LICH_HEN_PT`], [Kiểm tra `MaHV`, `MaPT`, `MaCN`, `MaGoiDaMua`, `NgayGioTap`.], [—], [Kiểm tra lại `MaPT` khi chuyển giao.]),

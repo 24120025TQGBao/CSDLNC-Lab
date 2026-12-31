@@ -23,10 +23,6 @@
   <text x="568.2" y="133.9" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(0, 2, 15)</text>
   <path d="M 112.0 162.0 L 112.0 191.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-single)"/>
   <text x="140.0" y="178.5" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1, 1)</text>
-  <path d="M 180.0 212.0 L 236.0 212.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-single)"/>
-  <text x="208.0" y="204.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 1, 1)</text>
-  <path d="M 344.0 212.0 L 401.0 212.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
-  <text x="372.5" y="204.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 12, 12)</text>
   <path d="M 596.0 212.0 L 549.0 212.0" fill="none" stroke="#1e293b" stroke-width="1.25" marker-end="url(#arrow-many)"/>
   <text x="572.5" y="204.0" text-anchor="middle" font-size="8.8" stroke="#ffffff" stroke-width="3" paint-order="stroke" fill="#0f172a">(1, 5, 5)</text>
   <line x1="47.1" y1="23.7" x2="72.5" y2="35.6" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
@@ -67,11 +63,6 @@
   <text x="112" y="255.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 8) [R]</text>
   <text x="112" y="209.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaGoi / MaDV,</text>
   <text x="112" y="220.5" text-anchor="middle" font-size="8.5" fill="#1e293b">ThoiHan, SoBuoi</text>
-  <ellipse cx="290" cy="212" rx="54" ry="20" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
-  <text x="290" y="244.0" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">DICH_VU</text>
-  <text x="290" y="254.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 5) [R]</text>
-  <text x="290" y="209.5" text-anchor="middle" font-size="8.5" fill="#1e293b">MaDV /</text>
-  <text x="290" y="220.5" text-anchor="middle" font-size="8.5" fill="#1e293b">TenDV</text>
   <ellipse cx="475" cy="212" rx="74" ry="20" fill="#ffffff" stroke="#1e3a3a" stroke-width="1.3"/>
   <text x="475" y="244.0" text-anchor="middle" font-size="9.6" font-weight="bold" fill="#0f172a">CHI_NHANH_DICH_VU</text>
   <text x="475" y="254.5" text-anchor="middle" font-size="8.7" fill="#334155">(KL: 60) [R]</text>

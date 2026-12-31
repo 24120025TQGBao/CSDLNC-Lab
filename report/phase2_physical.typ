@@ -121,11 +121,11 @@ Hệ thống xác định *9 nhóm kịch bản lõi (`KB1`–`KB9`)* cùng các
 )
 #set text(size: 10.5pt)
 
-Trong 15 nhóm kịch bản/truy vấn trọng điểm trên, có *5 nhóm chỉ đọc (`R`)* và *10 nhóm đọc – ghi (`R, I, U, D`)*, bảo đảm bài toán tối ưu vật lý phải cân bằng chặt chẽ giữa tốc độ truy vấn đọc và chi phí bảo trì chỉ mục khi ghi (*write penalty*).
+Trong 15 nhóm kịch bản/truy vấn trọng điểm trên, có *4 nhóm chỉ đọc (`R`)* (`KB4.1`, `KB4.3*`, `KB5`, `BL-TV1,5`) và *11 nhóm đọc – ghi (`R, I, U, D`)*, bảo đảm bài toán tối ưu vật lý phải cân bằng chặt chẽ giữa tốc độ truy vấn đọc và chi phí bảo trì chỉ mục khi ghi (*write penalty*).
 
 == Ma trận tham chiếu truy vấn – quan hệ và nhận xét
 
-Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu) với *12 nhóm kịch bản chính*, kèm tổng số kịch bản Đọc/Ghi và đặc tính tải làm cơ sở cho bước phân tích truy vấn kế tiếp:
+Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu) với *14 nhóm kịch bản chính* (đủ 13 kịch bản lõi `KB1`–`KB9` kèm `CN-TVP`), kèm tổng số kịch bản Đọc/Ghi và đặc tính tải làm cơ sở cho bước phân tích truy vấn kế tiếp:
 
 #let mhead(txt) = table.cell(fill: luma(228), align: center)[*#txt*]
 #let mcell(txt) = {
@@ -137,41 +137,41 @@ Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu
   }
 }
 
-#set text(size: 7.2pt)
+#set text(size: 6.6pt)
 #table(
-  columns: (1.75fr, ..range(12).map(_ => 0.56fr), 0.52fr, 0.95fr),
+  columns: (1.65fr, ..range(14).map(_ => 0.48fr), 0.50fr, 0.92fr),
   align: center,
-  inset: 2.3pt,
+  inset: 2.0pt,
   table.header(
     mhead("Quan hệ (Dòng)"),
-    mhead("KB1"), mhead("KB2"), mhead("KB3.1"), mhead("KB3.2"), mhead("KB4.1"), mhead("KB4.2"),
+    mhead("KB1"), mhead("KB2"), mhead("KB3.1"), mhead("KB3.2"), mhead("KB3.3*"), mhead("KB4.1"), mhead("KB4.2"), mhead("KB4.3*"),
     mhead("KB5"), mhead("KB6"), mhead("KB7"), mhead("KB8"), mhead("KB9"), mhead("CN\nTVP"),
     mhead("R/W"), mhead("Đặc tính tải"),
   ),
-  table.cell(colspan: 15, fill: luma(240), align: left)[*Nhóm 1: 6 bảng giao dịch lớn ($>= 140.000$ dòng) — Trọng tâm phân tích chi phí đọc/ghi*],
-  align(left)[`CHECK_IN` (6,42M)], mcell("R,I"), mcell("R,U"), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), [5/2], [Đọc/Ghi rất nóng],
-  align(left)[`CHI_TIET_HOA_DON` (227k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R"), mcell(""), mcell(""), [4/1], [Đọc theo `MaHD`],
-  align(left)[`LICH_SU_DIEM` (174k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,I"), mcell("R,I"), mcell(""), mcell(""), [2/2], [Đọc theo `MaHD`/`MaHV`],
-  align(left)[`HOA_DON` (164k)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R,U"), mcell("R"), mcell(""), [6/2], [Đọc nóng `KB1`],
-  align(left)[`LICH_HEN_PT` (160k)], mcell(""), mcell(""), mcell("R,I"), mcell("R,U"), mcell("R"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R,U"), mcell(""), mcell("R"), [6 / *3*], [Ghi nóng + đọc tháng],
-  align(left)[`GOI_DA_MUA` (141k)], mcell("R,U"), mcell(""), mcell("R,U"), mcell("R,U"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("I"), mcell("R,U"), mcell(""), mcell("R"), [6 / *5*], [Ghi nhiều nhất],
-  table.cell(colspan: 15, fill: rgb("#DCFCE7"), align: left)[*Nhóm 2: 2 bảng tổng hợp hạ chuẩn*],
-  align(left)[`TH_CHI_TIEU_NGAY` (160k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("I,U"), mcell("U"), mcell("R"), mcell(""), [1/2], [Đọc lô đêm `KB9`],
-  align(left)[`TH_DOANH_THU_NGAY` (4,4k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,I,U"), mcell("I,U"), mcell("I,U"), mcell(""), mcell(""), [1 / *3*], [Ghi dòng nóng],
-  table.cell(colspan: 15, fill: luma(240), align: left)[*Nhóm 3: 10 bảng hồ sơ & danh mục (`HOI_VIEN` 80k; 9 bảng nhỏ 5–148 dòng)*],
-  align(left)[`HOI_VIEN` (80k)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,U"), mcell("R,U"), mcell("R,U"), mcell(""), [5 / *3*], [Đọc nhiều + `BL-TV1`],
-  align(left)[`LICH_SU_CONG_TAC` (148)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R,I,U"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), [2/1], [Bảng nhỏ (RAM)],
-  align(left)[`NHAN_VIEN` (135)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell("R,U"), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), [5/1], [Bảng nhỏ (RAM)],
-  align(left)[`TON_KHO` (72)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("U"), mcell("U"), mcell(""), mcell("I"), [0 / *3*], [Ghi tranh chấp],
-  align(left)[`CHI_NHANH_DICH_VU` (60)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R,I,D"), [3/1], [Bảng nhỏ (RAM)],
-  align(left)[`CONG_QUET` (48)], mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [2/0], [Bảng nhỏ (RAM)],
-  align(left)[`CHI_NHANH` (12)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell("R,U"), mcell("R"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R,I,U"), [7/2], [Bảng nhỏ (RAM)],
-  align(left)[`GOI_DICH_VU` (8)], mcell("R"), mcell(""), mcell("R"), mcell("R"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), [6/0], [Bảng nhỏ (RAM)],
-  align(left)[`SAN_PHAM` (6)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [1/0], [Bảng nhỏ (RAM)],
-  align(left)[`DICH_VU` (5)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [1/0], [Bảng nhỏ (RAM)],
+  table.cell(colspan: 17, fill: luma(240), align: left)[*Nhóm 1: 6 bảng giao dịch lớn ($>= 140.000$ dòng) — Trọng tâm phân tích chi phí đọc/ghi*],
+  align(left)[`CHECK_IN` (6,42M)], mcell("R,I"), mcell("R,U"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), [5/2], [Đọc/Ghi rất nóng],
+  align(left)[`CHI_TIET_HOA_DON` (227k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R"), mcell(""), mcell(""), [4/1], [Đọc theo `MaHD`],
+  align(left)[`LICH_SU_DIEM` (174k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,I"), mcell("R,I"), mcell(""), mcell(""), [2/2], [Đọc theo `MaHD`/`MaHV`],
+  align(left)[`HOA_DON` (164k)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell("R,U"), mcell("R"), mcell(""), [6/2], [Đọc nóng `KB1`],
+  align(left)[`LICH_HEN_PT` (160k)], mcell(""), mcell(""), mcell("R,I"), mcell("R,U"), mcell("R,U"), mcell("R"), mcell("R"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R,U"), mcell(""), mcell("R"), [8 / *4*], [Ghi nóng + đọc tháng],
+  align(left)[`GOI_DA_MUA` (141k)], mcell("R,U"), mcell(""), mcell("R,U"), mcell("R,U"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell("I"), mcell("R,U"), mcell(""), mcell("R"), [6 / *5*], [Ghi nhiều nhất],
+  table.cell(colspan: 17, fill: rgb("#DCFCE7"), align: left)[*Nhóm 2: 2 bảng tổng hợp hạ chuẩn*],
+  align(left)[`TH_CHI_TIEU_NGAY` (160k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("I,U"), mcell("U"), mcell("R"), mcell(""), [1/2], [Đọc lô đêm `KB9`],
+  align(left)[`TH_DOANH_THU_NGAY` (4,4k)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,I,U"), mcell("I,U"), mcell("I,U"), mcell(""), mcell(""), [1 / *3*], [Ghi dòng nóng],
+  table.cell(colspan: 17, fill: luma(240), align: left)[*Nhóm 3: 10 bảng hồ sơ & danh mục (`HOI_VIEN` 80k; 9 bảng nhỏ 5–148 dòng)*],
+  align(left)[`HOI_VIEN` (80k)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R,U"), mcell("R,U"), mcell("R,U"), mcell(""), [5 / *3*], [Đọc nhiều + `BL-TV1`],
+  align(left)[`LICH_SU_CONG_TAC` (148)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell(""), mcell("R,I,U"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), [4/1], [Bảng nhỏ (RAM)],
+  align(left)[`NHAN_VIEN` (135)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell("R"), mcell("R,U"), mcell("R"), mcell(""), mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), [7/1], [Bảng nhỏ (RAM)],
+  align(left)[`TON_KHO` (72)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("U"), mcell("U"), mcell(""), mcell("I"), [0 / *3*], [Ghi tranh chấp],
+  align(left)[`CHI_NHANH_DICH_VU` (60)], mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R,I,D"), [3/1], [Bảng nhỏ (RAM)],
+  align(left)[`CONG_QUET` (48)], mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [2/0], [Bảng nhỏ (RAM)],
+  align(left)[`CHI_NHANH` (12)], mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), mcell("R,U"), mcell(""), mcell("R"), mcell("R"), mcell(""), mcell(""), mcell(""), mcell("R,I,U"), [7/2], [Bảng nhỏ (RAM)],
+  align(left)[`GOI_DICH_VU` (8)], mcell("R"), mcell(""), mcell("R"), mcell("R"), mcell(""), mcell("R"), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), mcell(""), mcell(""), mcell("R"), [6/0], [Bảng nhỏ (RAM)],
+  align(left)[`SAN_PHAM` (6)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [1/0], [Bảng nhỏ (RAM)],
+  align(left)[`DICH_VU` (5)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [1/0], [Bảng nhỏ (RAM)],
 )
 #set text(size: 8.5pt)
-*Chú giải:* Ô xanh = chỉ đọc (`R`); ô vàng = có ghi (`I`/`U`/`D`); cột `R/W` = số kịch bản Đọc / Ghi (in đậm khi bảng có từ 3 kịch bản ghi). Ngoài 12 nhóm trên, `BL-TV1` đọc `HOI_VIEN` theo `SDT` và `BL-TV5` đọc 20 giao dịch điểm gần nhất trên `LICH_SU_DIEM`.
+*Chú giải:* Ô xanh = chỉ đọc (`R`); ô vàng = có ghi (`I`/`U`/`D`); cột `R/W` = số kịch bản Đọc / Ghi (in đậm khi bảng có từ 3 kịch bản ghi). Ngoài 14 nhóm trên, `BL-TV1` đọc `HOI_VIEN` theo `SDT`, `BL-TV5` đọc 20 giao dịch điểm gần nhất trên `LICH_SU_DIEM`, và 7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1–6b`, đọc/ghi trên `LICH_HEN_PT`, `NHAN_VIEN`, `LICH_SU_CONG_TAC`) được tóm tắt tại Mục 5.4.
 #set text(size: 10.5pt)
 
 === Nhận xét từ ma trận tham chiếu
@@ -179,8 +179,8 @@ Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu
 1. *6 bảng giao dịch lớn ($>= 140.000$ dòng) là trọng tâm tối ưu:*
    - `CHECK_IN` (*6,42 triệu dòng*): vừa ghi liên tục (`20.000` lượt/ngày ở `KB1`/`KB2`), vừa bị đọc nặng bởi báo cáo `KB5`, `CN-TVP2` và kiểm tra hủy `KB8`. Mọi cấu trúc tăng tốc trên bảng này phải cân nhắc kỹ chi phí ghi.
    - `HOA_DON` (*163.872 dòng*): được đọc ở *mọi* lượt check-in `KB1` (để xác định gói thuộc hội viên nào) và ghi ở `KB7`/`KB8`. Cần tối ưu đường đọc theo hội viên nhưng tránh làm chậm luồng thanh toán.
-   - `GOI_DA_MUA` (*141.369 dòng*): chịu nhiều kịch bản ghi nhất (`5/12`: `KB1`, `KB3.1`, `KB3.2`, `KB7`, `KB8`), trong khi mọi đường đọc đều đã đi qua khóa chính hoặc `(MaHD, MaDong)`. Cần giữ gọn để tránh tăng chi phí ghi.
-   - `LICH_HEN_PT` (*160.061 dòng*): chịu đồng thời ghi tranh chấp (`KB3.1`, `KB3.2`, `KB8`) và đọc tổng hợp cuối tháng (`KB4.1`, `KB4.3*`).
+   - `GOI_DA_MUA` (*141.369 dòng*): chịu nhiều kịch bản ghi nhất (`5/14`: `KB1`, `KB3.1`, `KB3.2`, `KB7`, `KB8`), trong khi mọi đường đọc đều đã đi qua khóa chính hoặc `(MaHD, MaDong)`. Cần giữ gọn để tránh tăng chi phí ghi.
+   - `LICH_HEN_PT` (*160.061 dòng*): chịu đồng thời ghi tranh chấp (`KB3.1`, `KB3.2`, `KB3.3*`, `KB8`) và đọc tổng hợp cuối tháng (`KB4.1`, `KB4.3*`).
    - `LICH_SU_DIEM` (*174.086 dòng*): chỉ chèn mới (`KB7`, `KB8`) nhưng bị đọc lặp lại theo `MaHD` (cuối `KB7`) và theo hội viên gần nhất (`BL-TV5`).
    - `CHI_TIET_HOA_DON` (*226.690 dòng*): mọi truy vấn đều lọc theo `MaHD` (trùng phần đầu khóa chính), không xuất hiện điểm nghẽn đọc.
 2. *2 bảng tổng hợp hạ chuẩn (`TH_DOANH_THU_NGAY`, `TH_CHI_TIEU_NGAY`):*
@@ -192,14 +192,33 @@ Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu
 
 == Mẫu phân tích truy vấn và nhận xét
 
-Mục này trình bày *16 Mẫu phân tích truy vấn* theo biểu mẫu chuẩn Chương 7, bao phủ *13 kịch bản lõi* (`KB1`–`KB9`) và *3 truy vấn phụ tải lớn* (`BL-TV1`, `BL-TV5`, `CN-TVP2`). Toàn bộ mẫu chỉ phân tích chi phí trên *lược đồ nền* (chưa áp dụng chỉ mục hiệu năng hay phân vùng) để xác định rõ điểm nghẽn trước khi đề xuất giải pháp ở Mục 5.5.
+Mục này trình bày *16 Mẫu phân tích truy vấn* theo biểu mẫu chuẩn Chương 7, bao phủ *13 kịch bản lõi* (`KB1`–`KB9`) và *3 truy vấn phụ tải lớn* có chỉ mục riêng (`BL-TV1`, `BL-TV5`, `CN-TVP2`), kèm bảng tóm tắt *7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1`–`PT-TVP6b`)* ở cuối mục. Toàn bộ 16 mẫu phân tích chi phí trên *lược đồ quan hệ thuần* (chỉ có khóa chính `PK` và ràng buộc `UQ` cơ bản, *giả định chưa cài đặt* cả 5 Filtered Unique Index toàn vẹn ở Mục 5.5.1 lẫn 6 Nonclustered Index hiệu năng và phân vùng ở Mục 5.5.2–5.5.3) nhằm chứng minh đầy đủ điểm nghẽn trước khi đề xuất giải pháp vật lý; riêng các bước kiểm trùng (`KB1`, `KB2`, `KB3.1`, `KB3.3*`) đã được giải quyết ngay từ tầng DDL Baseline (`db/01_schema.sql`) và đo kiểm lại ở Mục 5.6.
 
 *Quy ước biểu mẫu:*
 - Khối lượng quan hệ (`KL`) lấy thống nhất theo bộ benchmark ở Mục 5.1.2 (`CHECK_IN: 6.423.103`, `HOA_DON: 163.872`, `LICH_SU_DIEM: 174.086`, `LICH_HEN_PT: 160.061`, `HOI_VIEN: 80.000`, ...).
+- Câu lệnh SQL trong từng mẫu là *bản rút gọn* các bước truy xuất chính từ thủ tục cài đặt tương ứng (`db/02_procs_*.sql`, `db/proc_FL-05-06-07.sql`).
 - Trong *Đồ thị con đường truy xuất*: nút xanh-xám `[R]` là chỉ đọc, nút vàng `[I/U]` là có ghi; mũi tên đậm là điểm bắt đầu; `→` là quan hệ đến-1 và `↠` là đến-nhiều kèm `(min, avg, max)`.
-- Bảng *Thông số về truy xuất* thể hiện số dòng phải quét khi chưa có tối ưu vật lý; các truy vấn phụ quản trị còn lại lưu đầy đủ trong thư mục `docs/`.
+- Bảng *Thông số về truy xuất* thể hiện số dòng phải quét trên lược đồ quan hệ thuần; biểu mẫu đầy đủ của các truy vấn phụ còn lại lưu trong thư mục `docs/` (gồm `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx`).
 
 #include "phase2_query_forms.typ"
+
+*Tóm tắt 7 truy vấn phụ phân hệ Lịch hẹn PT & Quản lý nhân sự (`PT-TVP1`–`PT-TVP6b`):*
+Ngoài 6 kịch bản lõi (`KB3.1–KB4.3*`) trình bày đầy đủ ở trên, đặc tả phân hệ PT/QLNS trong `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx` gồm 7 truy vấn phụ (bao gồm 3 nghiệp vụ ghi `PT-TVP3`, `PT-TVP6a`, `PT-TVP6b`) được dùng để đánh giá *write penalty* và đối chứng loại bỏ ứng viên chỉ mục `H3` tại Mục 5.5.2 và 5.6.4:
+
+#set text(size: 8.2pt)
+#table(
+  columns: (0.85fr, 1.55fr, 0.72fr, 0.95fr, 2.35fr),
+  align: (left, left, center, left, left),
+  table.header([*Mã TVP*], [*Nghiệp vụ*], [*Đọc / Ghi*], [*Tần suất*], [*Bảng tác động & Vai trò trong phân tích vật lý*]),
+  [*PT-TVP1*], [Tra cứu danh sách PT khả dụng theo CN & khung giờ], [Chỉ đọc (`R`)], [300–500/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`; tận dụng sẵn `UX_LICH_HEN_PT_CaHLV`.],
+  [*PT-TVP2*], [Tra cứu lịch hẹn PT (theo CN / PT / Hội viên)], [Chỉ đọc (`R`)], [300–500/ngày], [`LICH_HEN_PT`, `HOI_VIEN`, `NHAN_VIEN`; biến thể PT tận dụng `UX_CaHLV`, không tạo thêm `H3`.],
+  [*PT-TVP3*], [Đánh giá buổi tập PT đã hoàn thành (`DanhGia` 1–5)], [Đọc + Ghi (`R, U`)], [100–300/ngày], [`LICH_HEN_PT` (`PK` seek + `UPDATE DanhGia`); dùng đo *write penalty* `+0` LR nhờ `I3` không `INCLUDE (DanhGia)`.],
+  [*PT-TVP4*], [Tra cứu lịch sử công tác của nhân viên], [Chỉ đọc (`R`)], [10–15/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `CHI_NHANH`; tận dụng sẵn `UQ (MaNV, TuLuc)` (148 dòng nằm trọn RAM).],
+  [*PT-TVP5*], [Báo cáo hiệu suất HLV (số buổi & điểm đánh giá TB)], [Chỉ đọc (`R`)], [5–10/ngày], [`LICH_HEN_PT`, `NHAN_VIEN`; đo đối chứng tại mục `[6]` `FL-17` (`19–29 ms`, `2.140` LR) làm căn cứ loại bỏ `H3`.],
+  [*PT-TVP6a*], [Cập nhật lương cơ bản, SĐT & thêm mới nhân viên], [Đọc + Ghi (`R, I, U`)], [18–36/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`; truy xuất trực tiếp qua `PK`, không có điểm nghẽn.],
+  [*PT-TVP6b*], [Nghỉ việc & đổi chức vụ nhân viên], [Đọc + Ghi (`R, U`)], [1–4/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`, `CHI_NHANH`; kiểm lịch `Đã đặt` tương lai & đóng đợt công tác mở (`RB23`).],
+)
+#set text(size: 10.5pt)
 
 == Đề xuất giải pháp vật lý và cài đặt
 
@@ -225,11 +244,11 @@ Kết quả kiểm tra vật lý (`sys.dm_db_index_physical_stats(..., 'SAMPLED'
 #set text(size: 10.5pt)
 
 Song song đó, *5 Filtered Unique Index* trong `db/01_schema.sql` bắt buộc tồn tại ở cả Baseline và Tuned để bảo vệ toàn vẹn dưới đồng thời:
-1. `UX_HOI_VIEN_CCCD` trên `HOI_VIEN (CCCD) WHERE CCCD IS NOT NULL` (BR 72).
-2. `UX_LICH_SU_CONG_TAC_DotMo` trên `LICH_SU_CONG_TAC (MaNV) WHERE DenLuc IS NULL` (BR 63, `133` dòng).
-3. `UX_CHECK_IN_LuotMo` trên `CHECK_IN (MaHV) WHERE ThoiGianRa IS NULL ON [PRIMARY]` (BR 48, `12` dòng / `0,02 MB`).
-4. `UX_LICH_HEN_PT_CaHLV` trên `LICH_HEN_PT (MaPT, NgayGioTap) WHERE TrangThai = N'Đã đặt'` (BR 54, `1.295` dòng / `0,09 MB`).
-5. `UX_LICH_HEN_PT_CaHoiVien` trên `LICH_HEN_PT (MaHV, NgayGioTap) WHERE TrangThai = N'Đã đặt'` (BR 54, `1.295` dòng / `0,09 MB`).
+1. `UX_HOI_VIEN_CCCD` trên `HOI_VIEN (CCCD) WHERE CCCD IS NOT NULL` (`RB01`).
+2. `UX_LICH_SU_CONG_TAC_DotMo` trên `LICH_SU_CONG_TAC (MaNV) WHERE DenLuc IS NULL` (`RB23`, `133` dòng).
+3. `UX_CHECK_IN_LuotMo` trên `CHECK_IN (MaHV) WHERE ThoiGianRa IS NULL ON [PRIMARY]` (`RB10`, `12` dòng / `0,02 MB`).
+4. `UX_LICH_HEN_PT_CaHLV` trên `LICH_HEN_PT (MaPT, NgayGioTap) WHERE TrangThai = N'Đã đặt'` (`RB12`, `1.295` dòng / `0,09 MB`).
+5. `UX_LICH_HEN_PT_CaHoiVien` trên `LICH_HEN_PT (MaHV, NgayGioTap) WHERE TrangThai = N'Đã đặt'` (`RB12`, `1.295` dòng / `0,09 MB`).
 
 === Cài đặt Chỉ mục Nonclustered (`db/04_indexes.sql`) và đối chiếu Kế hoạch thực thi
 
@@ -453,7 +472,7 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
   table.header([*Ứng viên đã đo / khảo sát*], [*Kích thước*], [*Lý do loại bỏ & bằng chứng thực nghiệm*]),
   [`CHECK_IN (MaGoiDaMua)`], [199,39 MB], [Tạo mất `8,57 s`, tăng chi phí ghi cho `20.000` check-in/ngày và thêm 1 non-aligned index chỉ cho `KB8` (`15` lần/ngày). Thay bằng tối ưu câu lệnh `KB8`: thêm `c.ThoiGianVao >= @KichHoatSomNhat` để seek `CX_CHECK_IN_ThoiGianVao` (`C0_Baseline_KB8_CHECKIN.sqlplan` đọc `6.423.103` dòng / `60.217` LR / `1.436 ms` $arrow$ `C2_Nhom1_KB8moi_KB8_CHECKIN_TuNgayTT.sqlplan` đọc `57.892` dòng / `546` LR / `12,26 ms`).],
   [`LICH_HEN_PT (MaGoiDaMua)`], [8,77 MB], [Chỉ phục vụ `KB8` hiếm gặp (quét hiện tại chỉ mất `25–29 ms`), nhưng làm tăng chi phí ghi cho mọi lượt đặt/hủy lịch PT (`KB3.1`/`KB3.2`).],
-  [`LICH_HEN_PT (MaCN, NgayGioTap) INCLUDE (4 cột)`], [—], [Không lọc `TrangThai`, chịu *write penalty* trên mọi `INSERT` (`KB3.1`), `UPDATE TrangThai` (`KB3.2`) và `UPDATE DanhGia` (`PT-TVP3`).],
+  [`LICH_HEN_PT (MaCN, NgayGioTap) INCLUDE (4 cột)` (`H3`)], [Không tạo], [Không lọc `TrangThai`, chịu *write penalty* trên mọi `INSERT` (`KB3.1`), `UPDATE TrangThai` (`KB3.2`) và `UPDATE DanhGia` (`PT-TVP3`). Đo đối chứng mục `[6]` `FL-17` (`PT-TVP5` tại `CN02` không có `H3`) quét `160.061` dòng / `2.140` LR chỉ mất `19–29 ms` cho tần suất `8` lần/ngày nên loại bỏ trước khi cài đặt.],
   [`HOI_VIEN (SDT) INCLUDE (HoTen, HangHoiVien, DiemHienCo)`], [5,66 MB], [Đo thực tế trên `D2`: `BL-TV1` không nhanh hơn (`0,02` vs `0,04 ms`), nhưng `UPDATE` điểm/hạng của `KB7` tăng gấp đôi trang đọc (`6` $arrow$ `12` LR).],
   [`TH_CHI_TIEU_NGAY (Ngay) INCLUDE (TongChiTieuHopLe)`], [4,50 MB], [Đo thực tế trên `D2`: câu tổng 12 tháng của `KB9` *chậm hơn* (`63,99 ms` $arrow$ `79,14 ms`) vì mất thứ tự `MaHV` và phải chuyển sang Hash Aggregate.],
   [`HOA_DON (NgayThanhToan, MaCN)` & `(NgayHuy, MaCN)`], [12,92 MB], [Đo thực tế trên `D2`: `usp_DoiSoatHangTuHoaDon` *không nhanh hơn* (`178 ms` $arrow$ `199 ms`), làm tăng chi phí ghi `KB7`, trong khi `KB6` đã đọc từ `TH_DOANH_THU_NGAY` (`0–19 ms`).],
@@ -695,7 +714,7 @@ Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `
 
 === Phân tích phân hệ Lịch hẹn PT & Nhân sự (`KB3`, `KB4` — `FL-17`)
 
-Thử nghiệm `FL-17` được chạy tự động qua `bench/run_FL17_benchmark.ps1` (`bench/FL17_pt_qlns_index_benchmark.sql`) trên SQL Server cục bộ (`FitLifeHub`, `160.061` dòng `LICH_HEN_PT`), gồm 1 lượt warm-up và ghi nhận lượt 2 (warm cache) kèm 2 tệp Actual Execution Plan xuất từ SSMS (`bench/plans/FL17_Baseline_All.sqlplan` và `bench/plans/FL17_Tuned_All.sqlplan`):
+Thử nghiệm `FL-17` được chạy tự động qua `bench/run_FL17_benchmark.ps1` (`bench/FL17_pt_qlns_index_benchmark.sql`) trên SQL Server cục bộ (`FitLifeHub`, `160.061` dòng `LICH_HEN_PT`), gồm 1 lượt warm-up và ghi nhận lượt 2 (warm cache; do chỉ đo 1 lượt sau warm-up, sai khác vài mili-giây ở các truy vấn không chịu tác động của `I3` là nhiễu đo tự nhiên) kèm 2 tệp Actual Execution Plan xuất từ SSMS (`bench/plans/FL17_Baseline_All.sqlplan` và `bench/plans/FL17_Tuned_All.sqlplan`). Vì tải cao điểm đặt lịch PT chỉ `67` lượt/giờ (rất thấp so với `3.500` lượt/giờ của `KB1`), phân hệ tập trung đo I/O, *write penalty* (`FL-17` & lô `500` dòng ở Mục 5.5.2.8) và kiểm thử tranh chấp đồng thời (`FL-09`/`FL-10`) thay vì đường cong tải `c = 50`:
 
 #set text(size: 8.3pt)
 #table(
@@ -720,9 +739,9 @@ Thử nghiệm `FL-17` được chạy tự động qua `bench/run_FL17_benchmar
 ==== Phân tích `I3`, chi phí ghi và truy vấn đối chứng
 
 - *Hiệu quả trên `KB4.1` và `KB4.3*`:* Cả 4 phép đo chuyển từ `Clustered Index Scan` (`160.061` dòng, `2.140` LR) sang `Filtered Covering Index Seek` trên `I3` (`12.708` dòng, *`73` LR, `-96,6%`*, `0` Key Lookup). Với `KB4.3*`, tổng reads giảm `2.146` $arrow$ *`79`* (`-96,3%`), thời gian giảm `28` $arrow$ *`15 ms`* (`SELECT`) và `32` $arrow$ *`21 ms`* (`SP`), xác nhận `0` dòng lệch.
-- *Phần I/O còn lại của `KB4.1`:* Tổng `3.722` LR còn lại nằm ở bước join sang `GOI_DA_MUA` (`1.725` LR) và `CHI_TIET_HOA_DON` (`1.718` LR). Trên warm cache, tổng thời gian giảm nhẹ (`168` $arrow$ `166 ms`), nhưng CPU nhánh đọc `LICH_HEN_PT` giảm mạnh từ `26 ms` xuống `2 ms`.
+- *Phần I/O còn lại của `KB4.1`:* Tổng `3.722` LR còn lại nằm ở bước join sang `GOI_DA_MUA` (`1.725` LR) và `CHI_TIET_HOA_DON` (`1.718` LR). Do đó trên warm cache, `I3` chủ yếu cải thiện I/O và CPU ở nhánh đọc `LICH_HEN_PT` (`2.140` $arrow$ `73` LR; CPU nhánh đọc giảm từ `26 ms` xuống `2 ms`), còn tổng thời gian thực thi giảm nhẹ (`168` $arrow$ `166 ms`); để giảm sâu thêm thời gian tổng cần chốt bảng tổng hợp hoa hồng tháng (xem Mục 5.6.4.3).
 - *Write Penalty bằng `0` trên 3 luồng ghi nóng:* `KB3.1` `INSERT` (`7` $arrow$ `7`), `KB3.2` `Hủy` (`7` $arrow$ `7`) và `PT-TVP3` `UPDATE DanhGia` (`3` $arrow$ `3`) đều tăng *`+0` LR* nhờ lọc `WHERE TrangThai = N'Đã hoàn thành'` và không `INCLUDE (DanhGia)`. Riêng `KB3.2` chuyển `Đã hoàn thành` chỉ tăng `+3` LR (`0 ms`).
-- *Các truy vấn đối chứng (`KB4.2`, `PT-TVP5`, `KB8`):* Cả ba chạy rất hiếm và chỉ mất vài chục mili-giây (`KB4.2`: `2.075` LR, chênh `14` vs `35 ms` là nhiễu 1 lượt đo vì `I3` không tác động). Nhóm chủ động không thêm chỉ mục phụ để bảo vệ tốc độ đặt lịch `KB3.1`.
+- *Các truy vấn đối chứng (`KB4.2`, `PT-TVP5`, `KB8`):* Cả ba chạy rất hiếm và chỉ mất vài chục mili-giây (`KB4.2`: `2.075` LR, chênh `14` vs `35 ms` là nhiễu đo 1 lượt vì `I3` không tác động). Riêng trên `KB4.2` (`FL17_Baseline_All.sqlplan`, Stmt 15), SQL Server chọn `Clustered Index Scan` (`155.020` dòng) thay vì seek `UX_LICH_HEN_PT_CaHLV` do 3 tham số `@KB42_MaPT`, `@KB42_MaCN`, `@KB42_Moc` là biến cục bộ (không *parameter sniffing*), `UX_CaHLV` không chứa `MaCN` (phải *Key Lookup*) và `EXISTS` áp dụng mục tiêu dừng sớm (`EstRows = 1`). Vì `KB4.2` chỉ chạy `5–10` lần/tháng, nhóm chủ động không thêm chỉ mục phụ để bảo vệ tốc độ đặt lịch `KB3.1`.
 
 ==== Danh mục 6 Stored Procedures, thứ tự khóa và dải mã lỗi `520xx` (`db/02_procs_pt_qlns.sql`)
 
@@ -733,10 +752,10 @@ Toàn bộ 6 thủ tục phân hệ PT & Nhân sự dùng dải mã lỗi chuẩ
   columns: (1.85fr, 1.4fr, 2.75fr),
   align: (left, left, left),
   table.header([*Thủ tục (`dbo.*`)*], [*Kịch bản & Dải lỗi*], [*Thứ tự khóa & Bất biến nghiệp vụ chính*]),
-  [`usp_LichHenPT_DatLich`], [`KB3.1` \ (`52001–52025`)], [Khóa `NHAN_VIEN` $arrow$ `HOI_VIEN` $arrow$ `GOI_DA_MUA` $arrow$ `LICH_HEN_PT` (`UPDLOCK, HOLDLOCK`); kiểm đợt công tác (`#52022`), chặn trùng HLV (`#52023`) và hội viên (`#52024`), trừ 1 buổi & kích hoạt gói lần đầu.],
-  [`usp_LichHenPT_ChuyenTrangThai`], [`KB3.2` \ (`52030–52040`)], [Đọc `MaGoiDaMua` bằng RCSI, khóa `GOI_DA_MUA` *trước* `LICH_HEN_PT` chống deadlock với `KB8`; chặn gói đã hủy (`#52035`), chặn hoàn thành sớm `< 60p` (`#52038`), hoàn 1 buổi đúng biên `2h00m00s` (giữ mốc hạn dùng).],
-  [`usp_LichHenPT_ChuyenGiaoPT`], [`KB3.3*` \ (`52050–52059`)], [Khóa `NHAN_VIEN (@MaPTMoi)` $arrow$ `LICH_HEN_PT`; chặn trùng HLV cũ (`#52056`), sai đợt công tác (`#52057`), PT mới trùng ca (`#52058`); không trừ thêm buổi (BR 55).],
-  [`usp_PT_TinhHoaHongThang`], [`KB4.1` \ (`52070–52071`)], [Chỉ đọc RCSI, tận dụng `I3` (lọc hằng literal), gom `#HoaHongCN` xuất 2 tập kết quả: chi tiết `(MaPT, MaCN)` và tổng thu nhập tháng không cộng lặp `LuongCoBan` (giữ HLV `0` buổi qua `LEFT JOIN` và NV đổi chức vụ có buổi dạy — BR 66).],
+  [`usp_LichHenPT_DatLich`], [`KB3.1` \ (`52001–52025`)], [Khóa `NHAN_VIEN` $arrow$ `HOI_VIEN` $arrow$ `GOI_DA_MUA` $arrow$ `LICH_HEN_PT` (`UPDLOCK, HOLDLOCK`); kiểm giờ tập > giờ đặt (`#52003`), trong giờ mở cửa (`#52012`), đợt công tác (`#52022`), chặn trùng HLV (`#52023`) và hội viên (`#52024`), trừ 1 buổi & kích hoạt gói lần đầu.],
+  [`usp_LichHenPT_ChuyenTrangThai`], [`KB3.2` \ (`52030–52040`)], [Đọc `MaGoiDaMua` bằng RCSI, khóa `GOI_DA_MUA` *trước* `LICH_HEN_PT` chống deadlock với `KB8`; chặn gói đã hủy (`#52035`), chặn hoàn thành sớm `< 60p` (`#52038`), hoàn 1 buổi đúng biên `2h00m00s` (giữ mốc hạn dùng), và tự chuyển gói PT sang `'Hết hạn'` khi `SoBuoiConLai = 0` và hết lịch `'Đã đặt'` (bước 6b).],
+  [`usp_LichHenPT_ChuyenGiaoPT`], [`KB3.3*` \ (`52050–52059`)], [Khóa `NHAN_VIEN (@MaPTMoi)` $arrow$ `LICH_HEN_PT`; chặn trùng HLV cũ (`#52056`), sai đợt công tác (`#52057`), PT mới trùng ca (`#52058`); không trừ thêm buổi (`RB11`/`RB12`).],
+  [`usp_PT_TinhHoaHongThang`], [`KB4.1` \ (`52070–52071`)], [Chỉ đọc RCSI, tận dụng `I3` (lọc hằng literal), gom `#HoaHongCN` xuất 2 tập kết quả: chi tiết `(MaPT, MaCN)` và tổng thu nhập tháng không cộng lặp `LuongCoBan` (giữ HLV `0` buổi qua `LEFT JOIN` và NV đổi chức vụ có buổi dạy — `RB24`).],
   [`usp_PT_DoiSoatLichSuCongTac`], [`KB4.3*` \ (`52075–52076`)], [Chỉ đọc RCSI, tận dụng `I3`, đối chiếu `LICH_HEN_PT.MaCN` với đợt công tác `[TuLuc, DenLuc)` trên `LICH_SU_CONG_TAC`; kỳ vọng trả về `0` dòng lệch.],
   [`usp_NhanVien_DieuChuyenChiNhanh`], [`KB4.2` \ (`52080–52092`)], [Khóa `NHAN_VIEN` $arrow$ `LICH_SU_CONG_TAC` $arrow$ `CHI_NHANH`; chặn HLV còn lịch `Đã đặt` tại CN cũ (`#52086`), chặn chồng khoảng (`#52087`, `#52090`), đóng đợt cũ/mở đợt mới, cập nhật `ChiNhanhHienTai` và tự gỡ `CHI_NHANH.MaNVQuanLy = NULL`.],
 )
@@ -883,4 +902,6 @@ Mỗi ca dùng hai phiên `sqlcmd` chạy song song trên `FitLifeHubPartitioned
   [`FL-14`], [Bộ fixture tái lập phân hệ PT & QLNS (22 ca)], [`22/22` ca SQL (`A1–A7`, `B1–B6`, `C1–C9`) đạt tuyệt đối; chạy 2 lần liên tiếp sau reset cho bảng hoa hồng trùng khớp từng đồng (`NV89001 = 10.600.000`, `NV89004 = 9.000.000`, `NV89005 = 8.300.000`).], [*PASS*],
   [`FL-03`/`04`/`12`], [Bán lẻ, hủy hóa đơn 7 ngày & xét hạng hằng đêm], [`test_FL03_thanh_toan.sql`: *`19/19`* PASS; `test_FL04_huy_hoa_don.sql`: *`20/20`* PASS (gồm `K16` chặn hủy khi check-in ghi trước giờ TT); `test_FL12_xet_hang.sql`: *`8/8`* PASS.], [*PASS*],
 )
+#set text(size: 8.5pt)
+*Ghi chú:* Trong `FL-09` và `FL-10`, phiên giữ khóa cố ý chèn `WAITFOR DELAY '00:00:04'`, nên thời gian chờ `~4.000 ms` ở phiên đối ứng chỉ nhằm chứng minh cơ chế chặn tranh chấp và chống deadlock, không phải độ trễ hiệu năng của thủ tục.
 #set text(size: 10.5pt)
