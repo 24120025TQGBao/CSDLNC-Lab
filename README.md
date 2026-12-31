@@ -1,7 +1,7 @@
 Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM \
 Khoa Công nghệ Thông tin \
 Đồ án thực hành môn **CSC12002 - Cơ sở dữ liệu nâng cao** \
-Lớp **CQ2024/1**, **Nhóm 3** \
+Lớp **CQ2024/1**, **Nhóm 3**
 # FitLife Hub - Hệ thống CSDL Quản lý Chuỗi Phòng tập
 Giảng viên thực hành: **ThS. Tiết Gia Hồng**. \
 Thành viên thực hiện:
