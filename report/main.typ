@@ -108,6 +108,10 @@
       [24120171], [Nguyễn Khánh Đăng],
       [24120175], [Nguyễn Hoàng Như Dung],
     )
+
+    #v(0.6cm)
+    *Liên kết thư mục nộp bài đầy đủ (Google Drive):* \
+    #text(size: 9.5pt, fill: rgb("#0F4C4C"))[#link("https://drive.google.com/drive/u/0/folders/1Gl7i6SuLLH6hPDyW1is5KasXOY2VaJ5-")[https://drive.google.com/drive/u/0/folders/1Gl7i6SuLLH6hPDyW1is5KasXOY2VaJ5-]]
   ]
 
   #v(1fr)
