@@ -141,7 +141,9 @@ export default function BenchmarkLabTab({ mode }) {
               <div className="muted-text" style={{ fontSize: 12.5, marginBottom: 6 }}>
                 Hội viên đo: <strong>{compareResult.maHV}</strong>
                 {compareResult.savedMs != null && (
-                  <> · Thời gian giảm thực tế: <strong className="ok-text">-{compareResult.savedMs} ms</strong></>
+                  Number(compareResult.savedMs) >= 0
+                    ? <> · Thời gian giảm thực tế: <strong className="ok-text">-{compareResult.savedMs} ms</strong></>
+                    : <> · Chênh lệch thực tế: <strong className="warn-text">+{Math.abs(Number(compareResult.savedMs)).toFixed(2)} ms</strong></>
                 )}
               </div>
               <div className="compare-grid">

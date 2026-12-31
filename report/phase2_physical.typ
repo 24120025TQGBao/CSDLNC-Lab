@@ -50,25 +50,9 @@
 
 = Thiết kế mức vật lý
 
-Chương này chuyển đổi lược đồ luận lý 18 quan hệ sang cài đặt vật lý trên *SQL Server 2022 Developer*. Trình tự thực hiện đi từ phân tích tải nền đến tối ưu: môi trường & dữ liệu chuẩn (5.1), kịch bản đọc – ghi (5.2), ma trận tham chiếu (5.3), 16 mẫu phân tích truy vấn (5.4), đề xuất giải pháp vật lý (5.5) và kết quả đo kiểm thực tế (5.6).
+== Quy mô dữ liệu benchmark tất định (`seed = 262701`)
 
-== Môi trường cài đặt, quy mô dữ liệu và tối ưu kiểu dữ liệu
-
-=== Môi trường thử nghiệm và điều khiển đồng thời
-
-Hệ thống chạy trên *SQL Server 2022 Developer* (`16.0`, Docker `fitlife-sql` và SQL Server cục bộ cho `FL-17`):
-
-- *Cấu hình chuẩn:* Collation `Vietnamese_100_CI_AS`, mức tương thích `160`.
-- *Cô lập giao dịch (`RCSI`):* bật `READ_COMMITTED_SNAPSHOT ON` trên cả hai CSDL đối chứng (`FitLifeHub` nền và `FitLifeHubPartitioned` sau tối ưu). Lượt đọc thường dùng phiên bản dòng (không chặn ghi). Các bước đọc để quyết định ghi lấy khóa tường minh (`UPDLOCK, HOLDLOCK`) và kiểm tra lại sau khi giữ khóa.
-- *Thứ tự khóa chung chống deadlock (`docs/demo-contract.md`):*
-  `NHAN_VIEN` $arrow$ `HOA_DON` $arrow$ `HOI_VIEN` $arrow$ `TON_KHO` $arrow$ `GOI_DA_MUA` $arrow$ `CHECK_IN` $arrow$ `LICH_HEN_PT` $arrow$ `LICH_SU_DIEM` $arrow$ `TH_CHI_TIEU_NGAY` $arrow$ `TH_DOANH_THU_NGAY`.
-  + Mọi thủ tục bỏ qua bảng không dùng và khóa nhiều dòng theo khóa chính tăng dần (`TON_KHO` theo `(MaCN, MaSP)`).
-  + Ngoại lệ duy nhất là `KB8`: khóa các gói của hóa đơn trước khi hoàn `TON_KHO` để chắc chắn gói chưa dùng. Cách này không gây vòng chờ với `KB7` (chỉ chèn gói mới) và tuần tự hóa hoàn toàn `KB1` vs. `KB8` trên cùng dòng `GOI_DA_MUA`.
-  + Tác vụ đêm `KB9` dùng `sp_getapplock` (`FitLife_XetHangHangDem`) để tránh xung đột với quầy bán lẻ; lô mặc định `5.000` dòng có thể hạ xuống `2.000–4.000` khi cần tránh *lock escalation*.
-
-=== Quy mô dữ liệu benchmark tất định (`seed = 262701`)
-
-Bộ sinh Python (`data-gen/generate.py`) tạo dữ liệu tất định cho 12 tháng (`12/12/2025` – `11/12/2026`, mốc chốt `2026-12-12 00:00`, lịch PT đến `25/12/2026`). Dữ liệu nạp qua `BULK INSERT` bật đủ `FK`/`CHECK` và qua kiểm chứng `data-gen/verify.sql`. Quy mô nâng lên *`80.000` hội viên* (`+33%` so với ước tính ban đầu) để kiểm chứng hiệu năng dưới tải lớn:
+Bộ sinh Python tạo dữ liệu tất định cho 12 tháng (`12/12/2025` – `11/12/2026`, mốc chốt `2026-12-12 00:00`, lịch PT đến `25/12/2026`). Dữ liệu nạp qua `BULK INSERT` bật đủ `FK`/`CHECK` và qua kiểm chứng toàn vẹn dữ liệu. Quy mô gồm *`80.000` hội viên* để kiểm chứng hiệu năng dưới tải lớn:
 
 #table(
   columns: (1.5fr, auto, 1.9fr, 2.2fr),
@@ -86,17 +70,9 @@ Bộ sinh Python (`data-gen/generate.py`) tạo dữ liệu tất định cho 12
   [9 bảng danh mục khác], [5 – 148], [`PK` tự nhiên / khóa ghép], [`LICH_SU_CONG_TAC` (148), `NHAN_VIEN` (135), `TON_KHO` (72), `CHI_NHANH_DICH_VU` (60), `CONG_QUET` (48), `CHI_NHANH` (12), `GOI_DICH_VU` (8), `SAN_PHAM` (6), `DICH_VU` (5).],
 )
 
-=== Tinh gọn kiểu dữ liệu vật lý (`db/01_schema.sql`)
-
-Nhóm rút gọn kiểu dữ liệu trong `db/01_schema.sql` (`docs/db/schema-changes.md`) để thu nhỏ kích thước dòng và khóa gom cụm:
-
-- *Mã cố định `CHAR(n)` thay cho `VARCHAR(20)`:* `CHAR(10)` cho `MaCheckIn`, `MaHD`, `MaGoiDaMua`, `MaLichHen`, `MaHV`, `MaGD`; `CHAR(8)` cho `MaDot`; `CHAR(7)` cho `MaNV`, `MaSP`; `CHAR(6)` cho `MaThietBi`; `CHAR(4)` cho `MaCN`. Nhờ đó `CHECK_IN` không có cột biến thiên: khóa gom cụm đúng *16 byte* và mỗi dòng chỉ *52 byte*.
-- *Kiểu số gọn:* đơn giá, giảm giá dòng, lương cơ bản dùng `INT` (4B) thay `DECIMAL(19,2)` (9B); tổng tiền/doanh thu dùng `DECIMAL(12,2)`; `ThoiHanThang`, `DanhGia` dùng `TINYINT` (1B); `SoBuoi`, `SoBuoiConLai`, `MaDong`, `SoLuong`, `SucChua` dùng `SMALLINT` (2B).
-- *Cứng hóa ràng buộc DDL:* thêm `CK_NHAN_VIEN_ChiNhanhHienTai` bảo đảm nhân viên đang làm phải có chi nhánh, còn nhân viên đã nghỉ có `ChiNhanhHienTai IS NULL`.
-
 == Xác định kịch bản nghiệp vụ (đọc và ghi dữ liệu)
 
-Hệ thống xác định *9 nhóm kịch bản lõi (`KB1`–`KB9`)* cùng các truy vấn phụ theo 4 phân hệ (`HV-TVP`, `PT-TVP`, `CN-TVP`, `BL-TV`), bao phủ đầy đủ thao tác *chỉ đọc (`R`)*, *ghi (`I`/`U`/`D`)* và *giao dịch đọc + ghi đa bảng (`R, I, U`)*:
+Bảng dưới tổng hợp các kịch bản nghiệp vụ trọng điểm bao phủ đầy đủ thao tác *chỉ đọc (`R`)*, *ghi (`I`/`U`/`D`)* và *giao dịch đọc + ghi đa bảng (`R, I, U`)*:
 
 #set text(size: 8.7pt)
 #table(
@@ -123,9 +99,42 @@ Hệ thống xác định *9 nhóm kịch bản lõi (`KB1`–`KB9`)* cùng các
 
 Trong 15 nhóm kịch bản/truy vấn trọng điểm trên, có *4 nhóm chỉ đọc (`R`)* (`KB4.1`, `KB4.3*`, `KB5`, `BL-TV1,5`) và *11 nhóm đọc – ghi (`R, I, U, D`)*, bảo đảm bài toán tối ưu vật lý phải cân bằng chặt chẽ giữa tốc độ truy vấn đọc và chi phí bảo trì chỉ mục khi ghi (*write penalty*).
 
+== Mẫu phân tích truy vấn và nhận xét
+
+Mục này trình bày *16 Mẫu phân tích truy vấn* theo biểu mẫu chuẩn Chương 7 cho các kịch bản trọng điểm của 4 phân hệ, kèm bảng tóm tắt các truy vấn phụ phân hệ PT/QLNS ở cuối mục. Toàn bộ 16 mẫu phân tích chi phí truy xuất trực tiếp trên *lược đồ quan hệ thuần* từ Chương 4 (chỉ có khóa chính `PK` và khóa ứng viên `UQ`, chưa thiết kế bất kỳ chỉ mục phụ hay phân vùng dữ liệu nào) nhằm chỉ rõ các điểm nghẽn đọc – ghi làm đầu vào cho Ma trận tham chiếu (Mục 5.4) và đề xuất giải pháp vật lý (Mục 5.5).
+
+*Quy ước biểu mẫu:*
+- Khối lượng quan hệ (`KL`) lấy thống nhất theo bộ benchmark ở Mục 5.1 (`CHECK_IN: 6.423.103`, `HOA_DON: 163.872`, `LICH_SU_DIEM: 174.086`, `LICH_HEN_PT: 160.061`, `HOI_VIEN: 80.000`, ...).
+- Câu lệnh SQL trong từng mẫu là *bản rút gọn* các bước truy xuất chính từ thủ tục cài đặt tương ứng.
+- Trong *Đồ thị con đường truy xuất*: nút xanh-xám `[R]` là chỉ đọc, nút vàng `[I/U]` là có ghi; mũi tên đậm là điểm bắt đầu; `→` là quan hệ đến-1 và `↠` là đến-nhiều kèm `(min, avg, max)`.
+- Bảng *Thông số về truy xuất* thể hiện số dòng phải quét trên lược đồ quan hệ thuần (chưa có chỉ mục hiệu năng, chỉ mục lọc hay phân vùng).
+
+#include "phase2_query_forms.typ"
+
+=== Tóm tắt 7 truy vấn phụ phân hệ Lịch hẹn PT & Quản lý nhân sự (`PT-TVP1`–`PT-TVP6b`)
+
+#block(breakable: false)[
+Ngoài 6 kịch bản lõi (`KB3.1–KB4.3*`) trình bày đầy đủ ở trên, đặc tả phân hệ PT/QLNS gồm 7 truy vấn phụ (trong đó có 3 nghiệp vụ ghi `PT-TVP3`, `PT-TVP6a`, `PT-TVP6b`) cần được xét cùng lúc khi cân bằng chi phí đọc – ghi ở Mục 5.5:
+
+#set text(size: 8.2pt)
+#table(
+  columns: (0.85fr, 1.55fr, 0.72fr, 0.95fr, 2.35fr),
+  align: (left, left, center, left, left),
+  table.header([*Mã TVP*], [*Nghiệp vụ*], [*Đọc / Ghi*], [*Tần suất*], [*Bảng tác động & Yêu cầu cân nhắc cho thiết kế vật lý*]),
+  [*PT-TVP1*], [Tra cứu danh sách PT khả dụng theo CN & khung giờ], [Chỉ đọc (`R`)], [300–500/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`; lọc lịch `Đã đặt` theo `(MaPT, NgayGioTap)` cùng điều kiện với `KB3.1`.],
+  [*PT-TVP2*], [Tra cứu lịch hẹn PT (theo CN / PT / Hội viên)], [Chỉ đọc (`R`)], [300–500/ngày], [`LICH_HEN_PT`, `HOI_VIEN`, `NHAN_VIEN`; lọc theo `(MaCN, NgayGioTap)` hoặc `(MaPT/MaHV, NgayGioTap)` ở trạng thái `Đã đặt`.],
+  [*PT-TVP3*], [Đánh giá buổi tập PT đã hoàn thành (`DanhGia` 1–5)], [Đọc + Ghi (`R, U`)], [100–300/ngày], [`LICH_HEN_PT` (tìm theo `PK` và `UPDATE DanhGia`); cần tránh đính kèm `DanhGia` vào các cấu trúc tăng tốc đọc trên bảng này để không tăng chi phí ghi.],
+  [*PT-TVP4*], [Tra cứu lịch sử công tác của nhân viên], [Chỉ đọc (`R`)], [10–15/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `CHI_NHANH`; lọc theo khóa ứng viên `(MaNV, TuLuc)` (bảng chỉ 148 dòng, nằm trọn RAM).],
+  [*PT-TVP5*], [Báo cáo hiệu suất HLV (số buổi & điểm đánh giá TB)], [Chỉ đọc (`R`)], [5–10/ngày], [`LICH_HEN_PT`, `NHAN_VIEN`; tần suất thấp, đọc cột `DanhGia` theo chi nhánh/kỳ — cần cân nhắc tránh tạo cấu trúc riêng gây nặng thao tác ghi.],
+  [*PT-TVP6a*], [Cập nhật lương cơ bản, SĐT & thêm mới nhân viên], [Đọc + Ghi (`R, I, U`)], [18–36/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`; truy xuất trực tiếp qua `PK`, không có điểm nghẽn.],
+  [*PT-TVP6b*], [Nghỉ việc & đổi chức vụ nhân viên], [Đọc + Ghi (`R, U`)], [1–4/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`, `CHI_NHANH`; kiểm lịch `Đã đặt` tương lai & đóng đợt công tác mở (`RB23`).],
+)
+#set text(size: 10.5pt)
+]
+
 == Ma trận tham chiếu truy vấn – quan hệ và nhận xét
 
-Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu) với *14 nhóm kịch bản chính* (đủ 13 kịch bản lõi `KB1`–`KB9` kèm `CN-TVP`), kèm tổng số kịch bản Đọc/Ghi và đặc tính tải làm cơ sở cho bước phân tích truy vấn kế tiếp:
+Ma trận dưới đây tổng hợp trực tiếp từ 16 mẫu phân tích truy vấn ở Mục 5.3, ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu) với *14 nhóm kịch bản chính* (đủ 13 kịch bản lõi `KB1`–`KB9` kèm `CN-TVP`), kèm tổng số kịch bản Đọc/Ghi và đặc tính tải làm cơ sở đề xuất giải pháp vật lý ở Mục 5.5:
 
 #let mhead(txt) = table.cell(fill: luma(228), align: center)[*#txt*]
 #let mcell(txt) = {
@@ -171,7 +180,7 @@ Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu
   align(left)[`DICH_VU` (5)], mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell(""), mcell("R"), [1/0], [Bảng nhỏ (RAM)],
 )
 #set text(size: 8.5pt)
-*Chú giải:* Ô xanh = chỉ đọc (`R`); ô vàng = có ghi (`I`/`U`/`D`); cột `R/W` = số kịch bản Đọc / Ghi (in đậm khi bảng có từ 3 kịch bản ghi). Ngoài 14 nhóm trên, `BL-TV1` đọc `HOI_VIEN` theo `SDT`, `BL-TV5` đọc 20 giao dịch điểm gần nhất trên `LICH_SU_DIEM`, và 7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1–6b`, đọc/ghi trên `LICH_HEN_PT`, `NHAN_VIEN`, `LICH_SU_CONG_TAC`) được tóm tắt tại Mục 5.4.
+*Chú giải:* Ô xanh = chỉ đọc (`R`); ô vàng = có ghi (`I`/`U`/`D`); cột `R/W` = số kịch bản Đọc / Ghi (in đậm khi bảng có từ 3 kịch bản ghi). Ngoài 14 nhóm trên, `BL-TV1` đọc `HOI_VIEN` theo `SDT`, `BL-TV5` đọc 20 giao dịch điểm gần nhất trên `LICH_SU_DIEM`, và 7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1–6b`, đọc/ghi trên `LICH_HEN_PT`, `NHAN_VIEN`, `LICH_SU_CONG_TAC`) được tóm tắt tại Mục 5.3.
 #set text(size: 10.5pt)
 
 === Nhận xét từ ma trận tham chiếu
@@ -189,38 +198,6 @@ Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu
 3. *10 bảng hồ sơ và danh mục:*
    - `HOI_VIEN` (*80.000 dòng*) vừa bị cập nhật thường xuyên ở `KB7`/`KB8`/`KB9`, vừa bị tra cứu theo `SDT` ở quầy lễ tân (`BL-TV1`).
    - 9 bảng nhỏ (`5–148` dòng) nằm trọn trong 1–3 trang RAM nên không cần tối ưu truy xuất phụ; riêng `TON_KHO` (`72` dòng) chịu 3 kịch bản ghi nên trọng tâm là xử lý đồng thời.
-
-== Mẫu phân tích truy vấn và nhận xét
-
-Mục này trình bày *16 Mẫu phân tích truy vấn* theo biểu mẫu chuẩn Chương 7, bao phủ *13 kịch bản lõi* (`KB1`–`KB9`) và *3 truy vấn phụ tải lớn* (`BL-TV1`, `BL-TV5`, `CN-TVP2`), kèm bảng tóm tắt *7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1`–`PT-TVP6b`)* ở cuối mục. Toàn bộ 16 mẫu phân tích chi phí truy xuất trực tiếp trên *lược đồ quan hệ thuần* từ Chương 4 (chỉ có khóa chính `PK` và khóa ứng viên `UQ`, chưa thiết kế bất kỳ chỉ mục phụ hay phân vùng dữ liệu nào) nhằm chỉ rõ các điểm nghẽn đọc – ghi làm đầu vào cho bước đề xuất giải pháp vật lý ở Mục 5.5.
-
-*Quy ước biểu mẫu:*
-- Khối lượng quan hệ (`KL`) lấy thống nhất theo bộ benchmark ở Mục 5.1.2 (`CHECK_IN: 6.423.103`, `HOA_DON: 163.872`, `LICH_SU_DIEM: 174.086`, `LICH_HEN_PT: 160.061`, `HOI_VIEN: 80.000`, ...).
-- Câu lệnh SQL trong từng mẫu là *bản rút gọn* các bước truy xuất chính từ thủ tục cài đặt tương ứng (`db/02_procs_*.sql`, `db/proc_FL-05-06-07.sql`).
-- Trong *Đồ thị con đường truy xuất*: nút xanh-xám `[R]` là chỉ đọc, nút vàng `[I/U]` là có ghi; mũi tên đậm là điểm bắt đầu; `→` là quan hệ đến-1 và `↠` là đến-nhiều kèm `(min, avg, max)`.
-- Bảng *Thông số về truy xuất* thể hiện số dòng phải quét trên lược đồ quan hệ thuần (chưa có chỉ mục hiệu năng, chỉ mục lọc hay phân vùng); biểu mẫu đầy đủ của các truy vấn phụ còn lại lưu trong thư mục `docs/` (gồm `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx`).
-
-#include "phase2_query_forms.typ"
-
-#block(breakable: false)[
-*Tóm tắt 7 truy vấn phụ phân hệ Lịch hẹn PT & Quản lý nhân sự (`PT-TVP1`–`PT-TVP6b`):*
-Ngoài 6 kịch bản lõi (`KB3.1–KB4.3*`) trình bày đầy đủ ở trên, đặc tả phân hệ PT/QLNS trong `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx` gồm 7 truy vấn phụ (trong đó có 3 nghiệp vụ ghi `PT-TVP3`, `PT-TVP6a`, `PT-TVP6b`) cần được xét cùng lúc khi cân bằng chi phí đọc – ghi ở Mục 5.5:
-
-#set text(size: 8.2pt)
-#table(
-  columns: (0.85fr, 1.55fr, 0.72fr, 0.95fr, 2.35fr),
-  align: (left, left, center, left, left),
-  table.header([*Mã TVP*], [*Nghiệp vụ*], [*Đọc / Ghi*], [*Tần suất*], [*Bảng tác động & Yêu cầu cân nhắc cho thiết kế vật lý*]),
-  [*PT-TVP1*], [Tra cứu danh sách PT khả dụng theo CN & khung giờ], [Chỉ đọc (`R`)], [300–500/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`; lọc lịch `Đã đặt` theo `(MaPT, NgayGioTap)` cùng điều kiện với `KB3.1`.],
-  [*PT-TVP2*], [Tra cứu lịch hẹn PT (theo CN / PT / Hội viên)], [Chỉ đọc (`R`)], [300–500/ngày], [`LICH_HEN_PT`, `HOI_VIEN`, `NHAN_VIEN`; lọc theo `(MaCN, NgayGioTap)` hoặc `(MaPT/MaHV, NgayGioTap)` ở trạng thái `Đã đặt`.],
-  [*PT-TVP3*], [Đánh giá buổi tập PT đã hoàn thành (`DanhGia` 1–5)], [Đọc + Ghi (`R, U`)], [100–300/ngày], [`LICH_HEN_PT` (tìm theo `PK` và `UPDATE DanhGia`); cần tránh đính kèm `DanhGia` vào các cấu trúc tăng tốc đọc trên bảng này để không tăng chi phí ghi.],
-  [*PT-TVP4*], [Tra cứu lịch sử công tác của nhân viên], [Chỉ đọc (`R`)], [10–15/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `CHI_NHANH`; lọc theo khóa ứng viên `(MaNV, TuLuc)` (bảng chỉ 148 dòng, nằm trọn RAM).],
-  [*PT-TVP5*], [Báo cáo hiệu suất HLV (số buổi & điểm đánh giá TB)], [Chỉ đọc (`R`)], [5–10/ngày], [`LICH_HEN_PT`, `NHAN_VIEN`; tần suất thấp, đọc cột `DanhGia` theo chi nhánh/kỳ — cần cân nhắc tránh tạo cấu trúc riêng gây nặng thao tác ghi.],
-  [*PT-TVP6a*], [Cập nhật lương cơ bản, SĐT & thêm mới nhân viên], [Đọc + Ghi (`R, I, U`)], [18–36/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`; truy xuất trực tiếp qua `PK`, không có điểm nghẽn.],
-  [*PT-TVP6b*], [Nghỉ việc & đổi chức vụ nhân viên], [Đọc + Ghi (`R, U`)], [1–4/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`, `CHI_NHANH`; kiểm lịch `Đã đặt` tương lai & đóng đợt công tác mở (`RB23`).],
-)
-#set text(size: 10.5pt)
-]
 
 == Đề xuất giải pháp vật lý và cài đặt
 
@@ -245,16 +222,16 @@ Kết quả kiểm tra vật lý (`sys.dm_db_index_physical_stats(..., 'SAMPLED'
 )
 #set text(size: 10.5pt)
 
-Song song đó, *5 Filtered Unique Index* trong `db/01_schema.sql` bắt buộc tồn tại ở cả Baseline và Tuned để bảo vệ toàn vẹn dưới đồng thời:
+Song song đó, *5 Filtered Unique Index* trong DDL lược đồ bắt buộc tồn tại ở cả Baseline và Tuned để bảo vệ toàn vẹn dưới đồng thời:
 1. `UX_HOI_VIEN_CCCD` trên `HOI_VIEN (CCCD) WHERE CCCD IS NOT NULL` (`RB01`).
 2. `UX_LICH_SU_CONG_TAC_DotMo` trên `LICH_SU_CONG_TAC (MaNV) WHERE DenLuc IS NULL` (`RB23`, `133` dòng).
 3. `UX_CHECK_IN_LuotMo` trên `CHECK_IN (MaHV) WHERE ThoiGianRa IS NULL ON [PRIMARY]` (`RB10`, `12` dòng / `0,02 MB`).
 4. `UX_LICH_HEN_PT_CaHLV` trên `LICH_HEN_PT (MaPT, NgayGioTap) WHERE TrangThai = N'Đã đặt'` (`RB12`, `1.295` dòng / `0,09 MB`).
 5. `UX_LICH_HEN_PT_CaHoiVien` trên `LICH_HEN_PT (MaHV, NgayGioTap) WHERE TrangThai = N'Đã đặt'` (`RB12`, `1.295` dòng / `0,09 MB`).
 
-=== Cài đặt Chỉ mục Nonclustered (`db/04_indexes.sql`) và đối chiếu Kế hoạch thực thi
+=== Cài đặt Chỉ mục Nonclustered và đối chiếu Kế hoạch thực thi
 
-Cấu hình *Tuned* hợp nhất đúng *6 Nonclustered Index (`I1`–`I6`)* với tổng dung lượng bổ sung *`301,2 MB`*. Dưới đây là chi tiết cài đặt và đối chiếu *Actual Execution Plan* (trích trực tiếp từ các tệp `.sqlplan` xuất trên SSMS trong `bench/`) cho từng chỉ mục:
+Cấu hình *Tuned* hợp nhất đúng *6 Nonclustered Index (`I1`–`I6`)* với tổng dung lượng bổ sung *`301,2 MB`*. Dưới đây là chi tiết cài đặt và đối chiếu *Actual Execution Plan* (trích trực tiếp từ SSMS) cho từng chỉ mục:
 
 #set text(size: 8.3pt)
 #table(
@@ -302,8 +279,8 @@ WHERE h.MaHV = @MaHV AND h.TrangThai = N'Đã thanh toán' AND d.MaDV = @MaDV;
 #ssms-pair(
   "figures/KB1_baseline.png",
   "figures/KB1_Tuned.png",
-  [Baseline (`KB1_Baseline.sqlplan`): `Clustered Index Scan [HOA_DON].[PK_HOA_DON]` (`92%`, đọc `163.876` dòng, `I/O Cost = 2,01876`, `19 ms`, cảnh báo Missing Index `98,2%`)],
-  [Có `I1` (`KB1_Tuned.sqlplan`): `Index Seek [HOA_DON].[IX_HOA_DON_MaHV_TrangThai]` (`8%`, đọc `2` dòng, `I/O Cost = 0,003125`, `0 ms`, hết cảnh báo Missing Index)],
+  [Baseline: `Clustered Index Scan [HOA_DON].[PK_HOA_DON]` (`92%`, đọc `163.876` dòng, `I/O Cost = 2,01876`, `19 ms`, cảnh báo Missing Index `98,2%`)],
+  [Có `I1`: `Index Seek [HOA_DON].[IX_HOA_DON_MaHV_TrangThai]` (`8%`, đọc `2` dòng, `I/O Cost = 0,003125`, `0 ms`, hết cảnh báo Missing Index)],
   [Actual Execution Plan của `KB1` trước và sau khi áp dụng chỉ mục `I1`],
   width: 96%,
 )
@@ -322,7 +299,7 @@ CREATE NONCLUSTERED INDEX IX_CHECK_IN_MaCN_ThoiGianVao
 EXEC dbo.usp_BaoCao_LapDayTheoGio @MaCN = 'CN01', @NgayBaoCao = '2026-12-01';
 ```
 #plan-compare(
-  "I2 trên KB5 (KB5_1_Unpart_Baseline.sqlplan vs KB5_2_Unpart_CoveringIdx.sqlplan)",
+  "I2 trên KB5 (Baseline vs Covering Index)",
   "Clustered Index Seek [CHECK_IN].[CX_CHECK_IN_ThoiGianVao]",
   "Index Seek [CHECK_IN].[IX_CHECK_IN_MaCN_ThoiGianVao] (Covering)",
   "74.676.888 dòng đọc (trộn 12 chi nhánh)",
@@ -336,7 +313,7 @@ EXEC dbo.usp_BaoCao_LapDayTheoGio @MaCN = 'CN01', @NgayBaoCao = '2026-12-01';
   "Giảm 15,89 giây thời gian thực thi và giảm 668.784 logical reads mà không phát sinh Key Lookup vào bảng chính."
 )
 
-#ssms-pair("figures/kb5_c1_baseline.png", "figures/kb5_c3_covering_idx.png", [C1 Baseline (`KB5_1_Unpart_Baseline.sqlplan`): `Clustered Index Seek CX_CHECK_IN_ThoiGianVao`, đọc `74.676.888` dòng, `700.116` LR, gợi ý Missing Index Impact `77,85`], [C3 Tuned + `I2` (`KB5_2_Unpart_CoveringIdx.sqlplan`): `Index Seek IX_CHECK_IN_MaCN_ThoiGianVao`, đọc `5.987.340` dòng, `31.332` LR (`-668.784` LR), `0` Key Lookup], [Actual Execution Plan SSMS — Hiệu quả Covering Index `I2` trên `KB5` (`CN01`, biên tháng `2026-12-01`)])
+#ssms-pair("figures/kb5_c1_baseline.png", "figures/kb5_c3_covering_idx.png", [C1 Baseline: `Clustered Index Seek CX_CHECK_IN_ThoiGianVao`, đọc `74.676.888` dòng, `700.116` LR, gợi ý Missing Index Impact `77,85`], [C3 Tuned + `I2`: `Index Seek IX_CHECK_IN_MaCN_ThoiGianVao`, đọc `5.987.340` dòng, `31.332` LR (`-668.784` LR), `0` Key Lookup], [Actual Execution Plan SSMS — Hiệu quả Covering Index `I2` trên `KB5` (`CN01`, biên tháng `2026-12-01`)])
 
 ==== Kịch bản Index 3 (`I3`): Tính hoa hồng tháng và đối soát công tác PT (`KB4.1`, `KB4.3*`)
 
@@ -352,7 +329,7 @@ CREATE NONCLUSTERED INDEX IX_LICH_HEN_PT_HoanThanh_NgayGioTap
 EXEC dbo.usp_PT_DoiSoatLichSuCongTac @Thang = 11, @Nam = 2026;
 ```
 #plan-compare(
-  "I3 trên KB4.3* & KB4.1 (FL17_Baseline_All.sqlplan vs FL17_Tuned_All.sqlplan)",
+  "I3 trên KB4.3* & KB4.1 (Baseline vs Tuned)",
   "Clustered Index Scan [LICH_HEN_PT].[PK_LICH_HEN_PT]",
   "Index Seek [LICH_HEN_PT].[IX_LICH_HEN_PT_HoanThanh_NgayGioTap]",
   "160.061 dòng (toàn bảng)",
@@ -373,13 +350,13 @@ EXEC dbo.usp_PT_DoiSoatLichSuCongTac @Thang = 11, @Nam = 2026;
   supplement: [Hình],
 )
 
-#ep-fig("figures/ep_pt_kb41_baseline.png", [Actual Execution Plan SSMS — `KB4.1` (Query 8) trước tối ưu (`FL17_Baseline_All.sqlplan`): `Clustered Index Scan [PK_LICH_HEN_PT]` đọc `160.061` dòng, `Estimated Subtree Cost = 1,75787`, kèm cảnh báo Missing Index])
+#ep-fig("figures/ep_pt_kb41_baseline.png", [Actual Execution Plan SSMS — `KB4.1` (Query 8) trước tối ưu: `Clustered Index Scan [PK_LICH_HEN_PT]` đọc `160.061` dòng, `Estimated Subtree Cost = 1,75787`, kèm cảnh báo Missing Index])
 
-#ep-fig("figures/ep_pt_kb41_tuned.png", [Actual Execution Plan SSMS — `KB4.1` (Query 8) sau tối ưu `I3` (`FL17_Tuned_All.sqlplan`): `Index Seek [IX_LICH_HEN_PT_HoanThanh_NgayGioTap]` đọc `12.708` dòng, `0` Key Lookup, `Estimated Subtree Cost = 0,129991`])
+#ep-fig("figures/ep_pt_kb41_tuned.png", [Actual Execution Plan SSMS — `KB4.1` (Query 8) sau tối ưu `I3`: `Index Seek [IX_LICH_HEN_PT_HoanThanh_NgayGioTap]` đọc `12.708` dòng, `0` Key Lookup, `Estimated Subtree Cost = 0,129991`])
 
-#ep-fig("figures/ep_pt_kb43_baseline.png", [Actual Execution Plan SSMS — `KB4.3*` (Query 12) trước tối ưu (`FL17_Baseline_All.sqlplan`): `Clustered Index Scan [PK_LICH_HEN_PT]` chiếm `44%` chi phí toàn truy vấn (`160.061` dòng đọc, `0,021 s`)])
+#ep-fig("figures/ep_pt_kb43_baseline.png", [Actual Execution Plan SSMS — `KB4.3*` (Query 12) trước tối ưu: `Clustered Index Scan [PK_LICH_HEN_PT]` chiếm `44%` chi phí toàn truy vấn (`160.061` dòng đọc, `0,021 s`)])
 
-#ep-fig("figures/ep_pt_kb43_tuned.png", [Actual Execution Plan SSMS — `KB4.3*` (Query 12) sau tối ưu `I3` (`FL17_Tuned_All.sqlplan`): `Index Seek [IX_LICH_HEN_PT_HoanThanh_NgayGioTap]` giảm còn `6%` chi phí (`12.708` dòng đọc, `0,001 s`, `0` Key Lookup)])
+#ep-fig("figures/ep_pt_kb43_tuned.png", [Actual Execution Plan SSMS — `KB4.3*` (Query 12) sau tối ưu `I3`: `Index Seek [IX_LICH_HEN_PT_HoanThanh_NgayGioTap]` giảm còn `6%` chi phí (`12.708` dòng đọc, `0,001 s`, `0` Key Lookup)])
 
 ==== Kịch bản Index 4 (`I4`): Đọc biến động điểm theo hóa đơn khi thanh toán & hủy (`KB7`, `KB8`)
 
@@ -392,7 +369,7 @@ CREATE NONCLUSTERED INDEX IX_LICH_SU_DIEM_MaHD
     WHERE MaHD IS NOT NULL;
 ```
 #plan-compare(
-  "I4 trên KB7d (C0_Baseline_KB7d.sqlplan vs C2_Nhom1_KB8moi_KB7d.sqlplan)",
+  "I4 trên KB7d (Baseline vs Tuned)",
   "Clustered Index Scan [LICH_SU_DIEM].[PK_LICH_SU_DIEM]",
   "Index Seek [LICH_SU_DIEM].[IX_LICH_SU_DIEM_MaHD] (Covering)",
   "174.086 dòng (toàn bảng)",
@@ -406,7 +383,7 @@ CREATE NONCLUSTERED INDEX IX_LICH_SU_DIEM_MaHD
   "Giảm 21,1–26,1 ms ở MỖI lần thanh toán hóa đơn (tiết kiệm ~3,3 triệu trang đọc/ngày trên toàn chuỗi)."
 )
 
-#ssms-pair("figures/plan_kb7d_truoc.png", "figures/plan_kb7d_sau.png", [Baseline: Clustered Index Scan trên `PK_LICH_SU_DIEM`, `2.215` logical reads], [Có `I4`: Index Seek trên `IX_LICH_SU_DIEM_MaHD`, `3` logical reads], [Execution plan trên SSMS của câu đọc điểm theo hóa đơn (`KB7d`), lấy từ lượt đo riêng câu này (`D0_Baseline_KB7d_DiemTheoHD.sqlplan`, `D1_DeXuat_KB7d_DiemTheoHD.sqlplan`), hóa đơn mẫu có `2` dòng điểm])
+#ssms-pair("figures/plan_kb7d_truoc.png", "figures/plan_kb7d_sau.png", [Baseline: Clustered Index Scan trên `PK_LICH_SU_DIEM`, `2.215` logical reads], [Có `I4`: Index Seek trên `IX_LICH_SU_DIEM_MaHD`, `3` logical reads], [Execution plan trên SSMS của câu đọc điểm theo hóa đơn (`KB7d`), hóa đơn mẫu có `2` dòng điểm])
 
 ==== Kịch bản Index 5 (`I5`): Xem 20 giao dịch điểm gần nhất của hội viên (`BL-TV5`)
 
@@ -422,7 +399,7 @@ SELECT TOP (20) ThoiDiem, Loai, SoDiem, MaHD
 FROM dbo.LICH_SU_DIEM WHERE MaHV = @MaHV ORDER BY ThoiDiem DESC;
 ```
 #plan-compare(
-  "I5 trên BL-TV5 (C0_Baseline_TV5_LichSuDiem.sqlplan vs C2_Nhom1_KB8moi_TV5_LichSuDiem.sqlplan)",
+  "I5 trên BL-TV5 (Baseline vs Tuned)",
   "Clustered Index Scan [PK_LICH_SU_DIEM] + TopN Sort",
   "Index Seek [IX_LICH_SU_DIEM_MaHV_ThoiDiem] (0 Sort, 0 Lookup)",
   "174.086 dòng",
@@ -449,7 +426,7 @@ CREATE NONCLUSTERED INDEX IX_HOI_VIEN_SDT ON dbo.HOI_VIEN (SDT);
 SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
 ```
 #plan-compare(
-  "I6 trên BL-TV1 (C0_Baseline_TV1_SDT.sqlplan vs C2_Nhom1_KB8moi_TV1_SDT.sqlplan)",
+  "I6 trên BL-TV1 (Baseline vs Tuned)",
   "Clustered Index Scan [HOI_VIEN].[PK_HOI_VIEN]",
   "Index Seek [IX_HOI_VIEN_SDT] + Key Lookup [PK_HOI_VIEN]",
   "80.000 dòng",
@@ -472,7 +449,7 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
   columns: (1.85fr, 0.78fr, 3.25fr),
   align: (left, right, left),
   table.header([*Ứng viên đã đo / khảo sát*], [*Kích thước*], [*Lý do loại bỏ & bằng chứng thực nghiệm*]),
-  [`CHECK_IN (MaGoiDaMua)`], [199,39 MB], [Tạo mất `8,57 s`, tăng chi phí ghi cho `20.000` check-in/ngày và thêm 1 non-aligned index chỉ cho `KB8` (`15` lần/ngày). Thay bằng tối ưu câu lệnh `KB8`: thêm `c.ThoiGianVao >= @KichHoatSomNhat` để seek `CX_CHECK_IN_ThoiGianVao` (`C0_Baseline_KB8_CHECKIN.sqlplan` đọc `6.423.103` dòng / `60.217` LR / `1.436 ms` $arrow$ `C2_Nhom1_KB8moi_KB8_CHECKIN_TuNgayTT.sqlplan` đọc `57.892` dòng / `546` LR / `12,26 ms`).],
+  [`CHECK_IN (MaGoiDaMua)`], [199,39 MB], [Tạo mất `8,57 s`, tăng chi phí ghi cho `20.000` check-in/ngày và thêm 1 non-aligned index chỉ cho `KB8` (`15` lần/ngày). Thay bằng tối ưu câu lệnh `KB8`: thêm `c.ThoiGianVao >= @KichHoatSomNhat` để seek `CX_CHECK_IN_ThoiGianVao` (từ đọc `6.423.103` dòng / `60.217` LR / `1.436 ms` xuống `57.892` dòng / `546` LR / `12,26 ms`).],
   [`LICH_HEN_PT (MaGoiDaMua)`], [8,77 MB], [Chỉ phục vụ `KB8` hiếm gặp (quét hiện tại chỉ mất `25–29 ms`), nhưng làm tăng chi phí ghi cho mọi lượt đặt/hủy lịch PT (`KB3.1`/`KB3.2`).],
   [`LICH_HEN_PT (MaCN, NgayGioTap) INCLUDE (4 cột)` (`H3`)], [Không tạo], [Không lọc `TrangThai`, chịu *write penalty* trên mọi `INSERT` (`KB3.1`), `UPDATE TrangThai` (`KB3.2`) và `UPDATE DanhGia` (`PT-TVP3`). Đo đối chứng mục `[6]` `FL-17` (`PT-TVP5` tại `CN02` không có `H3`) quét `160.061` dòng / `2.140` LR chỉ mất `19–29 ms` cho tần suất `8` lần/ngày nên loại bỏ trước khi cài đặt.],
   [`HOI_VIEN (SDT) INCLUDE (HoTen, HangHoiVien, DiemHienCo)`], [5,66 MB], [Đo thực tế trên `D2`: `BL-TV1` không nhanh hơn (`0,02` vs `0,04 ms`), nhưng `UPDATE` điểm/hạng của `KB7` tăng gấp đôi trang đọc (`6` $arrow$ `12` LR).],
@@ -507,7 +484,7 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
 - *Phân tách lô `500` dòng vs. OLTP `1` dòng trên `CHECK_IN.ThoiGianRa` (`I2`):* Kiểm tra chi tiết bằng `SET STATISTICS IO ON` cho thấy trên lô `500` dòng, `Baseline` chạy *Narrow Update Plan* (`0` Worktable) còn `Tuned` chuyển sang *Wide (per-index) Update Plan* phát sinh thêm `2.053` LR cho `Worktable` (Table Spool + Sort theo 12 chi nhánh), đẩy mức chênh lô lên `+10,90` LR/dòng. Ngược lại, khi chạy đúng thao tác check-out OLTP từng lượt (`1` dòng), `Baseline` đọc `3` LR và `Tuned` đọc *`6` LR* (*`+3` LR/lượt*, `0` Worktable) — xác nhận cột `INCLUDE` trên `I2` chỉ cộng thêm đúng `1` lần duyệt B-tree 3 tầng trong vận hành thực tế.
 - *Điểm hòa vốn Đọc vs. Ghi:* Cùng bài đo ghi nhận lợi ích đọc tức thì trên 1 lượt `SELECT`: `I1` (`KB1`) tiết kiệm `-2.729` LR (`2.732` $arrow$ `3`), `I6` (`BL-TV1`) tiết kiệm `-1.755` LR (`1.758` $arrow$ `3`), `I5` (`BL-TV5`) tiết kiệm `-2.215` LR (`2.218` $arrow$ `3`) và `I3` (`KB4.3*`) tiết kiệm `-2.078` LR (`2.152` $arrow$ `74`). Như vậy chỉ cần *`1` lượt đọc* đã bù trọn chi phí ghi cho `250`–`680` dòng cập nhật tương ứng.
 
-=== Cài đặt Phân vùng dữ liệu (`Partitioning` — `db/05_partition.sql`)
+=== Cài đặt Phân vùng dữ liệu (`Partitioning`)
 
 *Lý do chỉ phân vùng bảng `CHECK_IN`:* Mỗi ngày hệ thống ghi nhận khoảng `20.000` lượt check-in (trên `600.000` dòng/tháng; `6.423.103` dòng/năm, `472,30 MB`). Các bảng khác như `HOA_DON` (`21,34 MB`) và `LICH_HEN_PT` (`16,72 MB`) quá nhỏ để hưởng lợi từ phân vùng nên giữ nguyên khối.
 
@@ -524,7 +501,7 @@ SELECT MaHV, HoTen, HangHoiVien, DiemHienCo FROM dbo.HOI_VIEN WHERE SDT = @SDT;
 )
 #set text(size: 10.5pt)
 
-*Lệnh cài đặt phân vùng theo tháng (`RANGE RIGHT`, 15 phân vùng — `db/05_partition.sql`):*
+*Lệnh cài đặt phân vùng theo tháng (`RANGE RIGHT`, 15 phân vùng):*
 - *Aligned (`ON ps_CheckIn_Thang(ThoiGianVao)`):* `CX_CHECK_IN_ThoiGianVao (ThoiGianVao, MaCheckIn)` và `I2` (`IX_CHECK_IN_MaCN_ThoiGianVao`).
 - *Non-aligned toàn cục (`ON [PRIMARY]`):* `PK_CHECK_IN (MaCheckIn)` (`224,57 MB`) và `UX_CHECK_IN_LuotMo (MaHV) WHERE ThoiGianRa IS NULL` (`0,02 MB`).
 
@@ -568,7 +545,7 @@ WHERE ci.MaCN = 'CN01'
   AND ci.ThoiGianVao <  CAST('2026-12-02T00:00:00' AS DATETIME2(0));
 ```
 #plan-compare(
-  "Partition + Aligned I2 (PartitionElim_1_SingleDay_P13.sqlplan & PartitionElim_2_MonthBoundary_P13_P14.sqlplan)",
+  "Partition + Aligned I2 (1 ngày P13 & biên tháng P13–P14)",
   "Baseline CX_CHECK_IN (1 ngày / biên tháng)",
   "Aligned Index Seek I2 trên ps_CheckIn_Thang",
   "Đọc trộn 12 chi nhánh trong khoảng ngày",
@@ -588,21 +565,21 @@ WHERE ci.MaCN = 'CN01'
 
 === Hạ chuẩn có kiểm soát, tối ưu thủ tục, hàm người dùng (UDF), bảo mật và Trigger
 
-- *Hạ chuẩn có kiểm soát:* Hai bảng tổng hợp (`TH_DOANH_THU_NGAY`, `TH_CHI_TIEU_NGAY`) và cột lưu sẵn (`DiemHienCo`, `ChiTieu12Thang`, `HangHoiVien`) được cập nhật trong cùng giao dịch ACID với hóa đơn. Kèm theo là 3 thủ tục đối soát (`usp_DoiSoat_DoanhThuNgay`, `usp_DoiSoatHangTuHoaDon`, `usp_PT_DoiSoatLichSuCongTac`) và job hằng đêm lúc `02:00` (`db/06_jobs_banle.sql`).
-- *Hàm người dùng (`UDF` — `db/03_functions.sql` & `db/proc_FL-05-06-07.sql`):* Cài đặt 3 hàm tránh xử lý từng dòng (*RBAR*) trên SQL Server 2022, nạp tự động qua `docker/init-db.sh`:
+- *Hạ chuẩn có kiểm soát:* Hai bảng tổng hợp (`TH_DOANH_THU_NGAY`, `TH_CHI_TIEU_NGAY`) và cột lưu sẵn (`DiemHienCo`, `ChiTieu12Thang`, `HangHoiVien`) được cập nhật trong cùng giao dịch ACID với hóa đơn. Kèm theo là 3 thủ tục đối soát (`usp_DoiSoat_DoanhThuNgay`, `usp_DoiSoatHangTuHoaDon`, `usp_PT_DoiSoatLichSuCongTac`) và SQL Server Agent job hằng đêm lúc `02:00`.
+- *Hàm người dùng (`UDF`):* Cài đặt 3 hàm tránh xử lý từng dòng (*RBAR*) trên SQL Server 2022:
   + `dbo.fn_FL06_NguonDoanhThuNgay` (*Inline TVF*): tính doanh thu ròng có dấu từ `HOA_DON` + `CHI_TIET_HOA_DON`, dùng chung cho `KB6 (SOURCE)` và đối soát.
   + `dbo.fn_GoiHopLeVaoCong` (*Inline TVF*): lọc gói hợp lệ vào cổng (`RB08`/`RB09`) và ưu tiên gói thường trước vé Spa lẻ; Optimizer bung trực tiếp vào kế hoạch truy vấn.
   + `dbo.fn_TinhHangHoiVien` (*Scalar UDF `WITH SCHEMABINDING`*): quy đổi chi tiêu 12 tháng sang `Platinum`/`Gold`/`Silver` (`RB05`), đủ điều kiện *Scalar UDF Inlining*.
-- *Tối ưu `KB8` (`db/02_procs_banle.sql`):* Dùng `@KichHoatSomNhat = MIN(NgayKichHoat)` để lọc `c.ThoiGianVao >= @KichHoatSomNhat` khi kiểm tra `CHECK_IN`. Nhờ đó `KB8` seek thẳng trên `CX_CHECK_IN_ThoiGianVao` (`0/6,42M` dòng vi phạm; ca `K16` an toàn cả khi giờ check-in trước giờ thanh toán).
+- *Tối ưu `KB8`:* Dùng `@KichHoatSomNhat = MIN(NgayKichHoat)` để lọc `c.ThoiGianVao >= @KichHoatSomNhat` khi kiểm tra `CHECK_IN`. Nhờ đó `KB8` seek thẳng trên `CX_CHECK_IN_ThoiGianVao` (`0/6,42M` dòng vi phạm; ca `K16` an toàn cả khi giờ check-in trước giờ thanh toán).
 - *Vòng đời hết hạn `GOI_DA_MUA` & tránh lock escalation (`FL-07`):*
   + *Chuyển `'Hết hạn'`:* Vé Spa lẻ chuyển ngay khi `SoBuoiConLai` giảm `1` $arrow$ `0` (`usp_CheckIn_VaoCong`). Gói PT chỉ chuyển trong `usp_LichHenPT_ChuyenTrangThai` sau khi hoàn thành/hủy mất buổi với `SoBuoiConLai = 0` và hết lịch `'Đã đặt'` (để giữ quyền hoàn buổi khi hủy sớm $gt.eq 2$ giờ). Gói quá hạn thời gian được quét lô `2.000` dòng/giao dịch bởi `usp_CapNhatGoiHetHan` lúc `02:00`.
-  + *Kiểm tra hiệu lực thực tế & bỏ khóa quét rộng (`db/proc_FL-05-06-07.sql`):* `usp_ChiNhanh_CapNhatThongTinVaDichVu` (`REMOVE`) và `usp_ChiNhanh_DoiTrangThai` kiểm tra cả gói `'Đang hiệu lực'` lẫn `'Chưa kích hoạt'` còn hạn và còn buổi. Các câu `EXISTS` chưa có index trên `GOI_DA_MUA`, `CHECK_IN` và `LICH_HEN_PT` đọc bằng ảnh chụp RCSI (chỉ giữ `UPDLOCK, HOLDLOCK` trên khóa chính `CHI_NHANH`, `CHI_NHANH_DICH_VU`, `CONG_QUET`), tránh *lock escalation* khóa toàn bảng cả 12 chi nhánh.
-- *Bảo mật mức CSDL (khuyến nghị Least Privilege RBAC khi triển khai sản xuất):* Kiến trúc định tuyến toàn bộ thao tác nghiệp vụ qua 21 thủ tục `dbo.usp_*` (kèm kiểm tra phân quyền chi nhánh trong thủ tục như `#50608`, `#51023`), cho phép khi triển khai thực tế chỉ cấp tối thiểu `GRANT EXECUTE` trên `dbo.usp_*` cho tài khoản ứng dụng và không cấp quyền `INSERT`/`UPDATE`/`DELETE` trực tiếp lên bảng gốc. Trong môi trường Docker lab/demo hiện tại (`api/`), ứng dụng kết nối bằng tài khoản `sa` nhằm phục vụ các tiện ích đặt lại fixture, kiểm thử chèn trực tiếp (`Case C`) và đo chi phí CRUD qua `sys.dm_exec_requests`.
-- *Đánh giá Trigger (`docs/trigger-design.md`):* Nhóm *không* dùng trigger để cập nhật bảng tổng hợp vì: (1) dễ phá vỡ thứ tự khóa chống deadlock giữa `KB7`/`KB8` và `KB3.2`; (2) trùng lặp logic đã có trong 21 thủ tục và 5 Filtered Unique Index; (3) cộng thêm chi phí ẩn lên bảng nóng `CHECK_IN`. Mặc định hệ thống chạy *`0` trigger*; 3 *guard trigger* (`#54001`–`#54003`) được tách vào `db/03_triggers.sql` làm lớp bảo vệ tùy chọn chống sửa trực tiếp ngoài thủ tục.
+  + *Kiểm tra hiệu lực thực tế & bỏ khóa quét rộng:* `usp_ChiNhanh_CapNhatThongTinVaDichVu` (`REMOVE`) và `usp_ChiNhanh_DoiTrangThai` kiểm tra cả gói `'Đang hiệu lực'` lẫn `'Chưa kích hoạt'` còn hạn và còn buổi. Các câu `EXISTS` chưa có index trên `GOI_DA_MUA`, `CHECK_IN` và `LICH_HEN_PT` đọc bằng ảnh chụp RCSI (chỉ giữ `UPDLOCK, HOLDLOCK` trên khóa chính `CHI_NHANH`, `CHI_NHANH_DICH_VU`, `CONG_QUET`), tránh *lock escalation* khóa toàn bảng cả 12 chi nhánh.
+- *Bảo mật mức CSDL (khuyến nghị Least Privilege RBAC khi triển khai sản xuất):* Kiến trúc định tuyến toàn bộ thao tác nghiệp vụ qua 21 thủ tục `dbo.usp_*` (kèm kiểm tra phân quyền chi nhánh trong thủ tục như `#50608`, `#51023`), cho phép khi triển khai thực tế chỉ cấp tối thiểu `GRANT EXECUTE` trên `dbo.usp_*` cho tài khoản ứng dụng và không cấp quyền `INSERT`/`UPDATE`/`DELETE` trực tiếp lên bảng gốc. Trong môi trường Docker lab/demo hiện tại, ứng dụng kết nối bằng tài khoản `sa` nhằm phục vụ các tiện ích đặt lại fixture, kiểm thử chèn trực tiếp (`Case C`) và đo chi phí CRUD qua `sys.dm_exec_requests`.
+- *Đánh giá Trigger:* Nhóm *không* dùng trigger để cập nhật bảng tổng hợp vì: (1) dễ phá vỡ thứ tự khóa chống deadlock giữa `KB7`/`KB8` và `KB3.2`; (2) trùng lặp logic đã có trong 21 thủ tục và 5 Filtered Unique Index; (3) cộng thêm chi phí ẩn lên bảng nóng `CHECK_IN`. Mặc định hệ thống chạy *`0` trigger*; 3 *guard trigger* (`#54001`–`#54003`) được tách riêng làm lớp bảo vệ tùy chọn chống sửa trực tiếp ngoài thủ tục.
 
 == Phân tích kết quả đo hiệu năng và kiểm thử đồng thời
 
-Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `benchmark` (`6.423.103` dòng `CHECK_IN`), lưu kèm `.sqlplan` và log `STATISTICS IO/TIME` trong `bench/`. Mọi bảng so sánh ghi rõ *thời gian Trước $arrow$ Sau*, *mức giảm* và *Logical Reads (`LR`)*.
+Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `benchmark` (`6.423.103` dòng `CHECK_IN`), lưu kèm Actual Execution Plan và log `STATISTICS IO/TIME`. Mọi bảng so sánh ghi rõ *thời gian Trước $arrow$ Sau*, *mức giảm* và *Logical Reads (`LR`)*.
 
 === Bảng tổng hợp cải thiện hiệu năng toàn hệ thống
 
@@ -646,14 +623,14 @@ Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `
 #set text(size: 10.5pt)
 
 - *Đạt ngưỡng `< 50 ms`:* `I1` cắt `HOA_DON` từ `2.734` xuống `6` logical reads, kéo trọn vòng `KB1 + KB2` từ `66–69 ms` xuống *`10 ms`* (giảm `56–59 ms`). Việc thêm `I2` trên `CHECK_IN` giữ nguyên `42–45` LR khi check-in/check-out vì `ThoiGianRa` đặt ở `INCLUDE`.
-- *Đường truy cập lượt mở (`KB2` / `KB1`):* Actual Execution Plan (`KB2_OpenVisit_GlobalSeek_Part.sqlplan`, `Subtree Cost = 0,6307`) xác nhận `KB2` seek chỉ mục toàn cục `UX_CHECK_IN_LuotMo` (`Partitioned = False`, `12` dòng) rồi Key Lookup đúng 1 dòng vào phân vùng `P14` (`11` LR, `0–2 ms`); khi không có lượt mở chỉ tốn `4` LR. Điều kiện lọc `MaHV` *không có partition elimination theo ngày*.
+- *Đường truy cập lượt mở (`KB2` / `KB1`):* Actual Execution Plan (`Subtree Cost = 0,6307`) xác nhận `KB2` seek chỉ mục toàn cục `UX_CHECK_IN_LuotMo` (`Partitioned = False`, `12` dòng) rồi Key Lookup đúng 1 dòng vào phân vùng `P14` (`11` LR, `0–2 ms`); khi không có lượt mở chỉ tốn `4` LR. Điều kiện lọc `MaHV` *không có partition elimination theo ngày*.
 
 #ssms-pair(
   "figures/KB2_global_seek.jpg",
   "figures/KB2_key_lookup.jpg",
   [Global Seek trên `UX_CHECK_IN_LuotMo` (`ON [PRIMARY]`): đọc đúng `1` dòng (`I/O Cost = 0,003125`, `Elapsed: 0 ms`)],
   [Key Lookup vào `CX_CHECK_IN_ThoiGianVao`: `Partitioned = True`, `Actual Partition Count = 1` (seek thẳng `PtnId1000`, đọc `1` dòng, `0 ms`)],
-  [Actual Execution Plan của `KB2` trên `FitLifeHubPartitioned` (`KB2_OpenVisit_GlobalSeek_Part.sqlplan`): seek chỉ mục lọc toàn cục rồi Key Lookup đúng 1 phân vùng],
+  [Actual Execution Plan của `KB2` trên `FitLifeHubPartitioned`: seek chỉ mục lọc toàn cục rồi Key Lookup đúng 1 phân vùng],
   width: 94%,
 )
 
@@ -685,7 +662,7 @@ Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `
 2. *Partition Elimination chính xác khi có cận dưới thời gian (`KB5b`, `CN-TVP2`):* Truy vấn 1 ngày đọc đúng *1 phân vùng (`P13`)* (`12` LR, `1 ms`); truy vấn qua biên tháng đọc đúng *2 phân vùng (`P13..P14`)* (`24` LR, `2 ms`).
 3. *Khuyến nghị tối ưu thêm cho `usp_BaoCao_LapDayTheoGio`:* Khi chạy song song `DOP = 8`, `Index Seek` trong CTE `LuotLienQuan` bị lặp 8 lần (`19.808 = 8 × 2.476` LR) kèm `Table Spool` (`Worktable = 25.360` LR). Tách bảng tạm `#LuotLienQuan` hoặc thêm `OPTION (MAXDOP 1)` sẽ triệt tiêu toàn bộ `25.360` Worktable reads và giảm thêm `17.332` reads trên `CHECK_IN`.
 
-#ssms-pair("figures/kb5_c4_part_covering.png", "figures/kb5_sp_dop8_spool.png", [C4 Tuned Partitioned + Aligned `I2` (`KB5_3_Part_CoveringIdx.sqlplan`): truy cập `14` phân vùng (`1..14`), `Actual Scans = 168` (`12 × 14`), `31.716` LR], [KB5-SP chạy song song `DOP = 8` (`C3_KB5_SP_2026-11-15.sqlplan`): `Index Seek` bị lặp `Number of Executions = 8` kèm `Table Spool` (`25.360` Worktable LR)], [Actual Execution Plan SSMS — Phân tích chuyên sâu `C4` (không cận dưới ngày) và điểm tối ưu `DOP = 8` trong `usp_BaoCao_LapDayTheoGio` (`FL-19` / `FL-27`)])
+#ssms-pair("figures/kb5_c4_part_covering.png", "figures/kb5_sp_dop8_spool.png", [C4 Tuned Partitioned + Aligned `I2`: truy cập `14` phân vùng (`1..14`), `Actual Scans = 168` (`12 × 14`), `31.716` LR], [KB5-SP chạy song song `DOP = 8`: `Index Seek` bị lặp `Number of Executions = 8` kèm `Table Spool` (`25.360` Worktable LR)], [Actual Execution Plan SSMS — Phân tích chuyên sâu `C4` (không cận dưới ngày) và điểm tối ưu `DOP = 8` trong `usp_BaoCao_LapDayTheoGio` (`FL-19` / `FL-27`)])
 
 === Phân tích phân hệ Chi nhánh & Báo cáo doanh thu (`KB6` — `FL-19` / `FL-27`)
 
@@ -704,7 +681,7 @@ Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `
 )
 #set text(size: 10.5pt)
 
-#ssms-pair("figures/kb6_source_12m.png", "figures/kb6_summary_1m_all.png", [Đường `SOURCE` 12 tháng toàn chuỗi (`C3_KB6_Source_12m_All.sqlplan`): 2 nhánh scan `HOA_DON` + `CHI_TIET_HOA_DON`, 2 `Merge Join` + 2 `Hash Match`, tổng `8.987` LR (`2.796 ms`)], [Đường `SUMMARY` (`C3_KB6_Summary_1m_All_PK.sqlplan`, ca `3C` 1 tháng toàn chuỗi): `Clustered Index Seek PK_TH_DOANH_THU_NGAY`, `5` LR (`2 ms` tổng cả truy vấn); ca `3D` 12 tháng cùng dạng Seek chỉ tốn `55` LR (`19 ms`)], [Actual Execution Plan SSMS — So sánh `KB6` giữa hóa đơn gốc có dấu (`SOURCE`) và bảng tổng hợp `TH_DOANH_THU_NGAY` (`SUMMARY`)])
+#ssms-pair("figures/kb6_source_12m.png", "figures/kb6_summary_1m_all.png", [Đường `SOURCE` 12 tháng toàn chuỗi: 2 nhánh scan `HOA_DON` + `CHI_TIET_HOA_DON`, 2 `Merge Join` + 2 `Hash Match`, tổng `8.987` LR (`2.796 ms`)], [Đường `SUMMARY` (ca `3C` 1 tháng toàn chuỗi): `Clustered Index Seek PK_TH_DOANH_THU_NGAY`, `5` LR (`2 ms` tổng cả truy vấn); ca `3D` 12 tháng cùng dạng Seek chỉ tốn `55` LR (`19 ms`)], [Actual Execution Plan SSMS — So sánh `KB6` giữa hóa đơn gốc có dấu (`SOURCE`) và bảng tổng hợp `TH_DOANH_THU_NGAY` (`SUMMARY`)])
 
 ==== Quy trình đối soát bảo vệ không deadlock (`dbo.usp_DoiSoat_DoanhThuNgay`)
 
@@ -716,7 +693,7 @@ Số liệu dưới đây đo trực tiếp trên *SQL Server 2022* với bộ `
 
 === Phân tích phân hệ Lịch hẹn PT & Nhân sự (`KB3`, `KB4` — `FL-17`)
 
-Thử nghiệm `FL-17` được chạy tự động qua `bench/run_FL17_benchmark.ps1` (`bench/FL17_pt_qlns_index_benchmark.sql`) trên SQL Server cục bộ (`FitLifeHub`, `160.061` dòng `LICH_HEN_PT`), gồm 1 lượt warm-up và ghi nhận lượt 2 (warm cache; do chỉ đo 1 lượt sau warm-up, sai khác vài mili-giây ở các truy vấn không chịu tác động của `I3` là nhiễu đo tự nhiên) kèm 2 tệp Actual Execution Plan xuất từ SSMS (`bench/plans/FL17_Baseline_All.sqlplan` và `bench/plans/FL17_Tuned_All.sqlplan`). Vì tải cao điểm đặt lịch PT chỉ `67` lượt/giờ (rất thấp so với `3.500` lượt/giờ của `KB1`), phân hệ tập trung đo I/O, *write penalty* (`FL-17` & lô `500` dòng ở Mục 5.5.2.8) và kiểm thử tranh chấp đồng thời (`FL-09`/`FL-10`) thay vì đường cong tải `c = 50`:
+Thử nghiệm `FL-17` được chạy tự động trên SQL Server cục bộ (`FitLifeHub`, `160.061` dòng `LICH_HEN_PT`), gồm 1 lượt warm-up và ghi nhận lượt 2 (warm cache; do chỉ đo 1 lượt sau warm-up, sai khác vài mili-giây ở các truy vấn không chịu tác động của `I3` là nhiễu đo tự nhiên) kèm Actual Execution Plan Baseline và Tuned xuất từ SSMS. Vì tải cao điểm đặt lịch PT chỉ `67` lượt/giờ (rất thấp so với `3.500` lượt/giờ của `KB1`), phân hệ tập trung đo I/O, *write penalty* (`FL-17` & lô `500` dòng ở Mục 5.5.2.8) và kiểm thử tranh chấp đồng thời (`FL-09`/`FL-10`) thay vì đường cong tải `c = 50`:
 
 #set text(size: 8.3pt)
 #table(
@@ -743,9 +720,9 @@ Thử nghiệm `FL-17` được chạy tự động qua `bench/run_FL17_benchmar
 - *Hiệu quả trên `KB4.1` và `KB4.3*`:* Cả 4 phép đo chuyển từ `Clustered Index Scan` (`160.061` dòng, `2.140` LR) sang `Filtered Covering Index Seek` trên `I3` (`12.708` dòng, *`73` LR, `-96,6%`*, `0` Key Lookup). Với `KB4.3*`, tổng reads giảm `2.146` $arrow$ *`79`* (`-96,3%`), thời gian giảm `28` $arrow$ *`15 ms`* (`SELECT`) và `32` $arrow$ *`21 ms`* (`SP`), xác nhận `0` dòng lệch.
 - *Phần I/O còn lại của `KB4.1`:* Tổng `3.722` LR còn lại nằm ở bước join sang `GOI_DA_MUA` (`1.725` LR) và `CHI_TIET_HOA_DON` (`1.718` LR). Do đó trên warm cache, `I3` chủ yếu cải thiện I/O và CPU ở nhánh đọc `LICH_HEN_PT` (`2.140` $arrow$ `73` LR; CPU nhánh đọc giảm từ `26 ms` xuống `2 ms`), còn tổng thời gian thực thi giảm nhẹ (`168` $arrow$ `166 ms`); để giảm sâu thêm thời gian tổng cần chốt bảng tổng hợp hoa hồng tháng (xem Mục 5.6.4.3).
 - *Write Penalty bằng `0` trên 3 luồng ghi nóng:* `KB3.1` `INSERT` (`7` $arrow$ `7`), `KB3.2` `Hủy` (`7` $arrow$ `7`) và `PT-TVP3` `UPDATE DanhGia` (`3` $arrow$ `3`) đều tăng *`+0` LR* nhờ lọc `WHERE TrangThai = N'Đã hoàn thành'` và không `INCLUDE (DanhGia)`. Riêng `KB3.2` chuyển `Đã hoàn thành` chỉ tăng `+3` LR (`0 ms`).
-- *Các truy vấn đối chứng (`KB4.2`, `PT-TVP5`, `KB8`):* Cả ba chạy rất hiếm và chỉ mất vài chục mili-giây (`KB4.2`: `2.075` LR, chênh `14` vs `35 ms` là nhiễu đo 1 lượt vì `I3` không tác động). Riêng trên `KB4.2` (`FL17_Baseline_All.sqlplan`, Stmt 15), SQL Server chọn `Clustered Index Scan` (`155.020` dòng) thay vì seek `UX_LICH_HEN_PT_CaHLV` do 3 tham số `@KB42_MaPT`, `@KB42_MaCN`, `@KB42_Moc` là biến cục bộ (không *parameter sniffing*), `UX_CaHLV` không chứa `MaCN` (phải *Key Lookup*) và `EXISTS` áp dụng mục tiêu dừng sớm (`EstRows = 1`). Vì `KB4.2` chỉ chạy `5–10` lần/tháng, nhóm chủ động không thêm chỉ mục phụ để bảo vệ tốc độ đặt lịch `KB3.1`.
+- *Các truy vấn đối chứng (`KB4.2`, `PT-TVP5`, `KB8`):* Cả ba chạy rất hiếm và chỉ mất vài chục mili-giây (`KB4.2`: `2.075` LR, chênh `14` vs `35 ms` là nhiễu đo 1 lượt vì `I3` không tác động). Riêng trên `KB4.2`, SQL Server chọn `Clustered Index Scan` (`155.020` dòng) thay vì seek `UX_LICH_HEN_PT_CaHLV` do 3 tham số `@KB42_MaPT`, `@KB42_MaCN`, `@KB42_Moc` là biến cục bộ (không *parameter sniffing*), `UX_CaHLV` không chứa `MaCN` (phải *Key Lookup*) và `EXISTS` áp dụng mục tiêu dừng sớm (`EstRows = 1`). Vì `KB4.2` chỉ chạy `5–10` lần/tháng, nhóm chủ động không thêm chỉ mục phụ để bảo vệ tốc độ đặt lịch `KB3.1`.
 
-==== Danh mục 6 Stored Procedures, thứ tự khóa và dải mã lỗi `520xx` (`db/02_procs_pt_qlns.sql`)
+==== Danh mục 6 Stored Procedures, thứ tự khóa và dải mã lỗi `520xx`
 
 Toàn bộ 6 thủ tục phân hệ PT & Nhân sự dùng dải mã lỗi chuẩn hóa `52001–52092` (tách biệt với các phân hệ khác) và 2 `SEQUENCE` (`SEQ_LICH_HEN_PT` từ `90000000`, `SEQ_LICH_SU_CONG_TAC` từ `900000`):
 
@@ -846,7 +823,7 @@ Số liệu đo ngày 28/12/2026 trên bộ `benchmark`, thời gian là trung b
 - `usp_XetHangHangDem` cộng chi tiêu trong khoảng `(D − 12 tháng, D]` vào bảng tạm, rồi cập nhật `HOI_VIEN` theo lô `5.000` người, mỗi lô một giao dịch. Chỉ những dòng có chi tiêu hoặc hạng thay đổi mới bị ghi.
 - Cả lần chạy cho `80.000` hội viên mất khoảng `0,5` giây (`484`–`586 ms` ở các cấu hình), không chỉ mục nào giúp nhanh hơn. Khoảng `320.000` trong `329.193` logical reads nằm ở bảng tạm.
 - Thủ tục giữ khóa ứng dụng ở chế độ *Exclusive* suốt lần chạy, nên phải chờ các giao dịch bán lẻ đang mở kết thúc. Chạy lại cùng ngày cho cùng kết quả (ca `X02`), vì mỗi lần đều cộng lại từ bảng tổng hợp chứ không cộng dồn.
-- *Lịch chạy tự động (`db/06_jobs_banle.sql`):* SQL Server Agent job `FitLife_KB9_XetHang_<tên CSDL>` chạy lúc `02:00` mỗi ngày (ngoài giờ mở cửa) gồm 2 bước nối tiếp: Bước 1 gọi `usp_XetHangHangDem`, Bước 2 gọi `usp_CapNhatGoiHetHan` (quét lô `2.000` dòng/giao dịch chuyển gói `GOI_DA_MUA` quá hạn sang `'Hết hạn'`). Nếu một bước lỗi (ví dụ không xin được khóa ứng dụng), job thử lại tối đa `3` lần, mỗi lần cách `5` phút. Script cài đặt xóa job cùng tên trước khi tạo nên chạy lại nhiều lần được.
+- *Lịch chạy tự động:* SQL Server Agent job `FitLife_KB9_XetHang_<tên CSDL>` chạy lúc `02:00` mỗi ngày (ngoài giờ mở cửa) gồm 2 bước nối tiếp: Bước 1 gọi `usp_XetHangHangDem`, Bước 2 gọi `usp_CapNhatGoiHetHan` (quét lô `2.000` dòng/giao dịch chuyển gói `GOI_DA_MUA` quá hạn sang `'Hết hạn'`). Nếu một bước lỗi (ví dụ không xin được khóa ứng dụng), job thử lại tối đa `3` lần, mỗi lần cách `5` phút. Script cài đặt xóa job cùng tên trước khi tạo nên chạy lại nhiều lần được.
 
 *So sánh nguồn dữ liệu của `KB9`.* Bước cộng chi tiêu 12 tháng có thể đọc từ bảng tổng hợp `TH_CHI_TIEU_NGAY` hoặc cộng lại từ hóa đơn gốc. Hai câu dưới đây làm cùng một việc và cho cùng kết quả: `79.999` hội viên có chi tiêu, tổng `1.287.105.864.500` đ.
 
@@ -878,9 +855,9 @@ Mỗi ca dùng hai phiên `sqlcmd` chạy song song trên `FitLifeHubPartitioned
   columns: (1.75fr, 1.75fr, 2.5fr, 0.6fr),
   align: (left, left, left, center),
   table.header([*Tình huống*], [*Cách chạy (`tests/banle/`)*], [*Kết quả quan sát*], [*Đạt*]),
-  [Hai quầy cùng thanh toán một hóa đơn], [`race_FL03_phien_A.sql` \ `race_FL03_phien_B.sql`], [Phiên B chờ `8.225 ms`, rồi nhận lại kết quả cũ (`RETURN 1`). Hóa đơn có đúng `1` bút toán tích điểm và `1` gói được cấp.], [*PASS*],
-  [Hai quầy tranh món hàng cuối cùng], [`race_ton_kho_phien_A.sql` \ `race_ton_kho_phien_B.sql`], [Phiên B chờ `4.001 ms`, rồi bị từ chối với `#51008`. Tồn kho bằng `0`, không âm; hóa đơn của phiên B vẫn chờ thanh toán.], [*PASS*],
-  [Xét hạng chạy khi quầy đang thanh toán], [`race_FL12_phien_A.sql` \ `race_FL12_phien_B.sql`], [`KB9` chờ giao dịch thanh toán xong mới chạy, tổng cộng `8.735 ms`, không lỗi.], [*PASS*],
+  [Hai quầy cùng thanh toán một hóa đơn], [2 phiên song song `KB7`], [Phiên B chờ `8.225 ms`, rồi nhận lại kết quả cũ (`RETURN 1`). Hóa đơn có đúng `1` bút toán tích điểm và `1` gói được cấp.], [*PASS*],
+  [Hai quầy tranh món hàng cuối cùng], [2 phiên song song `TON_KHO`], [Phiên B chờ `4.001 ms`, rồi bị từ chối với `#51008`. Tồn kho bằng `0`, không âm; hóa đơn của phiên B vẫn chờ thanh toán.], [*PASS*],
+  [Xét hạng chạy khi quầy đang thanh toán], [2 phiên song song `KB7` vs `KB9`], [`KB9` chờ giao dịch thanh toán xong mới chạy, tổng cộng `8.735 ms`, không lỗi.], [*PASS*],
   [Hủy hóa đơn khi HLV đang chốt buổi tập], [`FL-10`, phối hợp với phân hệ PT], [Hai thứ tự đều chỉ một bên thành công, không deadlock (xem bảng ở mục kế tiếp).], [*PASS*],
 )
 #set text(size: 10.5pt)
@@ -902,7 +879,7 @@ Mỗi ca dùng hai phiên `sqlcmd` chạy song song trên `FitLifeHubPartitioned
   [`FL-09`], [Đặt lịch PT tranh chấp 3 phiên (`Case A/B/C`)], [Case A (2 HV tranh 1 HLV): Phiên 2 chờ `4.020 ms` $arrow$ `#52023`, gói thua giữ nguyên `10` buổi. Case B (1 HV đặt 2 HLV cùng giờ): Phiên 2 chờ `3.962 ms` $arrow$ `#52024`. Case C (3 `INSERT` song song): lỗi `2601` từ `UX_CaHLV` và `UX_CaHoiVien`. Hủy & đặt lại: `4/4` PASS.], [*PASS*],
   [`FL-10`], [Tranh chấp chéo `KB3.2` (hoàn thành PT) vs `KB8` (hủy hóa đơn)], [Order 1 (`KB3.2` trước) $arrow$ `KB8` chờ `3.965 ms`, bị chặn `#51026`, `Deadlock = NO`. Order 2 (`KB8` trước) $arrow$ `KB3.2` chờ `3.974 ms`, bị chặn `#52035`, `Deadlock = NO`. Đối soát điểm/chi tiêu/doanh thu/buổi: `6/6` PASS (`0` sai lệch).], [*PASS*],
   [`FL-14`], [Bộ fixture tái lập phân hệ PT & QLNS (22 ca)], [`22/22` ca SQL (`A1–A7`, `B1–B6`, `C1–C9`) đạt tuyệt đối; chạy 2 lần liên tiếp sau reset cho bảng hoa hồng trùng khớp từng đồng (`NV89001 = 10.600.000`, `NV89004 = 9.000.000`, `NV89005 = 8.300.000`).], [*PASS*],
-  [`FL-03`/`04`/`12`], [Bán lẻ, hủy hóa đơn 7 ngày & xét hạng hằng đêm], [`test_FL03_thanh_toan.sql`: *`19/19`* PASS; `test_FL04_huy_hoa_don.sql`: *`20/20`* PASS (gồm `K16` chặn hủy khi check-in ghi trước giờ TT); `test_FL12_xet_hang.sql`: *`8/8`* PASS.], [*PASS*],
+  [`FL-03`/`04`/`12`], [Bán lẻ, hủy hóa đơn 7 ngày & xét hạng hằng đêm], [Thanh toán `KB7`: *`19/19`* PASS; Hủy hóa đơn `KB8`: *`20/20`* PASS (gồm `K16` chặn hủy khi check-in ghi trước giờ TT); Xét hạng `KB9`: *`8/8`* PASS.], [*PASS*],
 )
 #set text(size: 8.5pt)
 *Ghi chú:* Trong `FL-09` và `FL-10`, phiên giữ khóa cố ý chèn `WAITFOR DELAY '00:00:04'`, nên thời gian chờ `~4.000 ms` ở phiên đối ứng chỉ nhằm chứng minh cơ chế chặn tranh chấp và chống deadlock, không phải độ trễ hiệu năng của thủ tục.

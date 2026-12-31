@@ -36,6 +36,7 @@
   let sql-size = if compact { 6.3pt } else { 6.9pt }
   let meta-size = if compact { 7.4pt } else { 7.9pt }
   let hdr-pad = if compact { 3.5pt } else { 4.8pt }
+  heading(level: 3)[#code — #title]
   block(width: 100%, breakable: false, below: 0.8em)[
     #set text(size: body-size)
     #set par(leading: 0.45em, justify: false)
@@ -47,9 +48,7 @@
 
       // 1. Tiêu đề mẫu phân tích truy vấn
       table.cell(colspan: 6, align: center, fill: rgb("#f2f6f6"), inset: (y: hdr-pad))[
-        #text(size: 9.5pt, weight: "bold")[MẪU PHÂN TÍCH TRUY VẤN] \
-        #v(1pt)
-        #text(size: 8.4pt, weight: "bold")[#date]
+        #text(size: 9.5pt, weight: "bold")[MẪU PHÂN TÍCH TRUY VẤN]
       ],
 
       // 2. Truy vấn
@@ -253,6 +252,7 @@ WHERE MaCheckIn = @MaCheckIn
 // ============================================================================
 #qform(
   code: "KB3.1",
+  compact: true,
   title: [Đặt lịch hẹn PT 1-1 mới, kiểm tra công tác, chống đặt trùng và trừ 1 buổi (`dbo.usp_LichHenPT_DatLich`)],
   freq-avg: [Trung bình: 25 lần/giờ (400 lượt/ngày trên 16 giờ mở cửa)],
   freq-peak: [Cao điểm: 67 lần/giờ (từ 17h–20h, Thứ 2 đến Chủ nhật)],

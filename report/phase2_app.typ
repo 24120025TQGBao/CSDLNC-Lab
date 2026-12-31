@@ -14,21 +14,21 @@ Nhóm xây dựng ứng dụng web 3 tầng *FitLife Hub Operations & Performanc
 
 == Kiến trúc tổng thể và cơ chế đo độ trễ SQL
 
-- *Giao diện (`web/`):* React 18 + Vite (`localhost:5173`), gồm 4 tab vận hành (`CheckInTab`, `PtTab`, `BillingTab`, `ReportingTab`) và màn hình *Phòng Đo Hiệu Năng* (`BenchmarkLabTab`).
-- *API (`api/`):* Node.js 20 + Express + `mssql` (`localhost:4000`), gọi thẳng `request.execute('dbo.usp_...')` với tham số có kiểu SQL khớp lược đồ, không qua ORM.
-- *CSDL (`docker-compose.yml`, `docker/init-db.sh`):* một container SQL Server 2022 chạy đồng thời `FitLifeHub` (Baseline: `0` chỉ mục `IX_*`) và `FitLifeHubPartitioned` (Tuned: phân vùng `CHECK_IN` + `6` chỉ mục `db/04_indexes.sql`).
-- *Đo độ trễ dùng chung (`api/src/db.js`):* `execProc(mode, procName, inputs, outputs)` đo thời gian SQL bằng `process.hrtime.bigint()`, chuẩn hóa mã lỗi (`#50xxx`–`#53xxx`, `#2601`) và hiển thị qua `<ResultPanel />`.
-- *Giám sát (`GET /api/health`):* kiểm tra kết nối 2 CSDL, trạng thái phân vùng `ps_CheckIn_Thang` và đếm số chỉ mục `IX_*` đang hoạt động.
+- *Giao diện Web:* React 18 + Vite (`localhost:5173`), gồm 4 tab vận hành theo 4 phân hệ và màn hình *Phòng Đo Hiệu Năng*.
+- *Tầng API:* Node.js 20 + Express + `mssql` (`localhost:4000`), gọi thẳng `request.execute('dbo.usp_...')` với tham số có kiểu SQL khớp lược đồ, không qua ORM.
+- *Tầng CSDL:* một container SQL Server 2022 chạy đồng thời `FitLifeHub` (Baseline: `0` chỉ mục `IX_*`) và `FitLifeHubPartitioned` (Tuned: phân vùng `CHECK_IN` + `6` chỉ mục hiệu năng).
+- *Đo độ trễ dùng chung:* hàm gọi thủ tục chung đo thời gian SQL bằng `process.hrtime.bigint()`, chuẩn hóa mã lỗi (`#50xxx`–`#53xxx`, `#2601`) và hiển thị trực quan trên bảng kết quả.
+- *Giám sát sức khỏe (`GET /api/health`):* kiểm tra kết nối 2 CSDL, trạng thái phân vùng `ps_CheckIn_Thang` và đếm số chỉ mục `IX_*` đang hoạt động.
 
 #set text(size: 8.4pt)
 #table(
-  columns: (1.1fr, 0.6fr, 1.25fr, 2.5fr, 0.85fr),
+  columns: (1.1fr, 0.6fr, 1.35fr, 2.4fr, 0.85fr),
   align: (left, left, left, left, center),
-  table.header([*Phân hệ (Ticket)*], [*Phụ trách*], [*Mã nguồn API & UI*], [*Stored Procedures ánh xạ*], [*Tiến độ*]),
-  [Hội viên, Check-in & Performance Lab (`FL-20`)], [Bảo], [`routes/checkin.js` \ `CheckInTab.jsx` \ `BenchmarkLabTab.jsx`], [`usp_CheckIn_VaoCong` \ `usp_CheckIn_TraLuotMo` \ `usp_CheckIn_CheckOut` \ + reset fixture `FL-08`], [*Hoàn thiện*],
-  [Lịch hẹn PT & Nhân sự (`FL-21`)], [Thư], [`routes/pt.js` \ `PtTab.jsx`], [`usp_LichHenPT_DatLich` \ `usp_LichHenPT_ChuyenTrangThai` \ `usp_LichHenPT_ChuyenGiaoPT` \ `usp_PT_TinhHoaHongThang` \ `usp_PT_DoiSoatLichSuCongTac` \ `usp_NhanVien_DieuChuyenChiNhanh`], [*Hoàn thiện*],
-  [Bán lẻ, Hóa đơn & Hạng (`FL-22`)], [Dung], [`routes/billing.js` \ `BillingTab.jsx` \ `BillingTab.css`], [`usp_ThanhToanHoaDon` \ `usp_HuyHoaDonDaThanhToan` \ `usp_XetHangHangDem` \ `usp_DoiSoatHangTuHoaDon`], [*Hoàn thiện*],
-  [Chi nhánh & Báo cáo (`FL-23`)], [Đăng], [`routes/reporting.js` \ `ReportingTab.jsx`], [`usp_BaoCao_LapDayTheoGio` \ `usp_BaoCao_DoanhThuNgay` \ `usp_DoiSoat_DoanhThuNgay` \ `usp_ChiNhanh_TaoMoi` \ `usp_ChiNhanh_CapNhatThongTinVaDichVu` \ *(SQL-only: `usp_ChiNhanh_DoiTrangThai`)*], [*Hoàn thiện*],
+  table.header([*Phân hệ (Ticket)*], [*Phụ trách*], [*Màn hình chức năng*], [*Stored Procedures ánh xạ*], [*Tiến độ*]),
+  [Hội viên, Check-in & Performance Lab (`FL-20`)], [Bảo], [Quầy Lễ tân Check-in \ Phòng Đo Hiệu Năng], [`usp_CheckIn_VaoCong` \ `usp_CheckIn_TraLuotMo` \ `usp_CheckIn_CheckOut` \ + reset fixture `FL-08`], [*Hoàn thiện*],
+  [Lịch hẹn PT & Nhân sự (`FL-21`)], [Thư], [Lịch hẹn PT & Quản lý nhân sự (4 sub-tab)], [`usp_LichHenPT_DatLich` \ `usp_LichHenPT_ChuyenTrangThai` \ `usp_LichHenPT_ChuyenGiaoPT` \ `usp_PT_TinhHoaHongThang` \ `usp_PT_DoiSoatLichSuCongTac` \ `usp_NhanVien_DieuChuyenChiNhanh`], [*Hoàn thiện*],
+  [Bán lẻ, Hóa đơn & Hạng (`FL-22`)], [Dung], [Bán lẻ, Hóa đơn & Hạng hội viên (4 chế độ)], [`usp_ThanhToanHoaDon` \ `usp_HuyHoaDonDaThanhToan` \ `usp_XetHangHangDem` \ `usp_DoiSoatHangTuHoaDon`], [*Hoàn thiện*],
+  [Chi nhánh & Báo cáo (`FL-23`)], [Đăng], [Chi nhánh & Báo cáo thống kê (3 sub-tab)], [`usp_BaoCao_LapDayTheoGio` \ `usp_BaoCao_DoanhThuNgay` \ `usp_DoiSoat_DoanhThuNgay` \ `usp_ChiNhanh_TaoMoi` \ `usp_ChiNhanh_CapNhatThongTinVaDichVu` \ *(SQL-only: `usp_ChiNhanh_DoiTrangThai`)*], [*Hoàn thiện*],
 )
 #set text(size: 10.5pt)
 
@@ -36,7 +36,7 @@ Nhóm xây dựng ứng dụng web 3 tầng *FitLife Hub Operations & Performanc
 
 Kiểm thử trực tiếp trên bộ *6,42 triệu dòng `CHECK_IN`*.
 
-=== Quầy Lễ tân Check-in (`CheckInTab.jsx`)
+=== Quầy Lễ tân Check-in
 
 - *Cấu hình trạm quét:* chọn Chi nhánh, Cổng quét (`CONG_QUET`) và chuyển nhanh giữa *Tuned* và *Baseline*.
 - *Quét thẻ hợp nhất (`POST /api/checkin/scan`):* tìm theo `MaHV`, họ tên hoặc SĐT, rồi tự gọi `usp_CheckIn_TraLuotMo` (`KB2a`):
@@ -44,20 +44,20 @@ Kiểm thử trực tiếp trên bộ *6,42 triệu dòng `CHECK_IN`*.
   - Đang có lượt mở $arrow$ gọi `usp_CheckIn_CheckOut` (`KB2b`) để đóng lượt (hỗ trợ qua đêm).
 - *Bảng đang tập & hồ sơ hội viên:* liệt kê lượt `ThoiGianRa IS NULL` cho phép check-out 1 chạm, kèm thẻ gói tập và nhật ký quét cổng theo `ms`.
 
-#ui-figure("figures/ui_checkin.png", [Quầy Check-in (`CheckInTab.jsx`): quét thẻ `HV99990001` trên `FitLifeHubPartitioned` (`9,62 ms < 50 ms`), cập nhật danh sách đang tập và thẻ gói], 94%)
+#ui-figure("figures/ui_checkin.png", [Quầy Check-in: quét thẻ `HV99990001` trên `FitLifeHubPartitioned` (`9,62 ms < 50 ms`), cập nhật danh sách đang tập và thẻ gói], 94%)
 
-=== Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`)
+=== Phòng Đo Hiệu Năng
 
 - *So sánh `KB1` (`POST /api/checkin/compare-kb1`):* chạy `usp_CheckIn_VaoCong` trên cả 2 CSDL rồi tự dọn dòng thử. Trên `6,42M` dòng, `KB1` warm giảm từ `28–30 ms` (`2.731` reads) xuống `3 ms` (`3` reads).
 - *Race Test 2 chi nhánh (`POST /api/checkin/race-test`):* dùng `Promise.all` bắn song song 2 lệnh vào cổng cho `HV99990001` tại `CN01` và `CN02` — đúng 1 cổng thành công, cổng còn lại bị chặn (`#53007`/`#2601`).
 - *Reset Fixture `FL-08` (`POST /api/system/reset-fl08`) & ca biên:* đặt lại 4 hội viên mẫu `HV99990001`–`04` đồng bộ cả 2 CSDL (giữ khớp `TH_DOANH_THU_NGAY` và `TH_CHI_TIEU_NGAY`), kiểm chứng lỗi ngoài giờ `#53006`, Spa sai chi nhánh `#53008` và hội viên bị khóa `#53002`.
 - *Đo tổn thất bảo trì chỉ mục CRUD (`POST /api/system/compare-crud-overhead`):* chạy cùng lô `500` dòng `INSERT`/`UPDATE`/`DELETE` trong `BEGIN TRAN ... ROLLBACK` trên cả 2 CSDL (chi tiết số liệu ở Mục 5.5.2.8) để định lượng trực tiếp *write penalty* so với lợi ích đọc của bộ 6 chỉ mục `I1`–`I6`.
 
-#ui-figure("figures/ui_benchmark_lab.png", [Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`): `KB1` Baseline (`22,66 ms`) vs. Tuned (`4,86 ms`, giảm `17,8 ms`), Race Test `CN01/TB0001` vs. `CN02/TB0001` (`1/2`, `#53007`) và ca biên `#53002`], 94%)
+#ui-figure("figures/ui_benchmark_lab.png", [Phòng Đo Hiệu Năng: `KB1` Baseline (`22,66 ms`) vs. Tuned (`4,86 ms`, giảm `17,8 ms`), Race Test `CN01/TB0001` vs. `CN02/TB0001` (`1/2`, `#53007`) và ca biên `#53002`], 94%)
 
 == Phân hệ 2: Lịch hẹn PT & Quản lý nhân sự (`FL-21`)
 
-Gồm router `api/src/routes/pt.js` (*13 endpoints*) và `web/src/tabs/PtTab.jsx` (*4 sub-tab*), gọi đủ *6 Stored Procedures* lõi của phân hệ (`KB3.1–KB4.3*`) kèm tra cứu lịch sử công tác (`PT-TVP4`). Các chức năng quản trị/đánh giá phụ (`PT-TVP1–3`, `PT-TVP5`, `PT-TVP6a–6b` như đánh giá buổi tập, báo cáo hiệu suất HLV, cập nhật lương/nghỉ việc) nằm ngoài phạm vi màn hình demo. Mọi ca demo dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`), có nút *Reset / Dọn Fixture* ở thanh đầu trang để không ảnh hưởng dữ liệu benchmark.
+Gồm *13 API endpoints* và giao diện *4 sub-tab*, gọi đủ *6 Stored Procedures* lõi của phân hệ (`KB3.1–KB4.3*`) kèm tra cứu lịch sử công tác (`PT-TVP4`). Các chức năng quản trị/đánh giá phụ (`PT-TVP1–3`, `PT-TVP5`, `PT-TVP6a–6b` như đánh giá buổi tập, báo cáo hiệu suất HLV, cập nhật lương/nghỉ việc) nằm ngoài phạm vi màn hình demo. Mọi ca demo dùng bộ fixture cô lập `FL-14` (`CN91/CN92`, `NV89001..05`, `HV89000001..02`), có nút *Reset / Dọn Fixture* ở thanh đầu trang để không ảnh hưởng dữ liệu benchmark.
 
 #let pt-fig(path, caption, width) = figure(
   box(stroke: 0.5pt + luma(190), radius: 3pt, clip: true, image(path, width: width)),
@@ -102,7 +102,7 @@ Gồm router `api/src/routes/pt.js` (*13 endpoints*) và `web/src/tabs/PtTab.jsx
 
 == Phân hệ 3: Bán lẻ, Tồn kho, Hóa đơn & Điểm thưởng (`FL-22`)
 
-Phân hệ đã hoàn thiện, gồm router `api/src/routes/billing.js` và giao diện `web/src/tabs/BillingTab.jsx`. Màn hình có 4 chế độ: *Thanh toán* (`KB7`), *Hủy hóa đơn* (`KB8`), *Xét hạng đêm* (`KB9`) và *Tra cứu* (`BL-TV1`, `BL-TV5`). Sau mỗi thao tác ghi, ứng dụng đọc lại dữ liệu và đặt giá trị *trước* và *sau* cạnh nhau, nhờ đó người xem thấy ngay thủ tục đã đổi những bảng nào.
+Phân hệ đã hoàn thiện với 4 chế độ vận hành: *Thanh toán* (`KB7`), *Hủy hóa đơn* (`KB8`), *Xét hạng đêm* (`KB9`) và *Tra cứu* (`BL-TV1`, `BL-TV5`). Sau mỗi thao tác ghi, ứng dụng đọc lại dữ liệu và đặt giá trị *trước* và *sau* cạnh nhau, nhờ đó người xem thấy ngay thủ tục đã đổi những bảng nào.
 
 Ứng dụng không lập hóa đơn mới. Các ca demo dùng 9 hóa đơn mẫu có mã bắt đầu bằng `HD9922`; nút *Tạo lại dữ liệu demo* (`POST /api/billing/reset-fixture`) đưa chúng về trạng thái ban đầu trên cả hai CSDL. Người dùng cũng có thể nhập mã của một hóa đơn bất kỳ.
 
@@ -146,8 +146,6 @@ Bốn hình trong mục này chụp ngày 29/12/2026 trên máy cá nhân với 
 
 == Phân hệ 4: Chi nhánh, Dịch vụ & Báo cáo thống kê (`FL-23`)
 
-Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/routes/reporting.js` và `web/src/tabs/ReportingTab.jsx`, bảng màu *Jade Pebble Morning*), gồm 3 sub-tab gọi trực tiếp nhóm thủ tục quản trị chi nhánh và báo cáo thống kê:
-
 === Sub-tab 1: Báo cáo lấp đầy theo giờ (`KB5` — `usp_BaoCao_LapDayTheoGio`)
 
 - Chọn chi nhánh và ngày báo cáo (hỗ trợ các nút chọn nhanh ngày biên tháng `2026-12-01`), hiển thị bảng và thanh tỷ lệ lấp đầy 16 khung giờ `06:00–21:00`, đối chiếu tuần tự Baseline (`2,13 s`) vs. Tuned (`113 ms`, giảm `2,02 s`) kèm kiểm chứng khớp tuyệt đối `16/16` khung giờ.
@@ -169,7 +167,7 @@ Phân hệ đã hoàn thiện 100% và hợp nhất trên `master` (`api/src/rou
 #block(breakable: false)[
 == Quy trình cài đặt và chạy tái lập toàn hệ thống
 
-Toàn bộ hệ thống (CSDL Baseline, CSDL Tuned, dữ liệu `6,42` triệu dòng, API và giao diện React) được đóng gói tái lập qua 4 bước (chi tiết trong `README.md`):
+Toàn bộ hệ thống (CSDL Baseline, CSDL Tuned, dữ liệu `6,42` triệu dòng, API và giao diện React) được đóng gói tái lập qua 4 bước:
 
 #set text(size: 8.6pt)
 ```bash
