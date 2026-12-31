@@ -206,7 +206,7 @@ INSERT INTO CHECK_IN VALUES (@Id,@MaHV,@MaCN,@MaGDM,@MaTB,@t,NULL);
   tot-q: "6.586.984",
   tot-avg: "8.233.730.000",
   tot-peak: "23.054.444.000",
-  note: [Tần suất rất cao (`3.500` lượt/giờ cao điểm) với yêu cầu phản hồi `< 50 ms`. Có hai điểm nghẽn quét toàn bảng: bước 4 quét `6,42 triệu` dòng `CHECK_IN` để kiểm tra lượt mở (`MaHV`, `ThoiGianRa IS NULL`) và bước 5 quét `163.872` dòng `HOA_DON` theo `(MaHV, TrangThai)`. Cần cơ chế truy xuất trực tiếp cho hai điều kiện này, đồng thời giữ nhẹ thao tác ghi trên `CHECK_IN` và `GOI_DA_MUA`.],
+  note: [Tần suất rất cao (`3.500` lượt/giờ cao điểm) với yêu cầu phản hồi `< 50 ms`. Trên lược đồ quan hệ thuần có hai điểm nghẽn quét toàn bảng: bước 4 quét `6,42 triệu` dòng `CHECK_IN` để kiểm tra lượt mở (`MaHV`, `ThoiGianRa IS NULL` — đã được giải quyết ngay từ tầng DDL Baseline bằng `UX_CHECK_IN_LuotMo` ở Mục 5.5.1) và bước 5 quét `163.872` dòng `HOA_DON` theo `(MaHV, TrangThai)` (được giải quyết bằng `I1` ở Mục 5.5.2.1), đồng thời cần giữ nhẹ thao tác ghi trên `CHECK_IN` và `GOI_DA_MUA`.],
 )
 
 // ============================================================================
@@ -245,7 +245,7 @@ WHERE MaCheckIn = @MaCheckIn
   tot-q: "6.423.104",
   tot-avg: "12.043.319.375",
   tot-peak: "33.721.294.250",
-  note: [Truy vấn có tần suất lớn nhất hệ thống (`5.250` lượt tra/giờ cao điểm) và chỉ lọc theo `(MaHV, ThoiGianRa IS NULL)`, không chứa điều kiện ngày `ThoiGianVao`. Số lượt đang mở tại một thời điểm rất nhỏ so với `6,42 triệu` dòng lịch sử. Do đó cần truy xuất nhanh riêng tập lượt mở, đồng thời giữ nhẹ thao tác cập nhật `ThoiGianRa` khi check-out.],
+  note: [Truy vấn có tần suất lớn nhất hệ thống (`5.250` lượt tra/giờ cao điểm) và chỉ lọc theo `(MaHV, ThoiGianRa IS NULL)`, không chứa điều kiện ngày `ThoiGianVao`. Số lượt đang mở tại một thời điểm rất nhỏ so với `6,42 triệu` dòng lịch sử. Do đó cần truy xuất nhanh riêng tập lượt mở (đã cài sẵn `UX_CHECK_IN_LuotMo` từ DDL Baseline ở Mục 5.5.1, giảm còn `4–11` LR ở Mục 5.6), đồng thời giữ nhẹ thao tác cập nhật `ThoiGianRa` khi check-out.],
 )
 
 // ============================================================================
@@ -257,47 +257,48 @@ WHERE MaCheckIn = @MaCheckIn
   freq-avg: [Trung bình: 25 lần/giờ (400 lượt/ngày trên 16 giờ mở cửa)],
   freq-peak: [Cao điểm: 67 lần/giờ (từ 17h–20h, Thứ 2 đến Chủ nhật)],
   sql: ```sql
+-- SQL rút gọn từ dbo.usp_LichHenPT_DatLich (kiểm @NgayGioTap > @Now, đúng đầu giờ)
 SELECT ChucVu, TrangThaiLamViec
 FROM NHAN_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaNV = @MaPT;
-SELECT MaHV FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaHV = @MaHV;
-SELECT gdm.SoBuoiConLai, gdm.NgayHetHan, gdv.ThoiHanThang
+SELECT TrangThai FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaHV = @MaHV;
+SELECT TrangThai, GioMoCua, GioDongCua FROM CHI_NHANH WHERE MaCN = @MaCN;
+IF NOT EXISTS (SELECT 1 FROM CHI_NHANH_DICH_VU WHERE MaCN = @MaCN AND MaDV = 'PT')
+  THROW 52011, N'CN không có dịch vụ PT', 1;
+-- Kiểm ca 60p nằm trọn trong [GioMoCua, GioDongCua] (#52012)
+SELECT gdm.SoBuoiConLai, gdm.NgayHetHan, gdv.ThoiHanThang, hd.MaHV
 FROM GOI_DA_MUA gdm WITH (UPDLOCK, HOLDLOCK)
-JOIN HOA_DON hd ON hd.MaHD = gdm.MaHD
-JOIN HOI_VIEN hv ON hv.MaHV = hd.MaHV
+JOIN HOA_DON hd      ON hd.MaHD  = gdm.MaHD
 JOIN GOI_DICH_VU gdv ON gdv.MaGoi = gdm.MaGoi
-JOIN DICH_VU dv ON dv.MaDV = gdv.MaDV
-JOIN CHI_NHANH cn ON cn.MaCN = @MaCN
-JOIN CHI_NHANH_DICH_VU cndv ON cndv.MaCN = cn.MaCN AND cndv.MaDV = dv.MaDV
 WHERE gdm.MaGoiDaMua = @MaGDM AND hd.MaHV = @MaHV AND gdv.MaDV = 'PT'
-  AND gdm.SoBuoiConLai > 0 AND @NgayGioTap < ISNULL(gdm.NgayHetHan, ...);
-
+  AND gdm.SoBuoiConLai > 0 AND @NgayGioTap < COALESCE(gdm.NgayHetHan, ...);
 SELECT 1 FROM LICH_SU_CONG_TAC
 WHERE MaNV = @MaPT AND MaCN = @MaCN
   AND TuLuc <= @NgayGioTap AND (DenLuc IS NULL OR @NgayGioTap < DenLuc);
 -- 2 câu EXISTS kiểm trùng HLV & Hội viên (TrangThai = N'Đã đặt')
 INSERT INTO LICH_HEN_PT VALUES (@MaLH,@MaHV,@MaPT,@MaCN,@MaGDM,@Gio,N'Đã đặt',NULL,NULL);
-UPDATE GOI_DA_MUA SET SoBuoiConLai = SoBuoiConLai - 1, TrangThai = N'Đang hiệu lực',
-  NgayKichHoat = ISNULL(NgayKichHoat, @Now), NgayHetHan = ISNULL(NgayHetHan, ...)
-WHERE MaGoiDaMua = @MaGDM AND SoBuoiConLai > 0;
+UPDATE gdm SET SoBuoiConLai = SoBuoiConLai - 1, TrangThai = N'Đang hiệu lực',
+  NgayKichHoat = COALESCE(NgayKichHoat, @Now), NgayHetHan = COALESCE(NgayHetHan, ...)
+FROM GOI_DA_MUA gdm JOIN GOI_DICH_VU gdv ON gdv.MaGoi = gdm.MaGoi
+WHERE gdm.MaGoiDaMua = @MaGDM AND gdm.SoBuoiConLai > 0;
 ```,
-  dieu-kien: [`MaNV = @MaPT`, `MaGoiDaMua`, `MaHV`, `MaCN`, `MaDV = 'PT'`, `SoBuoiConLai > 0`, giờ mở cửa, `TuLuc <= @Gio < DenLuc`, `TrangThai = N'Đã đặt'`],
-  ket: [`GOI_DA_MUA → HOA_DON → HOI_VIEN`; `GOI_DA_MUA → GOI_DICH_VU → DICH_VU`; `(CHI_NHANH, DICH_VU) → CHI_NHANH_DICH_VU`],
+  dieu-kien: [`MaNV = @MaPT`, `MaHV`, `MaCN`, `(MaCN, 'PT')`, `MaGoiDaMua`, `SoBuoiConLai > 0`, `@NgayGioTap > @Now`, giờ mở cửa, `TuLuc <= @Gio < DenLuc`, `TrangThai = N'Đã đặt'`],
+  ket: [`GOI_DA_MUA → HOA_DON`; `GOI_DA_MUA → GOI_DICH_VU` *(các bảng còn lại tra theo PK/EXISTS, không đọc `DICH_VU`)*],
   sx: [Không],
   gom-nhom: [Không],
-  ham: [`ISNULL()`, `DATEADD()`, `CAST()`, `EXISTS`, `@@ROWCOUNT`],
+  ham: [`COALESCE()`, `DATEADD()`, `DATEDIFF()`, `CAST()`, `EXISTS`, `@@ROWCOUNT`],
   cap-nhat: [Chèn `LICH_HEN_PT`; cập nhật `GOI_DA_MUA` (`SoBuoiConLai`, `TrangThai`, `NgayKichHoat`, `NgayHetHan`)],
   graph: "figures/ap_kb31.svg",
   rows: (
-    ("1–8", [8 bảng nền (`NHAN_VIEN`, `GOI_DA_MUA`, `HOA_DON`, `HOI_VIEN`, `CHI_NHANH`, `GOI_DICH_VU`, `DICH_VU`, `CHI_NHANH_DICH_VU`)], "R", "8", "200", "536"),
-    ("9", [`LICH_SU_CONG_TAC` *(tìm theo `(MaNV, TuLuc)`)*], "R", "1 – 4", "25 – 100", "67 – 268"),
-    ("10", [`LICH_HEN_PT` *(2 câu `EXISTS` kiểm trùng HLV & HV)*], "R", "320.122", "8.003.050", "21.448.174"),
-    ("11", [`LICH_HEN_PT` *(chèn lịch hẹn mới)*], "I", "1", "25", "67"),
-    ("12", [`GOI_DA_MUA` *(trừ 1 buổi & kích hoạt gói)*], "U", "1", "25", "67"),
+    ("1–7", [7 bảng nền (`NHAN_VIEN`, `HOI_VIEN`, `CHI_NHANH`, `CHI_NHANH_DICH_VU`, `GOI_DA_MUA`, `HOA_DON`, `GOI_DICH_VU`)], "R", "7", "175", "469"),
+    ("8", [`LICH_SU_CONG_TAC` *(tìm theo `(MaNV, TuLuc)`)*], "R", "1 – 4", "25 – 100", "67 – 268"),
+    ("9", [`LICH_HEN_PT` *(2 câu `EXISTS` kiểm trùng HLV & HV)*], "R", "320.122", "8.003.050", "21.448.174"),
+    ("10", [`LICH_HEN_PT` *(chèn lịch hẹn mới)*], "I", "1", "25", "67"),
+    ("11", [`GOI_DA_MUA` *(trừ 1 buổi & kích hoạt gói)*], "U", "1", "25", "67"),
   ),
-  tot-q: "320.133 – 320.136",
-  tot-avg: "8.003.325 – 8.003.400",
-  tot-peak: "21.448.911 – 21.449.112",
-  note: [Điểm nghẽn tập trung ở bước 10: hai câu `EXISTS` phải quét `160.061` dòng `LICH_HEN_PT` mỗi câu để kiểm trùng lịch `Đã đặt` cho HLV và hội viên. Ngoài hiệu năng đọc, thao tác còn có rủi ro đặt trùng (*overbooking*) khi hai phiên chạy song song. Cần ràng buộc duy nhất ở tầng lưu trữ trên `(MaPT, NgayGioTap)` và `(MaHV, NgayGioTap)` riêng cho tập `Đã đặt`, tránh làm chậm thao tác `INSERT`.],
+  tot-q: "320.132 – 320.135",
+  tot-avg: "8.003.300 – 8.003.375",
+  tot-peak: "21.448.844 – 21.449.045",
+  note: [Trên lược đồ quan hệ thuần, điểm nghẽn tập trung ở bước 9: hai câu `EXISTS` phải quét `160.061` dòng `LICH_HEN_PT` mỗi câu để kiểm trùng lịch `Đã đặt` cho HLV và hội viên, đồng thời có rủi ro đặt trùng (*overbooking*) khi chạy song song. Giải pháp là 2 Filtered Unique Index trên `(MaPT, NgayGioTap)` và `(MaHV, NgayGioTap)` lọc `TrangThai = N'Đã đặt'` — đã cài sẵn ngay từ DDL Baseline (`db/01_schema.sql`, Mục 5.5.1), đưa chi phí kiểm trùng thực đo xuống `2` LR / `0 ms` ở Mục 5.6.4.],
 )
 
 // ============================================================================
@@ -305,48 +306,52 @@ WHERE MaGoiDaMua = @MaGDM AND SoBuoiConLai > 0;
 // ============================================================================
 #qform(
   code: "KB3.2",
-  title: [Chuyển trạng thái lịch hẹn PT (Hoàn thành / Hủy) và hoàn 1 buổi nếu thỏa BR56 (`dbo.usp_LichHenPT_ChuyenTrangThai`)],
-  freq-avg: [Trung bình: 25 lần/giờ (400 lượt/ngày; ước tính ~15% hủy đủ điều kiện hoàn buổi)],
+  title: [Chuyển trạng thái lịch hẹn PT (Hoàn thành / Hủy), hoàn 1 buổi nếu thỏa `RB13` và đóng gói hết buổi (`dbo.usp_LichHenPT_ChuyenTrangThai`)],
+  freq-avg: [Trung bình: 25 lần/giờ (400 lượt/ngày; ước tính ~15% hủy hoàn buổi; ~10% là buổi cuối của gói)],
   freq-peak: [Cao điểm: 67 lần/giờ (từ 17h–20h, Thứ 2 đến Chủ nhật)],
   sql: ```sql
-SELECT @MaGDM = MaGoiDaMua
-FROM dbo.LICH_HEN_PT WHERE MaLichHen = @MaLichHen;
-
+-- SQL rút gọn từ dbo.usp_LichHenPT_ChuyenTrangThai
+SELECT @MaGDM = MaGoiDaMua FROM dbo.LICH_HEN_PT WHERE MaLichHen = @MaLichHen;
 -- Khóa GOI_DA_MUA trước LICH_HEN_PT (tránh deadlock với KB8)
-SELECT MaGoiDaMua FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK)
+SELECT TrangThai FROM dbo.GOI_DA_MUA WITH (UPDLOCK, HOLDLOCK)
 WHERE MaGoiDaMua = @MaGDM AND TrangThai <> N'Đã hủy';
-
 SELECT NgayGioTap, TrangThai FROM dbo.LICH_HEN_PT WITH (UPDLOCK, HOLDLOCK)
 WHERE MaLichHen = @MaLichHen AND MaGoiDaMua = @MaGDM;
-
 UPDATE dbo.LICH_HEN_PT
 SET TrangThai   = @TrangThaiMoi,
     ThoiDiemHuy = CASE WHEN @TrangThaiMoi = N'Hủy' THEN @Now ELSE NULL END
 WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
-
 IF @@ROWCOUNT = 1 AND @DuDieuKienHoanBuoi = 1
   UPDATE gdm SET gdm.SoBuoiConLai = gdm.SoBuoiConLai + 1
   FROM dbo.GOI_DA_MUA gdm JOIN dbo.GOI_DICH_VU gdv ON gdv.MaGoi = gdm.MaGoi
   WHERE gdm.MaGoiDaMua = @MaGDM AND gdm.SoBuoiConLai < gdv.SoBuoi;
+ELSE IF @@ROWCOUNT = 1 AND @DuDieuKienHoanBuoi = 0 -- Bước 6b: buổi cuối hết lịch đặt
+  UPDATE dbo.GOI_DA_MUA SET TrangThai = N'Hết hạn'
+  WHERE MaGoiDaMua = @MaGDM AND TrangThai = N'Đang hiệu lực' AND SoBuoiConLai = 0
+    AND NOT EXISTS (SELECT 1 FROM dbo.LICH_HEN_PT
+                    WHERE MaGoiDaMua = @MaGDM AND TrangThai = N'Đã đặt');
 ```,
-  dieu-kien: [`MaLichHen`, `MaGoiDaMua`, `TrangThai = N'Đã đặt'`, `TrangThai <> N'Đã hủy'`, `SoBuoiConLai < gdv.SoBuoi`],
+  dieu-kien: [`MaLichHen`, `MaGoiDaMua`, `TrangThai = N'Đã đặt'`, `TrangThai <> N'Đã hủy'`, `SoBuoiConLai < gdv.SoBuoi`, `SoBuoiConLai = 0` (bước 6b)],
   ket: [`GOI_DA_MUA.MaGoi = GOI_DICH_VU.MaGoi` *(khi hoàn buổi)*],
   sx: [Không],
   gom-nhom: [Không],
-  ham: [`CASE WHEN`, `DATEADD()`, `@@ROWCOUNT`],
-  cap-nhat: [`LICH_HEN_PT` (`TrangThai`, `ThoiDiemHuy`); `GOI_DA_MUA.SoBuoiConLai`],
+  ham: [`CASE WHEN`, `DATEADD()`, `NOT EXISTS`, `@@ROWCOUNT`],
+  cap-nhat: [`LICH_HEN_PT` (`TrangThai`, `ThoiDiemHuy`); `GOI_DA_MUA` (`SoBuoiConLai`, `TrangThai`)],
   graph: "figures/ap_kb32.svg",
+  compact: true,
   rows: (
     ("1", [`LICH_HEN_PT` *(PK seek + khóa cập nhật)*], "R", "1", "25", "67"),
     ("2", [`GOI_DA_MUA` *(PK seek khóa gói trước lịch)*], "R", "1", "25", "67"),
     ("3", [`LICH_HEN_PT` *(cập nhật `TrangThai`, `ThoiDiemHuy`)*], "U", "1", "25", "67"),
     ("4", [`GOI_DICH_VU` *(PK seek lấy `SoBuoi` khi hoàn buổi)*], "R", "0 – 1", "0 – 25", "0 – 67"),
-    ("5", [`GOI_DA_MUA` *(hoàn 1 buổi khi thỏa BR56)*], "U", "0 – 1", "0 – 25", "0 – 67"),
+    ("5", [`GOI_DA_MUA` *(hoàn 1 buổi khi thỏa `RB13`)*], "U", "0 – 1", "0 – 25", "0 – 67"),
+    ("6", [`GOI_DA_MUA` + `LICH_HEN_PT` *(bước 6b: `NOT EXISTS` theo `MaGoiDaMua` khi `SoBuoiConLai = 0`)*], "R, U*", "0 – 160.062*", [*(buổi cuối)*], [*(buổi cuối)*]),
   ),
+  total-label: "Tổng cộng truy xuất (Nhánh thường)",
   tot-q: "3 – 5",
   tot-avg: "75 – 125",
   tot-peak: "201 – 335",
-  note: [Toàn bộ thao tác đi trực tiếp qua khóa chính (`3–5` dòng/lần), không có điểm nghẽn đọc. Trọng tâm cần chú ý là đồng bộ thứ tự khóa `GOI_DA_MUA → LICH_HEN_PT` để tránh deadlock với `KB8`, và hạn chế thêm chỉ mục không cần thiết lên `LICH_HEN_PT` để giữ nhẹ lệnh `UPDATE TrangThai`.],
+  note: [Ở nhánh thông thường (`SoBuoiConLai > 0`), toàn bộ thao tác đi trực tiếp qua khóa chính (`3–5` dòng/lần). Riêng ở buổi cuối của gói (`SoBuoiConLai = 0`), bước 6b đánh giá `NOT EXISTS` trên `LICH_HEN_PT` theo `(MaGoiDaMua, TrangThai = N'Đã đặt')`; do không đánh index `MaGoiDaMua` (tránh *write penalty* cho `KB3.1`), nhánh phụ này quét `LICH_HEN_PT` (~`2.140` LR theo phép đo đối chứng `KB8` ở Mục 5.6.4, chưa tách đo riêng trong `FL-17`). Trọng tâm vẫn là thứ tự khóa `GOI_DA_MUA → LICH_HEN_PT` chống deadlock với `KB8`.],
 )
 
 // ============================================================================
@@ -381,7 +386,7 @@ WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
   sx: [Không],
   gom-nhom: [Không],
   ham: [`EXISTS`],
-  cap-nhat: [`LICH_HEN_PT.MaPT` *(không trừ thêm buổi — BR55)*],
+  cap-nhat: [`LICH_HEN_PT.MaPT` *(không trừ thêm buổi — `RB11`/`RB12`)*],
   graph: "figures/ap_kb33.svg",
   avg-col: "TB/tháng",
   peak-col: "CĐ/tháng",
@@ -395,7 +400,7 @@ WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
   tot-q: "160.065 – 160.068",
   tot-avg: "9.603.900 – 9.604.080",
   tot-peak: "12.805.200 – 12.805.440",
-  note: [Tương tự `KB3.1`, bước 4 quét toàn bảng `LICH_HEN_PT` theo `(MaPT, NgayGioTap, TrangThai = N'Đã đặt')`. Kịch bản này hưởng lợi trực tiếp từ cùng cơ chế kiểm trùng lịch HLV của `KB3.1` mà không cần cấu trúc bổ sung riêng.],
+  note: [Tương tự `KB3.1`, trên lược đồ quan hệ thuần bước 4 quét toàn bảng `LICH_HEN_PT` theo `(MaPT, NgayGioTap, TrangThai = N'Đã đặt')`. Trên thực tế, kịch bản này hưởng lợi trực tiếp từ `UX_LICH_HEN_PT_CaHLV` đã cài sẵn ở DDL Baseline (Mục 5.5.1) mà không cần cấu trúc bổ sung riêng.],
 )
 
 // ============================================================================
@@ -405,12 +410,13 @@ WHERE MaLichHen = @MaLichHen AND TrangThai = N'Đã đặt';
   code: "KB4.1",
   title: [Tổng hợp số buổi dạy, hoa hồng PT theo chi nhánh và tổng thu nhập tháng (`dbo.usp_PT_TinhHoaHongThang`)],
   freq-avg: [Trung bình: 1 lần/tháng (chốt lương cuối tháng, ngoài giờ cao điểm)],
-  freq-peak: [Cao điểm: 1 lần/tháng (bộ benchmark tháng 11/2026 có `12.708` buổi hoàn thành trên `96` HLV)],
+  freq-peak: [Cao điểm: 1 lần/tháng (bộ benchmark tháng 11/2026: `12.708` buổi hoàn thành trên `97` HLV đang làm, `49` HLV có buổi dạy)],
   sql: ```sql
+-- SQL rút gọn từ dbo.usp_PT_TinhHoaHongThang (khai báo #HoaHongCN PK (MaPT, MaCN))
+INSERT INTO #HoaHongCN (MaPT, MaCN, SoBuoiCN, HoaHongCN)
 SELECT lh.MaPT, lh.MaCN, COUNT(*) AS SoBuoiCN,
-       SUM(CAST(0.30 * (ct.SoLuong * ct.DonGiaChot - ct.GiamGiaDong)
-                / gdv.SoBuoi AS decimal(19,2))) AS HoaHongCN
-INTO #HoaHongCN
+       SUM(CAST(0.30 * (CAST(ct.SoLuong AS BIGINT) * ct.DonGiaChot - ct.GiamGiaDong)
+                / gdv.SoBuoi AS DECIMAL(19,2))) AS HoaHongCN
 FROM dbo.LICH_HEN_PT lh
 JOIN dbo.GOI_DA_MUA gdm      ON gdm.MaGoiDaMua = lh.MaGoiDaMua
 JOIN dbo.GOI_DICH_VU gdv     ON gdv.MaGoi = gdm.MaGoi
@@ -420,8 +426,8 @@ WHERE lh.TrangThai = N'Đã hoàn thành'
 GROUP BY lh.MaPT, lh.MaCN;
 
 SELECT nv.MaNV, nv.HoTen, nv.LuongCoBan,
-       ISNULL(SUM(hh.SoBuoiCN), 0) AS TongBuoi,
-       nv.LuongCoBan + ISNULL(SUM(hh.HoaHongCN), 0) AS TongThuNhap
+       COALESCE(SUM(hh.SoBuoiCN), 0) AS TongBuoiThang,
+       CAST(nv.LuongCoBan AS DECIMAL(19,2)) + COALESCE(SUM(hh.HoaHongCN), 0) AS TongThuNhapThang
 FROM dbo.NHAN_VIEN nv LEFT JOIN #HoaHongCN hh ON hh.MaPT = nv.MaNV
 WHERE (nv.ChucVu = N'HLV' AND nv.TrangThaiLamViec = N'Đang làm')
    OR hh.MaPT IS NOT NULL
@@ -431,7 +437,7 @@ GROUP BY nv.MaNV, nv.HoTen, nv.LuongCoBan ORDER BY nv.MaNV;
   ket: [`lh → gdm → (gdv, ct)`; `#HoaHongCN → (CHI_NHANH, NHAN_VIEN)`],
   sx: [`hh.MaPT, hh.MaCN` (Tầng 1); `nv.MaNV` (Tầng 2)],
   gom-nhom: [`(lh.MaPT, lh.MaCN)`; `(nv.MaNV, nv.HoTen, nv.LuongCoBan)`],
-  ham: [`COUNT(*)`, `SUM()`, `ISNULL()`, `CAST()`],
+  ham: [`COUNT(*)`, `SUM()`, `COALESCE()`, `CAST()`],
   cap-nhat: [Không *(chỉ ghi bảng tạm cục bộ `#HoaHongCN`)*],
   graph: "figures/ap_kb41.svg",
   avg-col: "TB/tháng",
@@ -498,7 +504,7 @@ UPDATE dbo.CHI_NHANH SET MaNVQuanLy = NULL WHERE MaCN = @MaCNCu AND MaNVQuanLy =
   tot-q: "160.067 – 160.071",
   tot-avg: "1.280.536 – 1.280.568",
   tot-peak: "1.600.670 – 1.600.710",
-  note: [Tần suất rất thấp (`5–10` lần/tháng). Bước 3 quét `LICH_HEN_PT` để kiểm tra lịch tồn đọng theo `(MaPT, MaCN, TrangThai, NgayGioTap)`, nhưng chi phí rất nhỏ so với tải hệ thống nên không nên đánh chỉ mục riêng gây chậm cho `KB3.1`. Trọng tâm của kịch bản là bảo đảm mỗi nhân viên chỉ có tối đa một đợt công tác đang mở (`DenLuc IS NULL`).],
+  note: [Tần suất rất thấp (`5–10` lần/tháng). Bước 3 quét `LICH_HEN_PT` để kiểm tra lịch tồn đọng theo `(MaPT, MaCN, TrangThai, NgayGioTap)` (trên thực đo `FL-17`, truy vấn vẫn chạy `Clustered Index Scan` `155.020` dòng / `2.075` LR như phân tích ở Mục 5.6.4.1), nhưng chi phí rất nhỏ so với tải hệ thống nên không nên đánh chỉ mục riêng gây chậm cho `KB3.1`. Trọng tâm của kịch bản là bảo đảm mỗi nhân viên chỉ có tối đa một đợt công tác đang mở (`DenLuc IS NULL`, bảo vệ bởi `UX_LICH_SU_CONG_TAC_DotMo`).],
 )
 
 // ============================================================================
