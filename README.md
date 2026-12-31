@@ -1,9 +1,14 @@
-# FitLife Hub — Hệ thống CSDL Quản lý Chuỗi Phòng tập
-
-Đồ án thực hành môn **CSC12002 — Cơ sở dữ liệu nâng cao**.  
-Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM — Khoa Công nghệ Thông tin — Lớp **CQ2024/1**, **Nhóm 3**.  
-Giảng viên thực hành: **ThS. Tiết Gia Hồng**.
-
+Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM \
+Khoa Công nghệ Thông tin \
+Đồ án thực hành môn **CSC12002 - Cơ sở dữ liệu nâng cao** \
+Lớp **CQ2024/1**, **Nhóm 3** \
+# FitLife Hub - Hệ thống CSDL Quản lý Chuỗi Phòng tập
+Giảng viên thực hành: **ThS. Tiết Gia Hồng**. \
+Thành viên thực hiện:
+- 24120025 - Thiều Quới Gia Bảo 
+- 24120143 - Đỗ Quỳnh Anh Thư 
+- 24120171 - Nguyễn Khánh Đăng 
+- 24120175 - Nguyễn Hoàng Như Dung
 ---
 
 ## Yêu cầu môi trường
@@ -16,7 +21,7 @@ Giảng viên thực hành: **ThS. Tiết Gia Hồng**.
 
 ## Hướng dẫn chạy nhanh (Từ đầu → Ứng dụng Demo)
 
-### Bước 1 — Cấu hình `.env`
+### Bước 1 - Cấu hình `.env`
 ```bash
 cp .env.example .env
 ```
@@ -26,18 +31,18 @@ Các giá trị mặc định trong `.env`:
 - `FITLIFE_DB=FitLifeHub` (**Baseline**: chưa phân vùng, `0` chỉ mục hiệu năng `IX_*`)
 - `FITLIFE_PARTITIONED_DB=FitLifeHubPartitioned` (**Tuned**: phân vùng `CHECK_IN` theo tháng + `6` chỉ mục hiệu năng `IX_*`)
 
-### Bước 2 — Sinh dữ liệu mẫu
+### Bước 2 - Sinh dữ liệu mẫu
 Chọn **một** bộ dữ liệu:
 ```bash
-# Bộ A — Smoke (~7.500 dòng, < 1 giây — nhanh gọn để kiểm thử chức năng UI)
+# Bộ A - Smoke (~7.500 dòng, < 1 giây - nhanh gọn để kiểm thử chức năng UI)
 python3 data-gen/generate.py --profile smoke --output ./seed-data/smoke
 
-# Bộ B — Benchmark (7,53 triệu dòng / 6,42 triệu dòng CHECK_IN, ~1 phút — dùng cho demo so sánh Baseline vs Tuned)
+# Bộ B - Benchmark (7,53 triệu dòng / 6,42 triệu dòng CHECK_IN, ~1 phút - dùng cho demo so sánh Baseline vs Tuned)
 python3 data-gen/generate.py --profile benchmark --output ./seed-data/benchmark
 ```
 Mở `.env` và đặt `FITLIFE_SEED_SUBDIR=smoke` (hoặc `benchmark`).
 
-### Bước 3 — Khởi chạy SQL Server & tự động khởi tạo cả 2 CSDL
+### Bước 3 - Khởi chạy SQL Server & tự động khởi tạo cả 2 CSDL
 ```bash
 docker compose up -d --build
 docker compose logs -f db-init
@@ -45,12 +50,12 @@ docker compose logs -f db-init
 Chờ đến khi hiện **`FitLife Hub database initialization complete.`**.  
 Script `docker/init-db.sh` tự động chạy lần lượt trên cả `FitLifeHub` và `FitLifeHubPartitioned`:
 1. `db/01_schema.sql` (18 bảng, khóa chính, ràng buộc `CHECK`, 5 Filtered Unique Index nghiệp vụ, bật `RCSI`)
-2. `db/05_partition.sql` *(chỉ chạy trên `FitLifeHubPartitioned` — 15 phân vùng theo tháng trên `CHECK_IN.ThoiGianVao`)*
-3. `db/02_procs.sql` (nạp toàn bộ 4 file thủ tục của 4 phân hệ — 21 Stored Procedures + inline TVF `fn_FL06_NguonDoanhThuNgay`)
+2. `db/05_partition.sql` *(chỉ chạy trên `FitLifeHubPartitioned` - 15 phân vùng theo tháng trên `CHECK_IN.ThoiGianVao`)*
+3. `db/02_procs.sql` (nạp toàn bộ 4 file thủ tục của 4 phân hệ - 21 Stored Procedures + inline TVF `fn_FL06_NguonDoanhThuNgay`)
 4. `db/03_functions.sql` (các hàm người dùng UDF: `fn_TinhHangHoiVien`, `fn_GoiHopLeVaoCong`)
 5. `data-gen/load.sql` → `EXEC dbo.usp_DongBoMaBanLe` → `data-gen/verify.sql`
 
-### Bước 4 — Cài đặt 6 chỉ mục hiệu năng lên riêng `FitLifeHubPartitioned`
+### Bước 4 - Cài đặt 6 chỉ mục hiệu năng lên riêng `FitLifeHubPartitioned`
 Chỉ áp dụng [db/04_indexes.sql](db/04_indexes.sql) lên **`FitLifeHubPartitioned`** để giữ `FitLifeHub` làm CSDL Baseline đối chứng:
 
 **Linux / macOS (Bash):**
@@ -65,13 +70,13 @@ docker compose exec -T -w /workspace db sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWOR
 ```
 
 *Các script SQL tùy chọn (không tự nạp bởi `init-db.sh`):*
-- `db/06_jobs_banle.sql` — đăng ký SQL Server Agent job chạy lúc 02:00 hằng đêm (`usp_XetHangHangDem` → `usp_CapNhatGoiHetHan`).
-- `db/03_triggers.sql` — 3 guard trigger bảo vệ tùy chọn (`#54001`–`#54003`; xem [docs/trigger-design.md](docs/trigger-design.md), mặc định tắt để nút đặt lại fixture demo có thể xóa dòng hóa đơn mẫu).
+- `db/06_jobs_banle.sql` - đăng ký SQL Server Agent job chạy lúc 02:00 hằng đêm (`usp_XetHangHangDem` → `usp_CapNhatGoiHetHan`).
+- `db/03_triggers.sql` - 3 guard trigger bảo vệ tùy chọn (`#54001`–`#54003`; xem [docs/trigger-design.md](docs/trigger-design.md), mặc định tắt để nút đặt lại fixture demo có thể xóa dòng hóa đơn mẫu).
 
-### Bước 5 — Chạy Express API & Ứng dụng Demo React
+### Bước 5 - Chạy Express API & Ứng dụng Demo React
 Mở **hai cửa sổ terminal**:
 
-**Terminal 1 — Express API (`http://localhost:4000`):**
+**Terminal 1 - Express API (`http://localhost:4000`):**
 ```bash
 cp api/.env.example api/.env
 # Đảm bảo DB_PASSWORD trong api/.env khớp MSSQL_SA_PASSWORD trong .env (mặc định: FitLife_StrongPass!2026)
@@ -79,7 +84,7 @@ npm --prefix api install
 npm --prefix api run dev
 ```
 
-**Terminal 2 — Giao diện React + Vite (`http://localhost:5173`):**
+**Terminal 2 - Giao diện React + Vite (`http://localhost:5173`):**
 ```bash
 npm --prefix web install
 npm --prefix web run dev
@@ -113,11 +118,11 @@ Mỗi thành viên phụ trách **1 file route Express** và **1 file tab React*
 
 ### Thành phần dùng chung
 - **Backend ([api/src/db.js](api/src/db.js)):**
-  - `execProc(mode, procName, inputs, outputs)` — định tuyến tới `FitLifeHub` (`mode='baseline'`) hoặc `FitLifeHubPartitioned` (`mode='tuned'`), đo độ trễ SQL bằng `process.hrtime.bigint()`, trả về `{ ok, mode, database, elapsedMs, rows, recordsets, output, error: { number, message } }`.
-  - `execQuery(mode, sqlText, inputs)` — phục vụ truy vấn danh mục/dropdown.
+  - `execProc(mode, procName, inputs, outputs)` - định tuyến tới `FitLifeHub` (`mode='baseline'`) hoặc `FitLifeHubPartitioned` (`mode='tuned'`), đo độ trễ SQL bằng `process.hrtime.bigint()`, trả về `{ ok, mode, database, elapsedMs, rows, recordsets, output, error: { number, message } }`.
+  - `execQuery(mode, sqlText, inputs)` - phục vụ truy vấn danh mục/dropdown.
 - **Frontend:**
-  - `apiRequest(path, { method, body })` trong [web/src/api.js](web/src/api.js) — đo thêm thời gian khứ hồi `clientMs`.
-  - `<ResultPanel result={res} slaMs={50} />` trong [web/src/components/ResultPanel.jsx](web/src/components/ResultPanel.jsx) — hiển thị thời gian SQL (`ms`), API RTT, nhãn CSDL, mã lỗi `#number` và bảng dữ liệu.
+  - `apiRequest(path, { method, body })` trong [web/src/api.js](web/src/api.js) - đo thêm thời gian khứ hồi `clientMs`.
+  - `<ResultPanel result={res} slaMs={50} />` trong [web/src/components/ResultPanel.jsx](web/src/components/ResultPanel.jsx) - hiển thị thời gian SQL (`ms`), API RTT, nhãn CSDL, mã lỗi `#number` và bảng dữ liệu.
 
 ### Phân công phân hệ & Ánh xạ thủ tục
 
@@ -134,7 +139,7 @@ Mỗi thành viên phụ trách **1 file route Express** và **1 file tab React*
 
 - **`Login failed for user 'sa'` trên ứng dụng web:** `DB_PASSWORD` trong `api/.env` không khớp `MSSQL_SA_PASSWORD` trong `.env` (hoặc đang có container SQL Server khác chiếm cổng `1433`). Đồng bộ lại mật khẩu và khởi động lại `npm --prefix api run dev`.
 - **`port 1433 already allocated`:** Dừng container SQL Server khác đang chạy (`docker ps` → `docker stop <tên>`) trước khi chạy `docker compose up -d`.
-- **`--output must be empty` khi chạy `generate.py`:** Thư mục `./seed-data/smoke` hoặc `./seed-data/benchmark` đã tồn tại — dùng lại dữ liệu sẵn có hoặc xóa thư mục trước khi sinh lại.
+- **`--output must be empty` khi chạy `generate.py`:** Thư mục `./seed-data/smoke` hoặc `./seed-data/benchmark` đã tồn tại - dùng lại dữ liệu sẵn có hoặc xóa thư mục trước khi sinh lại.
 
 ---
 
@@ -172,7 +177,6 @@ web/                         Ứng dụng Demo React + Vite (4 tab vận hành +
 tests/                       Bộ test đồng thời (race test) & fixture tái lập (checkin, pt_qlns, banle)
 bench/                       Script đo hiệu năng SSMS, log STATISTICS IO/TIME & file .sqlplan
 report/                      Báo cáo tổng hợp GĐ1 & GĐ2 viết bằng Typst (main.typ, Report2.pdf, hình vẽ)
-docs/                        Tài liệu thiết kế CSDL, index/trigger, Ma trận truy vấn, tiến độ & Report1.pdf
 ```
 
 ---
