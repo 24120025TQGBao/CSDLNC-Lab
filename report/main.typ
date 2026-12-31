@@ -505,15 +505,15 @@ Trong giai đoạn 2, nhóm tiếp tục điều phối công việc trên Jira 
 	)),
 )
 
-#pagebreak()
+#page(margin: (x: 1.0cm, y: 1.5cm))[
+  = Thiết kế mức quan niệm
+  #v(0.4cm)
+  #figure(
+    image("ER.png", width: 100%, height: 22.8cm, fit: "contain", scaling: "smooth"),
+    caption: [Mô hình ERD được đề xuất],
+  )
+]
 
-= Thiết kế mức quan niệm
-#figure(
-  scale(150%, reflow: true)[
-  #image("ER.png",width: 13cm)
-],
-  caption: [Mô hình ERD được đề xuất]
-)
 == Các ràng buộc cần nhưng chưa có ở thiết kế quan niệm
 
 ERD thể hiện các thực thể, mối liên kết và lực lượng tham gia. Các điều kiện về thời gian, trạng thái và tính nhất quán giữa nhiều thực thể được mô tả bổ sung dưới đây.
@@ -536,12 +536,16 @@ ERD thể hiện các thực thể, mối liên kết và lực lượng tham gi
 
 - *Lịch sử công tác.* Các đợt công tác của cùng một nhân viên không được chồng thời gian. Chi nhánh công tác hiện tại phải khớp với đợt công tác đang mở. Khi điều chuyển PT, các lịch đã đặt tại chi nhánh cũ từ thời điểm điều chuyển trở đi phải được xử lý trước.
 
-= Thiết kế mức luận lý
-== Lược đồ cơ sở dữ liệu quan hệ
-#figure(
-  image("RM.png", width: 98%, height: 17.2cm, fit: "contain", scaling: "smooth"),
-  caption: [Lược đồ quan hệ được đề xuất],
-)
+#page(margin: (x: 1.0cm, y: 1.2cm))[
+  = Thiết kế mức luận lý
+  == Lược đồ cơ sở dữ liệu quan hệ
+  #v(0.15cm)
+  #figure(
+    image("RM.png", width: 100%, height: 23.6cm, fit: "contain", scaling: "smooth"),
+    caption: [Lược đồ quan hệ được đề xuất],
+  )
+]
+
 === Khóa, tập phụ thuộc hàm, dạng chuẩn
 
 Các phụ thuộc hàm (PTH) được xác định theo ý nghĩa nghiệp vụ của từng quan hệ. Ký hiệu $K arrow A$ biểu thị tập thuộc tính $K$ xác định duy nhất tập thuộc tính $A$. Các PTH tầm thường không được liệt kê. Cột "Dạng chuẩn" là dạng chuẩn cao nhất mà quan hệ đạt được, xét theo các PTH ở cột bên cạnh.

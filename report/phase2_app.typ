@@ -51,6 +51,7 @@ Kiểm thử trực tiếp trên bộ *6,42 triệu dòng `CHECK_IN`*.
 - *So sánh `KB1` (`POST /api/checkin/compare-kb1`):* chạy `usp_CheckIn_VaoCong` trên cả 2 CSDL rồi tự dọn dòng thử. Trên `6,42M` dòng, `KB1` warm giảm từ `28–30 ms` (`2.731` reads) xuống `3 ms` (`3` reads).
 - *Race Test 2 chi nhánh (`POST /api/checkin/race-test`):* dùng `Promise.all` bắn song song 2 lệnh vào cổng cho `HV99990001` tại `CN01` và `CN02` — đúng 1 cổng thành công, cổng còn lại bị chặn (`#53007`/`#2601`).
 - *Reset Fixture `FL-08` (`POST /api/system/reset-fl08`) & ca biên:* đặt lại 4 hội viên mẫu `HV99990001`–`04` đồng bộ cả 2 CSDL (giữ khớp `TH_DOANH_THU_NGAY` và `TH_CHI_TIEU_NGAY`), kiểm chứng lỗi ngoài giờ `#53006`, Spa sai chi nhánh `#53008` và hội viên bị khóa `#53002`.
+- *Đo tổn thất bảo trì chỉ mục CRUD (`POST /api/system/compare-crud-overhead`):* chạy cùng lô `500` dòng `INSERT`/`UPDATE`/`DELETE` trong `BEGIN TRAN ... ROLLBACK` trên cả 2 CSDL (chi tiết số liệu ở Mục 5.5.2.8) để định lượng trực tiếp *write penalty* so với lợi ích đọc của bộ 6 chỉ mục `I1`–`I6`.
 
 #ui-figure("figures/ui_benchmark_lab.png", [Phòng Đo Hiệu Năng (`BenchmarkLabTab.jsx`): `KB1` Baseline (`22,66 ms`) vs. Tuned (`4,86 ms`, giảm `17,8 ms`), Race Test `CN01/TB0001` vs. `CN02/TB0001` (`1/2`, `#53007`) và ca biên `#53002`], 94%)
 

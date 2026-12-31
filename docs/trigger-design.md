@@ -130,7 +130,7 @@ END;
 ## 5. Kết luận triển khai (đã chốt cho GĐ2)
 
 1. **Không dùng trigger cho bảng tổng hợp / hạ chuẩn và không cài mặc định trên `master` (`docker/init-db.sh`):**
-   - Toàn bộ 20 Stored Procedures (`KB1`–`KB9`, `CN-TVP5/6`) kết hợp `CHECK`, `FK` và 5 Filtered Unique Index (`UX_*`) đã bảo vệ trọn vẹn các bất biến nghiệp vụ cho mọi thao tác đi qua tầng ứng dụng/API, đồng thời giữ minh bạch chi phí IO/Time và thứ tự khóa chống deadlock.
+   - Toàn bộ 21 Stored Procedures (`KB1`–`KB9`, `CN-TVP5/6`, đối soát & tác vụ nền) kết hợp `CHECK`, `FK` và 5 Filtered Unique Index (`UX_*`) đã bảo vệ trọn vẹn các bất biến nghiệp vụ cho mọi thao tác đi qua tầng ứng dụng/API, đồng thời giữ minh bạch chi phí IO/Time và thứ tự khóa chống deadlock.
 2. **Tách riêng 3 guard trigger thành script tùy chọn trên `master` (`db/03_triggers.sql`, đã hợp nhất qua PR #20, không tự động chạy trong `docker/init-db.sh`):**
    - Ba guard trigger (`#54001`–`#54003`) chỉ cần thiết nếu triển khai thêm lớp phòng vệ cho các câu lệnh SQL sửa trực tiếp vào bảng bỏ qua Stored Procedure.
    - **Lưu ý thực nghiệm khi kiểm thử demo:** Khi bật `TRG_CHI_TIET_HOA_DON_ChanSuaSauChot`, các endpoint đặt lại dữ liệu mẫu (`/api/system/reset-fl08`, `/api/billing/reset-fixture`) khi xóa/nạp lại dòng chi tiết của hóa đơn fixture đã thanh toán (`HD9999*`, `HD9922*`) sẽ bị chặn đúng thiết kế với lỗi `#54001`. Vì vậy môi trường demo mặc định giữ `0` trigger để các kịch bản reset chạy thông suốt, và chỉ kích hoạt `db/03_triggers.sql` theo nhu cầu bảo vệ sản xuất (*opt-in*).

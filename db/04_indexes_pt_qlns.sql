@@ -2,7 +2,10 @@
 -- ============================================================================
 -- FL-17: Nonclustered Index cho Phân hệ Lịch hẹn PT & Quản lý nhân sự
 -- Người phụ trách: Thư
--- Đồng bộ với: nhánh feature/index-prep (db/04_indexes.sql — Index lõi I3)
+-- Đồng bộ với: db/04_indexes.sql — Index lõi I3.
+-- Lưu ý: Đây là tập con riêng của phân hệ PT & QLNS, được giữ lại cho script
+-- benchmark độc lập bench/run_FL17_benchmark.ps1. Đối với cấu hình Tuned hợp
+-- nhất toàn hệ thống (I1–I6), sử dụng script chính db/04_indexes.sql.
 --
 -- Cách cài đặt (chạy bằng sqlcmd từ thư mục gốc repository sau db/01_schema.sql):
 --   sqlcmd -S . -E -C -b -I -f 65001 -d FitLifeHub -i db/04_indexes_pt_qlns.sql

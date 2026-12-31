@@ -73,8 +73,8 @@ Bộ sinh Python (`data-gen/generate.py`) tạo dữ liệu tất định cho 12
 #table(
   columns: (1.5fr, auto, 1.9fr, 2.2fr),
   align: (left, right, left, left),
-  table.header([*Quan hệ*], [*Số dòng*], [*Khóa chính / Gom cụm nền*], [*Vai trò & quy mô*]),
-  [`CHECK_IN`], [6.423.103], [`CX (ThoiGianVao, MaCheckIn)`], [Bảng lớn nhất (`470,45 MB`), ghi nóng (`20.000` lượt/ngày).],
+  table.header([*Quan hệ*], [*Số dòng*], [*Khóa chính / Khóa ứng viên*], [*Vai trò & quy mô*]),
+  [`CHECK_IN`], [6.423.103], [`PK (MaCheckIn)`], [Bảng lớn nhất (`470,45 MB`), ghi nóng (`20.000` lượt/ngày).],
   [`CHI_TIET_HOA_DON`], [226.690], [`PK (MaHD, MaDong)`], [Dòng chi tiết sản phẩm/gói theo hóa đơn.],
   [`LICH_SU_DIEM`], [174.086], [`PK (MaGD)` + `UQ (MaYeuCau)`], [Sổ cái biến động điểm, đọc nhiều theo `MaHD` và `MaHV`.],
   [`HOA_DON`], [163.872], [`PK (MaHD)`], [Hóa đơn chờ, đã trả và đã hủy (`1.945` hủy sau TT).],
@@ -185,40 +185,42 @@ Ma trận dưới đây ánh xạ *18 quan hệ* (nhóm theo quy mô dữ liệu
    - `CHI_TIET_HOA_DON` (*226.690 dòng*): mọi truy vấn đều lọc theo `MaHD` (trùng phần đầu khóa chính), không xuất hiện điểm nghẽn đọc.
 2. *2 bảng tổng hợp hạ chuẩn (`TH_DOANH_THU_NGAY`, `TH_CHI_TIEU_NGAY`):*
    - `TH_DOANH_THU_NGAY` (*4.380 dòng*) giúp báo cáo `KB6` tránh quét lại hóa đơn gốc, nhưng dòng `(Ngay, MaCN)` là điểm ghi tranh chấp khi nhiều quầy thanh toán cùng lúc.
-   - `TH_CHI_TIEU_NGAY` (*159.964 dòng*) đã sắp sẵn theo `(MaHV, Ngay)` nên thuận lợi cho tác vụ gom chi tiêu đêm `KB9`.
+   - `TH_CHI_TIEU_NGAY` (*159.964 dòng*) có khóa chính ghép `(MaHV, Ngay)`, thuận lợi để gom nhóm theo hội viên cho tác vụ đêm `KB9`.
 3. *10 bảng hồ sơ và danh mục:*
    - `HOI_VIEN` (*80.000 dòng*) vừa bị cập nhật thường xuyên ở `KB7`/`KB8`/`KB9`, vừa bị tra cứu theo `SDT` ở quầy lễ tân (`BL-TV1`).
    - 9 bảng nhỏ (`5–148` dòng) nằm trọn trong 1–3 trang RAM nên không cần tối ưu truy xuất phụ; riêng `TON_KHO` (`72` dòng) chịu 3 kịch bản ghi nên trọng tâm là xử lý đồng thời.
 
 == Mẫu phân tích truy vấn và nhận xét
 
-Mục này trình bày *16 Mẫu phân tích truy vấn* theo biểu mẫu chuẩn Chương 7, bao phủ *13 kịch bản lõi* (`KB1`–`KB9`) và *3 truy vấn phụ tải lớn* có chỉ mục riêng (`BL-TV1`, `BL-TV5`, `CN-TVP2`), kèm bảng tóm tắt *7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1`–`PT-TVP6b`)* ở cuối mục. Toàn bộ 16 mẫu phân tích chi phí trên *lược đồ quan hệ thuần* (chỉ có khóa chính `PK` và ràng buộc `UQ` cơ bản, *giả định chưa cài đặt* cả 5 Filtered Unique Index toàn vẹn ở Mục 5.5.1 lẫn 6 Nonclustered Index hiệu năng và phân vùng ở Mục 5.5.2–5.5.3) nhằm chứng minh đầy đủ điểm nghẽn trước khi đề xuất giải pháp vật lý; riêng các bước kiểm trùng (`KB1`, `KB2`, `KB3.1`, `KB3.3*`) đã được giải quyết ngay từ tầng DDL Baseline (`db/01_schema.sql`) và đo kiểm lại ở Mục 5.6.
+Mục này trình bày *16 Mẫu phân tích truy vấn* theo biểu mẫu chuẩn Chương 7, bao phủ *13 kịch bản lõi* (`KB1`–`KB9`) và *3 truy vấn phụ tải lớn* (`BL-TV1`, `BL-TV5`, `CN-TVP2`), kèm bảng tóm tắt *7 truy vấn phụ phân hệ PT/QLNS (`PT-TVP1`–`PT-TVP6b`)* ở cuối mục. Toàn bộ 16 mẫu phân tích chi phí truy xuất trực tiếp trên *lược đồ quan hệ thuần* từ Chương 4 (chỉ có khóa chính `PK` và khóa ứng viên `UQ`, chưa thiết kế bất kỳ chỉ mục phụ hay phân vùng dữ liệu nào) nhằm chỉ rõ các điểm nghẽn đọc – ghi làm đầu vào cho bước đề xuất giải pháp vật lý ở Mục 5.5.
 
 *Quy ước biểu mẫu:*
 - Khối lượng quan hệ (`KL`) lấy thống nhất theo bộ benchmark ở Mục 5.1.2 (`CHECK_IN: 6.423.103`, `HOA_DON: 163.872`, `LICH_SU_DIEM: 174.086`, `LICH_HEN_PT: 160.061`, `HOI_VIEN: 80.000`, ...).
 - Câu lệnh SQL trong từng mẫu là *bản rút gọn* các bước truy xuất chính từ thủ tục cài đặt tương ứng (`db/02_procs_*.sql`, `db/proc_FL-05-06-07.sql`).
 - Trong *Đồ thị con đường truy xuất*: nút xanh-xám `[R]` là chỉ đọc, nút vàng `[I/U]` là có ghi; mũi tên đậm là điểm bắt đầu; `→` là quan hệ đến-1 và `↠` là đến-nhiều kèm `(min, avg, max)`.
-- Bảng *Thông số về truy xuất* thể hiện số dòng phải quét trên lược đồ quan hệ thuần; biểu mẫu đầy đủ của các truy vấn phụ còn lại lưu trong thư mục `docs/` (gồm `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx`).
+- Bảng *Thông số về truy xuất* thể hiện số dòng phải quét trên lược đồ quan hệ thuần (chưa có chỉ mục hiệu năng, chỉ mục lọc hay phân vùng); biểu mẫu đầy đủ của các truy vấn phụ còn lại lưu trong thư mục `docs/` (gồm `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx`).
 
 #include "phase2_query_forms.typ"
 
+#block(breakable: false)[
 *Tóm tắt 7 truy vấn phụ phân hệ Lịch hẹn PT & Quản lý nhân sự (`PT-TVP1`–`PT-TVP6b`):*
-Ngoài 6 kịch bản lõi (`KB3.1–KB4.3*`) trình bày đầy đủ ở trên, đặc tả phân hệ PT/QLNS trong `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx` gồm 7 truy vấn phụ (bao gồm 3 nghiệp vụ ghi `PT-TVP3`, `PT-TVP6a`, `PT-TVP6b`) được dùng để đánh giá *write penalty* và đối chứng loại bỏ ứng viên chỉ mục `H3` tại Mục 5.5.2 và 5.6.4:
+Ngoài 6 kịch bản lõi (`KB3.1–KB4.3*`) trình bày đầy đủ ở trên, đặc tả phân hệ PT/QLNS trong `docs/Kịch bản và mẫu truy vấn Lịch hẹn PT_QLNS.docx` gồm 7 truy vấn phụ (trong đó có 3 nghiệp vụ ghi `PT-TVP3`, `PT-TVP6a`, `PT-TVP6b`) cần được xét cùng lúc khi cân bằng chi phí đọc – ghi ở Mục 5.5:
 
 #set text(size: 8.2pt)
 #table(
   columns: (0.85fr, 1.55fr, 0.72fr, 0.95fr, 2.35fr),
   align: (left, left, center, left, left),
-  table.header([*Mã TVP*], [*Nghiệp vụ*], [*Đọc / Ghi*], [*Tần suất*], [*Bảng tác động & Vai trò trong phân tích vật lý*]),
-  [*PT-TVP1*], [Tra cứu danh sách PT khả dụng theo CN & khung giờ], [Chỉ đọc (`R`)], [300–500/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`; tận dụng sẵn `UX_LICH_HEN_PT_CaHLV`.],
-  [*PT-TVP2*], [Tra cứu lịch hẹn PT (theo CN / PT / Hội viên)], [Chỉ đọc (`R`)], [300–500/ngày], [`LICH_HEN_PT`, `HOI_VIEN`, `NHAN_VIEN`; biến thể PT tận dụng `UX_CaHLV`, không tạo thêm `H3`.],
-  [*PT-TVP3*], [Đánh giá buổi tập PT đã hoàn thành (`DanhGia` 1–5)], [Đọc + Ghi (`R, U`)], [100–300/ngày], [`LICH_HEN_PT` (`PK` seek + `UPDATE DanhGia`); dùng đo *write penalty* `+0` LR nhờ `I3` không `INCLUDE (DanhGia)`.],
-  [*PT-TVP4*], [Tra cứu lịch sử công tác của nhân viên], [Chỉ đọc (`R`)], [10–15/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `CHI_NHANH`; tận dụng sẵn `UQ (MaNV, TuLuc)` (148 dòng nằm trọn RAM).],
-  [*PT-TVP5*], [Báo cáo hiệu suất HLV (số buổi & điểm đánh giá TB)], [Chỉ đọc (`R`)], [5–10/ngày], [`LICH_HEN_PT`, `NHAN_VIEN`; đo đối chứng tại mục `[6]` `FL-17` (`19–29 ms`, `2.140` LR) làm căn cứ loại bỏ `H3`.],
+  table.header([*Mã TVP*], [*Nghiệp vụ*], [*Đọc / Ghi*], [*Tần suất*], [*Bảng tác động & Yêu cầu cân nhắc cho thiết kế vật lý*]),
+  [*PT-TVP1*], [Tra cứu danh sách PT khả dụng theo CN & khung giờ], [Chỉ đọc (`R`)], [300–500/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`; lọc lịch `Đã đặt` theo `(MaPT, NgayGioTap)` cùng điều kiện với `KB3.1`.],
+  [*PT-TVP2*], [Tra cứu lịch hẹn PT (theo CN / PT / Hội viên)], [Chỉ đọc (`R`)], [300–500/ngày], [`LICH_HEN_PT`, `HOI_VIEN`, `NHAN_VIEN`; lọc theo `(MaCN, NgayGioTap)` hoặc `(MaPT/MaHV, NgayGioTap)` ở trạng thái `Đã đặt`.],
+  [*PT-TVP3*], [Đánh giá buổi tập PT đã hoàn thành (`DanhGia` 1–5)], [Đọc + Ghi (`R, U`)], [100–300/ngày], [`LICH_HEN_PT` (tìm theo `PK` và `UPDATE DanhGia`); cần tránh đính kèm `DanhGia` vào các cấu trúc tăng tốc đọc trên bảng này để không tăng chi phí ghi.],
+  [*PT-TVP4*], [Tra cứu lịch sử công tác của nhân viên], [Chỉ đọc (`R`)], [10–15/ngày], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `CHI_NHANH`; lọc theo khóa ứng viên `(MaNV, TuLuc)` (bảng chỉ 148 dòng, nằm trọn RAM).],
+  [*PT-TVP5*], [Báo cáo hiệu suất HLV (số buổi & điểm đánh giá TB)], [Chỉ đọc (`R`)], [5–10/ngày], [`LICH_HEN_PT`, `NHAN_VIEN`; tần suất thấp, đọc cột `DanhGia` theo chi nhánh/kỳ — cần cân nhắc tránh tạo cấu trúc riêng gây nặng thao tác ghi.],
   [*PT-TVP6a*], [Cập nhật lương cơ bản, SĐT & thêm mới nhân viên], [Đọc + Ghi (`R, I, U`)], [18–36/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`; truy xuất trực tiếp qua `PK`, không có điểm nghẽn.],
   [*PT-TVP6b*], [Nghỉ việc & đổi chức vụ nhân viên], [Đọc + Ghi (`R, U`)], [1–4/tháng], [`NHAN_VIEN`, `LICH_SU_CONG_TAC`, `LICH_HEN_PT`, `CHI_NHANH`; kiểm lịch `Đã đặt` tương lai & đóng đợt công tác mở (`RB23`).],
 )
 #set text(size: 10.5pt)
+]
 
 == Đề xuất giải pháp vật lý và cài đặt
 
@@ -595,7 +597,7 @@ WHERE ci.MaCN = 'CN01'
 - *Vòng đời hết hạn `GOI_DA_MUA` & tránh lock escalation (`FL-07`):*
   + *Chuyển `'Hết hạn'`:* Vé Spa lẻ chuyển ngay khi `SoBuoiConLai` giảm `1` $arrow$ `0` (`usp_CheckIn_VaoCong`). Gói PT chỉ chuyển trong `usp_LichHenPT_ChuyenTrangThai` sau khi hoàn thành/hủy mất buổi với `SoBuoiConLai = 0` và hết lịch `'Đã đặt'` (để giữ quyền hoàn buổi khi hủy sớm $gt.eq 2$ giờ). Gói quá hạn thời gian được quét lô `2.000` dòng/giao dịch bởi `usp_CapNhatGoiHetHan` lúc `02:00`.
   + *Kiểm tra hiệu lực thực tế & bỏ khóa quét rộng (`db/proc_FL-05-06-07.sql`):* `usp_ChiNhanh_CapNhatThongTinVaDichVu` (`REMOVE`) và `usp_ChiNhanh_DoiTrangThai` kiểm tra cả gói `'Đang hiệu lực'` lẫn `'Chưa kích hoạt'` còn hạn và còn buổi. Các câu `EXISTS` chưa có index trên `GOI_DA_MUA`, `CHECK_IN` và `LICH_HEN_PT` đọc bằng ảnh chụp RCSI (chỉ giữ `UPDLOCK, HOLDLOCK` trên khóa chính `CHI_NHANH`, `CHI_NHANH_DICH_VU`, `CONG_QUET`), tránh *lock escalation* khóa toàn bảng cả 12 chi nhánh.
-- *Bảo mật mức CSDL (Least Privilege RBAC):* Tài khoản ứng dụng (`api/`) chỉ được cấp `GRANT EXECUTE` trên 21 thủ tục `dbo.usp_*` và không có quyền `INSERT`/`UPDATE`/`DELETE` trực tiếp lên bảng gốc, kết hợp kiểm tra phân quyền chi nhánh trong thủ tục (`#50608`, `#51023`).
+- *Bảo mật mức CSDL (khuyến nghị Least Privilege RBAC khi triển khai sản xuất):* Kiến trúc định tuyến toàn bộ thao tác nghiệp vụ qua 21 thủ tục `dbo.usp_*` (kèm kiểm tra phân quyền chi nhánh trong thủ tục như `#50608`, `#51023`), cho phép khi triển khai thực tế chỉ cấp tối thiểu `GRANT EXECUTE` trên `dbo.usp_*` cho tài khoản ứng dụng và không cấp quyền `INSERT`/`UPDATE`/`DELETE` trực tiếp lên bảng gốc. Trong môi trường Docker lab/demo hiện tại (`api/`), ứng dụng kết nối bằng tài khoản `sa` nhằm phục vụ các tiện ích đặt lại fixture, kiểm thử chèn trực tiếp (`Case C`) và đo chi phí CRUD qua `sys.dm_exec_requests`.
 - *Đánh giá Trigger (`docs/trigger-design.md`):* Nhóm *không* dùng trigger để cập nhật bảng tổng hợp vì: (1) dễ phá vỡ thứ tự khóa chống deadlock giữa `KB7`/`KB8` và `KB3.2`; (2) trùng lặp logic đã có trong 21 thủ tục và 5 Filtered Unique Index; (3) cộng thêm chi phí ẩn lên bảng nóng `CHECK_IN`. Mặc định hệ thống chạy *`0` trigger*; 3 *guard trigger* (`#54001`–`#54003`) được tách vào `db/03_triggers.sql` làm lớp bảo vệ tùy chọn chống sửa trực tiếp ngoài thủ tục.
 
 == Phân tích kết quả đo hiệu năng và kiểm thử đồng thời

@@ -1,4 +1,10 @@
 :r db/constants.sql
+-- ============================================================================
+-- Script chỉ mục riêng cho phân hệ Bán lẻ, Hóa đơn & Điểm thưởng (I4, I5, I6).
+-- Lưu ý: Đây là tập con theo phân hệ, được giữ lại để chạy độc lập các bộ
+-- benchmark bán lẻ (bench/banle/). Đối với cấu hình Tuned hợp nhất toàn hệ
+-- thống (I1–I6), sử dụng script chính db/04_indexes.sql.
+-- ============================================================================
 SET ANSI_NULLS ON;
 SET ANSI_PADDING ON;
 SET ANSI_WARNINGS ON;

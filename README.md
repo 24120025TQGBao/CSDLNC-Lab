@@ -46,8 +46,9 @@ Wait for **`FitLife Hub database initialization complete.`**.
 `docker/init-db.sh` automatically runs in order on both `FitLifeHub` and `FitLifeHubPartitioned`:
 1. `db/01_schema.sql` (18 tables, PKs, CHECKs, 5 business-rule filtered unique indexes, RCSI `ON`)
 2. `db/05_partition.sql` *(on `FitLifeHubPartitioned` only — 15 monthly partitions on `CHECK_IN.ThoiGianVao`)*
-3. `db/02_procs.sql` (all 4 subsystem stored procedure files)
-4. `data-gen/load.sql` → `EXEC dbo.usp_DongBoMaBanLe` → `data-gen/verify.sql`
+3. `db/02_procs.sql` (all 4 subsystem stored procedure files — 21 SPs + inline TVF `fn_FL06_NguonDoanhThuNgay`)
+4. `db/03_functions.sql` (User-Defined Functions: `fn_TinhHangHoiVien`, `fn_GoiHopLeVaoCong`)
+5. `data-gen/load.sql` → `EXEC dbo.usp_DongBoMaBanLe` → `data-gen/verify.sql`
 
 ### Step 4 — Apply Tuned Indexes to `FitLifeHubPartitioned` Only
 Apply the 6 consolidated performance indexes ([db/04_indexes.sql](db/04_indexes.sql)) **only to `FitLifeHubPartitioned`** so `FitLifeHub` stays a clean Baseline for side-by-side comparison:
@@ -62,6 +63,10 @@ docker compose exec -T -w /workspace db sh -c \
 ```powershell
 docker compose exec -T -w /workspace db sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S tcp:127.0.0.1,1433 -U sa -C -b -I -f 65001 -d FitLifeHubPartitioned -i /workspace/db/04_indexes.sql'
 ```
+
+*Optional SQL scripts (not auto-applied by `init-db.sh`):*
+- `db/06_jobs_banle.sql` — registers the 02:00 SQL Server Agent nightly job (`usp_XetHangHangDem` → `usp_CapNhatGoiHetHan`).
+- `db/03_triggers.sql` — opt-in cross-table guard triggers (`#54001`–`#54003`; see [docs/trigger-design.md](docs/trigger-design.md), left off by default so demo fixture resets can delete paid fixture lines).
 
 ### Step 5 — Run Express API & React Demo App
 Open **two terminals**:
@@ -85,7 +90,7 @@ Open **`http://localhost:5173`**:
   - **Baseline** → `FitLifeHub` · `Unpartitioned` · `0 IX_*`
   - **Tuned** → `FitLifeHubPartitioned` · `Partitioned` · `6 IX_*`
 - **Operational tabs** (`Quầy Check-in / Ra vào`, `Lịch hẹn PT & Nhân sự`, `Bán lẻ, Hóa đơn & Hạng`, `Chi nhánh & Báo cáo`) simulate real gym workflows.
-- **Phòng Đo Hiệu Năng (Lab)** separates benchmark comparisons (`Baseline vs Tuned`), concurrent race tests (`Promise.all`), and 1-click fixture resets (`Reset Fixture FL-08`) from the operational UI.
+- **Phòng Đo Hiệu Năng (Lab)** separates benchmark comparisons (`Baseline vs Tuned`), live CRUD write-penalty vs. read-gain probes (`POST /api/system/compare-crud-overhead`), concurrent race tests (`Promise.all`), and 1-click fixture resets (`Reset Fixture FL-08`) from the operational UI.
 
 ---
 
@@ -154,7 +159,7 @@ Each member edits **only their 1 Express route file** and **1 React tab file** (
 db/
   constants.sql              Shared SQLCMD literals
   01_schema.sql              18 tables, PKs, CHECKs, 5 filtered unique indexes, RCSI
-  02_procs.sql               Master SP loader (:r all 4 subsystem SP files)
+  02_procs.sql               Master SP loader (:r all 4 subsystem SP files — 21 SPs + fn_FL06_NguonDoanhThuNgay)
   03_functions.sql           User-Defined Functions (fn_TinhHangHoiVien, fn_GoiHopLeVaoCong)
   03_triggers.sql            Opt-in cross-table guard triggers (54001-54003)
   04_indexes.sql             Final consolidated 6 performance indexes (Tuned)
@@ -166,7 +171,8 @@ api/                         Node.js + Express REST API (calls SPs & measures SQ
 web/                         React + Vite Demo App (Operational tabs + Performance Lab)
 tests/                       Concurrency race tests & resettable fixtures (checkin, pt_qlns, banle)
 bench/                       SSMS benchmark scripts, logs, and actual .sqlplan files
-docs/                        Schema, demo contract, index/trigger design, Query-Relation Matrix, reports
+report/                      Combined Phase 1 & 2 Typst report (main.typ, Report2.pdf, ER/RM & plan figures)
+docs/                        Schema, demo contract, index/trigger design, Query-Relation Matrix, Phase 1 Report1.pdf
 ```
 
 ---
